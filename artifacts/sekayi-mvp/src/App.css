@@ -1208,3 +1208,51 @@ input {
   font-size: 14px;
 }
 }
+
+.image-viewer {
+  z-index: 12000;
+  overflow: auto;
+  gap: 14px;
+}
+
+.image-viewer-img {
+  flex: 0 0 auto;
+  transition: transform 160ms ease;
+  transform-origin: center;
+}
+
+.image-viewer-close {
+  z-index: 2;
+}
+
+.image-zoom-controls {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.image-zoom-controls button {
+  min-width: 42px;
+  min-height: 42px;
+  border: 0;
+  border-radius: 8px;
+  background: white;
+  color: #172018;
+  font-size: 18px;
+}
+
+.image-zoom-controls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.product-image-preview button {
+  margin-top: 4px;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 8px;
+}

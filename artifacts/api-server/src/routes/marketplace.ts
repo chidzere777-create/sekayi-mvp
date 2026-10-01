@@ -430,6 +430,8 @@ router.post("/products", async (req, res) => {
       .insert(products)
       .values({
         ...input,
+        image: input.image ?? "📦",
+        images: input.images ?? [],
         price: input.price.toFixed(2),
       })
       .returning();

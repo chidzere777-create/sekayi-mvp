@@ -12,6 +12,11 @@ const readStoredJson = (key, fallback) => {
   }
 }
 
+const whatsappDigits = (value) => {
+  const digits = String(value || '').replace(/\D/g, '')
+  return digits.startsWith('0') ? `263${digits.slice(1)}` : digits
+}
+
 function App() {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
@@ -34,6 +39,7 @@ const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0)
 const [imageZoom, setImageZoom] = useState(1)
 const [editingRiderId, setEditingRiderId] = useState(null)
 const [buyerSessionLoading, setBuyerSessionLoading] = useState(true)
+const [buyerSessionError, setBuyerSessionError] = useState(false)
 
 const [riders, setRiders] = useState(() => {
 const storedRiders = readStoredJson('sekayiRiders', [])
@@ -156,7 +162,7 @@ localStorage.removeItem('sekayiBuyer')
 setBuyer(null)
 } else {
 setApiError(error.message)
-setBuyer(storedBuyer)
+setBuyerSessionError(true)
 }
 })
 .finally(() => {
@@ -175,6 +181,18 @@ active = false
      .then((result) => setSellerOrderCount(result.count))
      .catch((error) => setApiError(error.message))
  }, [seller?.id])
+
+useEffect(() => {
+const onKeyDown = (event) => {
+if (event.key === 'Escape') {
+setShowMenu(false)
+setViewingImage(null)
+setImageZoom(1)
+}
+}
+window.addEventListener('keydown', onKeyDown)
+return () => window.removeEventListener('keydown', onKeyDown)
+}, [])
 
  const filteredProducts = products.filter((product) => {
 const searchableText = [
@@ -196,6 +214,54 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
     return matchesSearch && matchesCategory
   })
 
+const persistRiders = (nextRiders) => {
+  setRiders(nextRiders)
+  localStorage.setItem('sekayiRiders', JSON.stringify(nextRiders))
+}
+
+const startRiderEdit = (rider) => {
+  setRiderForm({
+    name: rider.name,
+    whatsapp: rider.whatsapp,
+    location: rider.location,
+    vehicle: rider.vehicle,
+  })
+  setEditingRiderId(rider.id)
+  setShowRiderList(false)
+  setShowRiderForm(true)
+}
+
+const removeRider = (rider) => {
+  if (!window.confirm(`Remove ${rider.name} from the rider list?`)) return
+  persistRiders(riders.filter((item) => item.id !== rider.id))
+  alert('Rider removed.')
+}
+
+const contactRider = (rider) => {
+  const message =
+    'Hello, I found you on Sekayi. I would like to arrange a delivery.'
+  const phoneNumber = whatsappDigits(rider.whatsapp)
+  if (!phoneNumber) {
+    alert('This rider has no valid WhatsApp number.')
+    return
+  }
+  window.open(
+    `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`,
+    '_blank',
+    'noopener,noreferrer',
+  )
+}
+
+const openImage = (image) => {
+  setImageZoom(1)
+  setViewingImage(image)
+}
+
+const closeImage = () => {
+  setViewingImage(null)
+  setImageZoom(1)
+}
+
   return (
     <div className="app">
       <header className="header">
@@ -208,8 +274,11 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
 
         <button
           className="menu"
-          aria-label="Menu"
-          onClick={() => setShowMenu(true)}
+type="button"
+aria-label={showMenu ? 'Close menu' : 'Open menu'}
+aria-expanded={showMenu}
+aria-controls="sekayi-side-menu"
+onClick={() => setShowMenu((open) => !open)}
         >
           ☰
         </button>
@@ -223,6 +292,10 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
   >
     <div
       className="side-menu"
+id="sekayi-side-menu"
+role="dialog"
+aria-modal="true"
+aria-label="Sekayi navigation"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="side-menu-header">
@@ -322,7 +395,7 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
   onClick={(e) => {
     e.stopPropagation()
     if (product.image && product.image.startsWith('data:image')) {
-      setViewingImage(product.image)
+      openImage(product.image)
     }
   }}
 >
@@ -398,7 +471,10 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
             {filteredProducts.length > 0 ? (
               filteredProducts.map((product) => (
                  <div className="product" key={product.id}
-                onClick={() => setSelectedProduct(product)}
+                onClick={() => {
+                  setSelectedPhotoIndex(0)
+                  setSelectedProduct(product)
+                }}
                   >
                   <div className="product-image">{product.image&& product.image.startsWith('data:image') ? (
                         <img
@@ -466,7 +542,7 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
                         src={productImages[safeIndex]}
                         alt={`${selectedProduct.name} photo ${safeIndex + 1}`}
                         className="selected-product-image"
-                        onClick={() => setViewingImage(productImages[safeIndex])}
+                        onClick={() => openImage(productImages[safeIndex])}
                       />
 
                       {productImages.length > 1 && (
@@ -670,6 +746,14 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
 
                                                                                                                                                                 const selectedFiles = files.slice(0, 3)
 
+const oversizedFile = selectedFiles.find(
+  (file) => file.size > 2 * 1024 * 1024,
+)
+if (oversizedFile) {
+  alert('Each product photo must be 2 MB or smaller.')
+  return
+}
+
                                                                                                                                                                 if (selectedFiles.length === 0) return
 
                                                                                                                                                                 Promise.all(
@@ -686,11 +770,11 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
                                                                                                                                                                       })
                                                                                                                                                                   )
                                                                                                                                                                 ).then((images) => {
-                                                                                                                                                                  setProductForm({
-                                                                                                                                                                    ...productForm,
-                                                                                                                                                                    image: images[0],
-                                                                                                                                                                    images: images
-                                                                                                                                                                  })
+  setProductForm((current) => ({
+    ...current,
+    image: images[0],
+    images,
+  }))
                                                                                                                                                                 })
                                                                                                                                                               }}
                                                                                                                                                             />
@@ -800,6 +884,31 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
                                                                                                                                                                                                                                                                                                                                                   >
                                                                                                                                                                                                                                                                                                                                                     Edit Seller Details
                                                                                                                                                                                                                                                                                                                                                     </button>
+<button
+  className="delete-product-button"
+  onClick={async () => {
+    const confirmed = window.confirm(
+      'Delete this seller account and its products? Products will be removed from buyer carts. The seller’s lines will be removed from affected orders; orders with no remaining items will be cancelled. Other sellers and buyers will remain.',
+    )
+    if (!confirmed) return
+
+    try {
+      await marketplaceApi.deleteSeller(seller.id)
+      localStorage.removeItem('sekayiSeller')
+      setSeller(null)
+      setSellerOrderCount(0)
+      setSavedProducts((items) =>
+        items.filter((item) => Number(item.sellerId) !== Number(seller.id)),
+      )
+      setShowSellerDashboard(false)
+      alert('Seller account and products deleted.')
+    } catch (error) {
+      alert(error.message)
+    }
+  }}
+>
+  🗑️ Delete Seller Account
+</button>
 
                                                                                                                                                                                                                                                   <p>
                                                                                                                                                                                                                                                                 <strong>Products:</strong>{' '}
@@ -851,7 +960,12 @@ const matchesSearch = searchableText.includes(search.trim().toLowerCase())
                                                                                                                                                                                                                                                                                                                                                         category: product.category,
                                                                                                                                                                                                                                                                                                                                                               description: product.description || '',
                                                                                                                                                                                                                                                                                                                                                                     location: product.details,
-                                                                                                                                                                                                                                                                                                                                                                    image: product.image || ''
+image: product.image || '',
+images: product.images?.length
+  ? product.images
+  : product.image?.startsWith('data:image')
+    ? [product.image]
+    : []
                                                                                                                                                                                                                                                                                                                                                                         })
                                                                                                                                                                                                                                                                                                                                                                         setEditingProductId(product.id)
                                                                                                                                                                                                                                                                                                                                                                             setShowProductForm(true)
@@ -1082,8 +1196,8 @@ Promise.all(
          return
        }
 
-       const images = productForm.images?.slice(0, 3) || []
-       const productData = {
+         const images = productForm.images?.slice(0, 3) || []
+         const productData = {
          name: productForm.name.trim(),
          price,
          category: productForm.category,
@@ -1092,53 +1206,60 @@ Promise.all(
          location: productForm.location.trim(),
          image: images[0] || productForm.image || '📦',
          images,
-       }
-
-       try {
-         if (editingProductId) {
-           const updatedProduct = await marketplaceApi.updateProduct(
-             editingProductId,
-             productData,
-           )
-           setSavedProducts((items) =>
-             items.map((item) =>
-               item.id === updatedProduct.id ? updatedProduct : item,
-             ),
-           )
-           setEditingProductId(null)
-           alert('Product updated successfully!')
-         } else {
-           if (!seller?.id) {
-             alert('Please register as a seller before publishing a product.')
-             setShowSellerForm(true)
-             return
-           }
-           const newProduct = await marketplaceApi.createProduct({
-             ...productData,
-             sellerId: Number(seller.id),
-           })
-           setSavedProducts((items) => [...items, newProduct])
-           alert('Product published successfully!')
          }
-       } catch (error) {
+
+         try {
+         if (editingProductId) {
+         const updatedProduct = await marketplaceApi.updateProduct(
+         editingProductId,
+         productData,
+         )
+
+         setSavedProducts((items) =>
+           items.map((item) =>
+             item.id === updatedProduct.id ? updatedProduct : item,
+           ),
+         )
+
+         setEditingProductId(null)
+         alert('Product updated successfully!')
+
+         } else {
+         if (!seller?.id) {
+         alert('Please register as a seller before publishing a product.')
+         setShowSellerForm(true)
+         return
+         }
+
+         const newProduct = await marketplaceApi.createProduct({
+           ...productData,
+           sellerId: Number(seller.id),
+         })
+
+         setSavedProducts((items) => [...items, newProduct])
+         alert('Product published successfully!')
+
+         }
+         } catch (error) {
          alert(error.message)
          return
-       }
-     }
+         }
 
- setProductForm({
-   name: '',
-   price: '',
-   category: '',
-   description: '',
-   location: '',
-   image: '',
-   images: []
- })
- setShowProductForm(false)
- setShowSellerDashboard(false)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       }}
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       >
+         setProductForm({
+         name: '',
+         price: '',
+         category: '',
+         description: '',
+         location: '',
+         image: '',
+         images: [],
+         })
+
+         setShowProductForm(false)
+         setShowSellerDashboard(false)
+         }}
+
+         >
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  Publish Product
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </button>
              </div>
@@ -1304,7 +1425,16 @@ Promise.all(
 
                     <h2>👤 My Account</h2>
 
-                    {!buyer ? (
+{buyerSessionLoading ? (
+  <p>Checking for a saved buyer account…</p>
+) : buyerSessionError ? (
+  <>
+    <p>Unable to verify the saved buyer account right now.</p>
+    <button className="sell-button" onClick={() => window.location.reload()}>
+      Retry
+    </button>
+  </>
+) : !buyer ? (
                       <>
                         <p>Create your buyer account.</p>
 
@@ -1346,22 +1476,31 @@ Promise.all(
 
                         <button
                           className="sell-button"
-                          onClick={() => {
-                            const newBuyer = {
-                              id: Date.now(),
-                              name: buyerForm.name,
-                              whatsapp: buyerForm.whatsapp,
-                              location: buyerForm.location
+                          onClick={async () => {
+                            const name = buyerForm.name.trim()
+                            const whatsapp = buyerForm.whatsapp.trim()
+                            const location = buyerForm.location.trim()
+                            if (!name || !whatsapp || !location) {
+                              alert('Please complete all fields.')
+                              return
                             }
 
-                            setBuyer(newBuyer)
-
-                            localStorage.setItem(
-                              'sekayiBuyer',
-                              JSON.stringify(newBuyer)
-                            )
-
-                            alert('Account created successfully!')
+                            try {
+                              const newBuyer = await marketplaceApi.createBuyer({
+                                name,
+                                whatsapp,
+                                location,
+                              })
+                              setBuyer(newBuyer)
+                              setBuyerForm({ name: '', whatsapp: '', location: '' })
+                              localStorage.setItem(
+                                'sekayiBuyer',
+                                JSON.stringify(newBuyer),
+                              )
+                              alert('Account created successfully!')
+                            } catch (error) {
+                              alert(error.message)
+                            }
                           }}
                         >
                           Create Account
@@ -1409,24 +1548,30 @@ Promise.all(
 
                         <button
                           className="sell-button"
-                          onClick={() => {
-                            const updatedBuyer = {
-                              ...buyer,
-                              name: buyerForm.name,
-                              whatsapp: buyerForm.whatsapp,
-                              location: buyerForm.location
+                          onClick={async () => {
+                            const name = buyerForm.name.trim()
+                            const whatsapp = buyerForm.whatsapp.trim()
+                            const location = buyerForm.location.trim()
+                            if (!name || !whatsapp || !location) {
+                              alert('Please complete all fields.')
+                              return
                             }
 
-                            setBuyer(updatedBuyer)
-
-                            localStorage.setItem(
-                              'sekayiBuyer',
-                              JSON.stringify(updatedBuyer)
-                            )
-
-                            setEditingBuyer(false)
-
-                            alert('Account updated successfully!')
+                            try {
+                              const updatedBuyer = await marketplaceApi.updateBuyer(
+                                buyer.id,
+                                { name, whatsapp, location },
+                              )
+                              setBuyer(updatedBuyer)
+                              localStorage.setItem(
+                                'sekayiBuyer',
+                                JSON.stringify(updatedBuyer),
+                              )
+                              setEditingBuyer(false)
+                              alert('Account updated successfully!')
+                            } catch (error) {
+                              alert(error.message)
+                            }
                           }}
                         >
                           💾 Save Changes
@@ -1475,6 +1620,30 @@ Promise.all(
                         >
                           ✏️ Edit Account
                         </button>
+                        <button
+                          className="delete-product-button"
+                          onClick={async () => {
+                            const confirmed = window.confirm(
+                              'Delete this buyer account? Its cart and order history will also be permanently deleted. Seller accounts and products will not be affected.',
+                            )
+                            if (!confirmed) return
+
+                            try {
+                              await marketplaceApi.deleteBuyer(buyer.id)
+                              localStorage.removeItem('sekayiBuyer')
+                              setBuyer(null)
+                              setCart([])
+                              setBuyerForm({ name: '', whatsapp: '', location: '' })
+                              setEditingBuyer(false)
+                              setShowAccount(false)
+                              alert('Buyer account deleted.')
+                            } catch (error) {
+                              alert(error.message)
+                            }
+                          }}
+                        >
+                          🗑️ Delete Account
+                        </button>
                       </>
                     )}
 
@@ -1501,6 +1670,8 @@ Promise.all(
   className="sell-button"
   onClick={() => {
     setShowRiderList(false)
+setEditingRiderId(null)
+setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
     setShowRiderForm(true)
   }}
 >
@@ -1511,33 +1682,43 @@ Promise.all(
         <>
           <h3>Available Riders</h3>
 
-          {riders.map((rider, index) => (
-            <div className="seller-profile" key={index}>
+{riders.map((rider) => (
+<div className="seller-profile" key={rider.id}>
               <p><strong>Name:</strong> {rider.name}</p>
               <p><strong>📍 Location:</strong> {rider.location}</p>
               <p><strong>🚗Vehicle:</strong> {rider.vehicle}</p>
 
               <button
                 className="sell-button"
-                onClick={() => {
-                  let whatsapp = rider.whatsapp
-                    .replace(/\s/g, '')
-                    .replace(/^0/, '263')
-                    .replace(/^\+263/, '263')
-
-                  const message =
-                    'Hello, I found you on Sekayi. I would like to arrange a delivery.'
-
-                  window.open(
-                    `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`,
-                    '_blank'
-                  )
-                }}
+onClick={() => contactRider(rider)}
               >
                 📱 Contact Rider
               </button>
+<button
+  className="sell-button"
+  onClick={() => startRiderEdit(rider)}
+>
+  ✏️ Edit Rider
+</button>
+<button
+  className="delete-product-button"
+  onClick={() => removeRider(rider)}
+>
+  🗑️ Remove Rider
+</button>
             </div>
           ))}
+<button
+  className="sell-button"
+  onClick={() => {
+    setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
+    setEditingRiderId(null)
+    setShowRiderList(false)
+    setShowRiderForm(true)
+  }}
+>
+  ➕ Register Another Rider
+</button>
         </>
       )}
 
@@ -1550,14 +1731,18 @@ Promise.all(
 
       <button
         className="close-button"
-        onClick={() => setShowRiderForm(false)}
+onClick={() => {
+  setShowRiderForm(false)
+  setEditingRiderId(null)
+  setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
+}}
       >
         ✕
       </button>
 
-      <h2>🚴 Rider Registration</h2>
+<h2>{editingRiderId !== null ? '✏️ Edit Rider' : '🚴 Rider Registration'}</h2>
 
-      {riders.length === 0 ? (
+{riders.length === 0 || editingRiderId !== null ? (
         <>
           <p>Register as a Sekayi rider.</p>
 
@@ -1612,62 +1797,80 @@ Promise.all(
           <button
             className="sell-button"
             onClick={() => {
-              if (
-                !riderForm.name ||
-                !riderForm.whatsapp ||
-                !riderForm.location ||
-                !riderForm.vehicle
-              ) {
-                alert('Please complete all fields.')
-                return
-              }
+const name = riderForm.name.trim()
+const whatsapp = riderForm.whatsapp.trim()
+const location = riderForm.location.trim()
+const vehicle = riderForm.vehicle.trim()
+if (!name || !whatsapp || !location || !vehicle) {
+  alert('Please complete all fields.')
+  return
+}
 
-              const newRiders = [...riders, riderForm]
+const wasEditing = editingRiderId !== null
+const riderDetails = { name, whatsapp, location, vehicle }
+const nextRiders = wasEditing
+  ? riders.map((rider) =>
+      rider.id === editingRiderId ? { ...rider, ...riderDetails } : rider,
+    )
+  : [
+      ...riders,
+      {
+        id: globalThis.crypto?.randomUUID?.() || `rider-${Date.now()}`,
+        ...riderDetails,
+      },
+    ]
 
-              localStorage.setItem(
-                'sekayiRiders',
-                JSON.stringify(newRiders)
-              )
-
-              setRiders(newRiders)
-
-              alert('Rider registration successful!')
+persistRiders(nextRiders)
+setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
+setEditingRiderId(null)
+setShowRiderForm(false)
+setShowRiderList(true)
+alert(wasEditing ? 'Rider details updated.' : 'Rider registration successful!')
             }}
           >
-            Register as Rider
+            {editingRiderId !== null ? 'Save Rider Changes' : 'Register as Rider'}
           </button>
         </>
       ) : (
   <>
     <h3>🛵 Registered Riders</h3>
 
-    {riders.map((rider, index) => (
-      <div className="seller-profile" key={index}>
+    {riders.map((rider) => (
+      <div className="seller-profile" key={rider.id}>
         <p><strong>Name:</strong> {rider.name}</p>
         <p><strong>📍 Location:</strong> {rider.location}</p>
         <p><strong>🚗 Vehicle:</strong> {rider.vehicle}</p>
 
         <button
           className="sell-button"
-          onClick={() => {
-            let whatsapp = rider.whatsapp
-              .replace(/\s/g, '')
-              .replace(/^0/, '263')
-              .replace(/^\+263/, '263')
-
-            const message =
-              'Hello, I found you on Sekayi. I would like to arrange a delivery.'
-
-            window.open(
-              `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`,
-              '_blank'
-            )
-          }}
+onClick={() => contactRider(rider)}
         >
           📱 Contact Rider
         </button>
+<button
+  className="sell-button"
+  onClick={() => startRiderEdit(rider)}
+>
+  ✏️ Edit Rider
+</button>
+<button
+  className="delete-product-button"
+  onClick={() => removeRider(rider)}
+>
+  🗑️ Remove Rider
+</button>
       </div>
     ))}
+<button
+  className="sell-button"
+  onClick={() => {
+    setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
+    setEditingRiderId(null)
+    setShowRiderForm(true)
+  }}
+>
+  ➕ Register Another Rider
+</button>
   </>
 )}
 
@@ -1675,36 +1878,76 @@ Promise.all(
   </div>
 )}
 
-      {viewingImage && (
-  <div
-    className="image-viewer"
-    onClick={() => setViewingImage(null)}
-  >
-    <button
-      className="image-viewer-close"
-      onClick={() => setViewingImage(null)}
-      aria-label="Close image"
+{viewingImage &&
+  createPortal(
+    <div
+      className="image-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Product image viewer"
+      onClick={closeImage}
     >
-      ×
-    </button>
+      <button
+        type="button"
+        className="image-viewer-close"
+        onClick={closeImage}
+        aria-label="Close image"
+      >
+        ×
+      </button>
 
-    <img
-      src={viewingImage}
-      alt="Product"
-      className="image-viewer-img"
-      onClick={(e) => e.stopPropagation()}
-    />
+      <div
+        className="image-zoom-controls"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          aria-label="Zoom out"
+          disabled={imageZoom <= 0.5}
+          onClick={() =>
+            setImageZoom((zoom) => Math.max(0.5, Number((zoom - 0.25).toFixed(2))))
+          }
+        >
+          −
+        </button>
+        <button
+          type="button"
+          aria-label="Reset zoom"
+          onClick={() => setImageZoom(1)}
+        >
+          {Math.round(imageZoom * 100)}%
+        </button>
+        <button
+          type="button"
+          aria-label="Zoom in"
+          disabled={imageZoom >= 3}
+          onClick={() =>
+            setImageZoom((zoom) => Math.min(3, Number((zoom + 0.25).toFixed(2))))
+          }
+        >
+          +
+        </button>
+      </div>
 
-    <a
-      href={viewingImage}
-      download="sekayi-product-image"
-      className="image-download"
-      onClick={(e) => e.stopPropagation()}
-    >
-      💾 Save Image
-    </a>
-  </div>
-)}
+      <img
+        src={viewingImage}
+        alt="Product"
+        className="image-viewer-img"
+        style={{ transform: `scale(${imageZoom})` }}
+        onClick={(event) => event.stopPropagation()}
+      />
+
+      <a
+        href={viewingImage}
+        download="sekayi-product-image"
+        className="image-download"
+        onClick={(event) => event.stopPropagation()}
+      >
+        💾 Save Image
+      </a>
+    </div>,
+    document.body,
+  )}
     </div>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
   )
 }

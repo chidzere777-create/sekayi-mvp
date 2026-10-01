@@ -1,0 +1,1 @@
+- [Patch scope](patch-scope.md) — Keep edits to one focused hunk when patch context is uncertain.
