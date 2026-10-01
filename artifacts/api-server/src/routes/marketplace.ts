@@ -339,6 +339,15 @@ router.post("/buyers", async (req, res) => {
 
 router.get("/buyers/:buyerId", async (req, res) => {
   try {
+    const rawBuyerId = Number(req.params.buyerId);
+    if (
+      !Number.isSafeInteger(rawBuyerId) ||
+      rawBuyerId < 1 ||
+      rawBuyerId > 2_147_483_647
+    ) {
+      res.status(404).json({ error: "Buyer not found" });
+      return;
+    }
     const { buyerId } = GetBuyerParams.parse(req.params);
     const [buyer] = await db
       .select()

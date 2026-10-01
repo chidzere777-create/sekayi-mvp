@@ -17,6 +17,11 @@ const whatsappDigits = (value) => {
   return digits.startsWith('0') ? `263${digits.slice(1)}` : digits
 }
 
+const isValidBuyerId = (value) => {
+  const id = Number(value)
+  return Number.isSafeInteger(id) && id >= 1 && id <= 2147483647
+}
+
 function App() {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
@@ -139,9 +144,10 @@ let active = true
 const storedBuyer = readStoredJson('sekayiBuyer', null)
 const buyerId = Number(storedBuyer?.id)
 
-if (!Number.isInteger(buyerId) || buyerId < 1) {
+if (!isValidBuyerId(buyerId)) {
 localStorage.removeItem('sekayiBuyer')
 setBuyer(null)
+setBuyerSessionError(false)
 setBuyerSessionLoading(false)
 return () => {
 active = false
@@ -152,6 +158,14 @@ marketplaceApi
 .getBuyer(buyerId)
 .then((savedBuyer) => {
 if (!active) return
+if (
+  !isValidBuyerId(savedBuyer?.id) ||
+  Number(savedBuyer.id) !== buyerId
+) {
+  localStorage.removeItem('sekayiBuyer')
+  setBuyer(null)
+  return
+}
 setBuyer(savedBuyer)
 localStorage.setItem('sekayiBuyer', JSON.stringify(savedBuyer))
 })
@@ -1491,7 +1505,13 @@ Promise.all(
                                 whatsapp,
                                 location,
                               })
+                              if (!isValidBuyerId(newBuyer?.id)) {
+                                throw new Error(
+                                  'Buyer registration returned an invalid account ID.',
+                                )
+                              }
                               setBuyer(newBuyer)
+                              setBuyerSessionError(false)
                               setBuyerForm({ name: '', whatsapp: '', location: '' })
                               localStorage.setItem(
                                 'sekayiBuyer',

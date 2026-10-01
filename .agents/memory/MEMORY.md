@@ -1,1 +1,2 @@
 - [Patch scope](patch-scope.md) — Keep edits to one focused hunk when patch context is uncertain.
+- [Buyer session IDs](buyer-session-id-migration.md) — Legacy timestamp IDs are stale; only API-issued PostgreSQL integer IDs can restore buyer sessions.
