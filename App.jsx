@@ -17,6 +17,10 @@ const [showCart, setShowCart] = useState(false)
   const [showRiderList, setShowRiderList] = useState(false)
 const [apiError, setApiError] = useState('')
 const [isLoadingProducts, setIsLoadingProducts] = useState(true)
+const [showMenu, setShowMenu] = useState(false)
+
+const [viewingImage, setViewingImage] = useState(null)
+const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0)
 
 const [riders, setRiders] = useState(() => {
   return JSON.parse(localStorage.getItem('sekayiRiders')) || []
@@ -32,6 +36,7 @@ const [riderForm, setRiderForm] = useState({
 const [buyer, setBuyer] = useState(() => {
   return JSON.parse(localStorage.getItem('sekayiBuyer')) || null
 })
+const [editingBuyer, setEditingBuyer] = useState(false)
 
 const [buyerForm, setBuyerForm] = useState({
   name: '',
@@ -57,7 +62,8 @@ const [productForm, setProductForm] = useState({
       category: '',
         description: '',
           location: '',
-          image: ''
+          image: '',
+          images: []
           })
 
   const [sellerForm, setSellerForm] = useState({
@@ -123,10 +129,78 @@ const [productForm, setProductForm] = useState({
           </div>
       
 
-        <button className="menu" aria-label="Menu">
+        <button
+          className="menu"
+          aria-label="Menu"
+          onClick={() => setShowMenu(true)}
+        >
           ☰
         </button>
+        
       </header>
+
+      {showMenu && (
+  <div
+    className="menu-overlay"
+    onClick={() => setShowMenu(false)}
+  >
+    <div
+      className="side-menu"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="side-menu-header">
+        <h2>☰ Sekayi Menu</h2>
+
+        <button
+          className="menu-close"
+          onClick={() => setShowMenu(false)}
+        >
+          ✕
+        </button>
+      </div>
+
+      <button onClick={() => setShowMenu(false)}>
+        🏠 Marketplace
+      </button>
+
+      <button
+        onClick={() => {
+          setShowMenu(false)
+          setShowAccount(true)
+        }}
+      >
+        👤 My Account
+      </button>
+
+      <button
+        onClick={() => {
+          setShowMenu(false)
+          setShowCart(true)
+        }}
+      >
+        🛒 My Cart
+      </button>
+
+      <button
+        onClick={() => {
+          setShowMenu(false)
+          setShowRiderForm(true)
+        }}
+      >
+        🛵 Rider
+      </button>
+
+      <button
+  onClick={() => {
+    setShowMenu(false)
+    setShowSellerForm(true)
+  }}
+>
+  🏪 Sell on Sekayi
+</button>
+    </div>
+  </div>
+)}
 
       <main>
         <section className="hero">
@@ -144,6 +218,58 @@ const [productForm, setProductForm] = useState({
             />
           </div>
         </section>
+
+        {search.trim() && (
+          <section className="search-results-section">
+            <div className="section-title">
+              <h3>Search Results</h3>
+              <span>
+                {filteredProducts.length} product
+                {filteredProducts.length === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            {filteredProducts.length > 0 ? (
+              <div className="products">
+                {filteredProducts.map((product) => (
+                  <div
+                    className="product"
+                    key={`search-${product.id}`}
+                    onClick={() => {
+                      setSelectedPhotoIndex(0)
+                      setSelectedProduct(product)
+                    }}
+                  >
+                    <div
+  className="product-image"
+  onClick={(e) => {
+    e.stopPropagation()
+    if (product.image && product.image.startsWith('data:image')) {
+      setViewingImage(product.image)
+    }
+  }}
+>
+  {product.image &&
+  product.image.startsWith('data:image') ? (
+    <img src={product.image} alt={product.name} />
+  ) : (
+    <span>{product.image || '📦'}</span>
+  )}
+</div>
+
+                    <h4>{product.name}</h4>
+                    <p>{product.location}</p>
+                    <strong>${product.price}</strong>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="no-search-results">
+                No products found for "{search}"
+              </p>
+            )}
+          </section>
+        )}
 
         <section className="categories">
           <h3>Shop by Category</h3>
@@ -185,6 +311,13 @@ const [productForm, setProductForm] = useState({
           </div>
 
           <div className="products">
+  {search.trim() && (
+  <div className="search-results-info">
+    {filteredProducts.length > 0
+      ? `${filteredProducts.length} product${filteredProducts.length === 1 ? '' : 's'} found`
+      : `No products found for "${search}"`}
+  </div>
+)}
             {filteredProducts.length > 0 ? (
               filteredProducts.map((product) => (
                  <div className="product" key={product.id}
@@ -230,17 +363,70 @@ const [productForm, setProductForm] = useState({
               >
                 ✕
               </button>
-              <div className="product-modal-image">{selectedProduct.image &&
-              selectedProduct.image.startsWith('data:image') ? (
-                <img
-                    src={selectedProduct.image}
-                        alt={selectedProduct.name}
-                            className="selected-product-image"
-                              />
-                              ) : (
-                                selectedProduct.image || '📦'
-                                )}
-                </div>
+              <div className="product-modal-image">
+                {(() => {
+                  const productImages =
+                    selectedProduct.images &&
+                    selectedProduct.images.length > 0
+                      ? selectedProduct.images
+                      : selectedProduct.image &&
+                        selectedProduct.image.startsWith('data:image')
+                      ? [selectedProduct.image]
+                      : []
+
+                  if (productImages.length === 0) {
+                    return <span>📦</span>
+                  }
+
+                  const safeIndex =
+                    selectedPhotoIndex >= productImages.length
+                      ? 0
+                      : selectedPhotoIndex
+
+                  return (
+                    <>
+                      <img
+                        src={productImages[safeIndex]}
+                        alt={`${selectedProduct.name} photo ${safeIndex + 1}`}
+                        className="selected-product-image"
+                        onClick={() => setViewingImage(productImages[safeIndex])}
+                      />
+
+                      {productImages.length > 1 && (
+                        <div className="photo-navigation">
+                          <button
+                            onClick={() =>
+                              setSelectedPhotoIndex(
+                                safeIndex === 0
+                                  ? productImages.length - 1
+                                  : safeIndex - 1
+                              )
+                            }
+                          >
+                            ◀
+                          </button>
+
+                          <span>
+                            Photo {safeIndex + 1} of {productImages.length}
+                          </span>
+
+                          <button
+                            onClick={() =>
+                              setSelectedPhotoIndex(
+                                safeIndex === productImages.length - 1
+                                  ? 0
+                                  : safeIndex + 1
+                              )
+                            }
+                          >
+                            ▶
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )
+                })()}
+              </div>
               <h2>{selectedProduct.name}</h2>
               <p>{selectedProduct.details}</p>
               <strong>${Number(selectedProduct.price).toFixed(2)}</strong>
@@ -395,24 +581,52 @@ const [productForm, setProductForm] = useState({
 
                                                                                                                                                             <input
                                                                                                                                                               type="file"
-                                                                                                                                                                accept="image/*"
-                                                                                                                                                                  onChange={(e) => {
-                                                                                                                                                                      const file = e.target.files[0]
+                                                                                                                                                              accept="image/*"
+                                                                                                                                                              multiple
+                                                                                                                                                              className="product-image-input"
+                                                                                                                                                              onChange={(e) => {
+                                                                                                                                                                const files = Array.from(e.target.files)
 
-                                                                                                                                                                          if (!file) return
+                                                                                                                                                                if (files.length > 3) {
+                                                                                                                                                                  alert('You can select up to 3 product photos.')
+                                                                                                                                                                }
 
-                                                                                                                                                                              const reader = new FileReader()
+                                                                                                                                                                const selectedFiles = files.slice(0, 3)
 
-                                                                                                                                                                                  reader.onloadend = () => {
-                                                                                                                                                                                        setProductForm({
-                                                                                                                                                                                                ...productForm,
-                                                                                                                                                                                                        image: reader.result
-                                                                                                                                                                                                              })
-                                                                                                                                                                                                                  }
+                                                                                                                                                                if (selectedFiles.length === 0) return
 
-                                                                                                                                                                                                                      reader.readAsDataURL(file)
-                                                                                                                                                                                                                        }}
-                                                                                                                                                                                                                        />
+                                                                                                                                                                Promise.all(
+                                                                                                                                                                  selectedFiles.map(
+                                                                                                                                                                    (file) =>
+                                                                                                                                                                      new Promise((resolve) => {
+                                                                                                                                                                        const reader = new FileReader()
+
+                                                                                                                                                                        reader.onloadend = () => {
+                                                                                                                                                                          resolve(reader.result)
+                                                                                                                                                                        }
+
+                                                                                                                                                                        reader.readAsDataURL(file)
+                                                                                                                                                                      })
+                                                                                                                                                                  )
+                                                                                                                                                                ).then((images) => {
+                                                                                                                                                                  setProductForm({
+                                                                                                                                                                    ...productForm,
+                                                                                                                                                                    image: images[0],
+                                                                                                                                                                    images: images
+                                                                                                                                                                  })
+                                                                                                                                                                })
+                                                                                                                                                              }}
+                                                                                                                                                            />
+  {productForm.images && productForm.images.length > 0 && (
+  <div className="product-image-previews">
+    {productForm.images.map((image, index) => (
+      <div className="product-image-preview" key={index}>
+        <img src={image} alt={`Product photo ${index + 1}`} />
+        <span>Photo {index + 1}</span>
+      </div>
+    ))}
+  </div>
+)}
                                                                                                                                                       
 
                                                                                                                                                               <input
@@ -706,15 +920,12 @@ const [productForm, setProductForm] = useState({
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 if (!file) return
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     const reader = new FileReader()
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        reader.onloadend = () => {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              setProductForm({
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ...productForm,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              image: reader.result
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    })
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        }
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            reader.readAsDataURL(file)
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          reader.onloadend = () => {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            setProductForm({
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              ...productForm,
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              image: reader.result
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            })
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          }reader.readAsDataURL(file)
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               }}
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    />
 
@@ -730,23 +941,15 @@ const [productForm, setProductForm] = useState({
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    ) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          alert('Please complete all fields.')
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                return
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   }
-
- if (!seller?.id) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 alert('Please register as a seller first.')
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       return
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           }
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               if (editingProductId !== null) {
-   try {
-     const updatedProduct = await marketplaceApi.updateProduct(editingProductId, {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
        name: productForm.name,
        price: Number(String(productForm.price).replace(/[^0-9.]/g, '')),
        category: productForm.category,
        description: productForm.description,
        details: productForm.location,
        location: productForm.location,
-       image: productForm.image || '📦'
+       image: productForm.image || '📦',
+       images: productForm.images || []
      })
      setSavedProducts((items) =>
        items.map((item) => item.id === updatedProduct.id ? updatedProduct : item)
@@ -767,7 +970,8 @@ const [productForm, setProductForm] = useState({
        details: productForm.location,
        description: productForm.description,
        location: productForm.location,
-       image: productForm.image || '📦'
+       image: productForm.image || '📦',
+       images: productForm.images || []
      })
      setSavedProducts((items) => [...items, newProduct])
      alert('Product published successfully!')
@@ -783,7 +987,8 @@ const [productForm, setProductForm] = useState({
    category: '',
    description: '',
    location: '',
-   image: ''
+   image: '',
+   images: []
  })
  setShowProductForm(false)
  setShowSellerDashboard(false)
@@ -938,113 +1143,199 @@ const [productForm, setProductForm] = useState({
   </div>
 )}       
 
-      {showAccount && (
-  <div className="product-modal">
-    <div className="product-modal-content">
+              {showAccount && (
+                <div className="product-modal">
+                  <div className="product-modal-content">
 
-      <button
-        className="close-button"
-        onClick={() => setShowAccount(false)}
-      >
-        ✕
-      </button>
+                    <button
+                      className="close-button"
+                      onClick={() => {
+                        setShowAccount(false)
+                        setEditingBuyer(false)
+                      }}
+                    >
+                      ✕
+                    </button>
 
-      <h2>👤 My Account</h2>
+                    <h2>👤 My Account</h2>
 
-      {!buyer ? (
-        <>
-          <p>Create your buyer account.</p>
+                    {!buyer ? (
+                      <>
+                        <p>Create your buyer account.</p>
 
-          <input
-            type="text"
-            placeholder="Your name"
-            value={buyerForm.name}
-            onChange={(e) =>
-              setBuyerForm({
-                ...buyerForm,
-                name: e.target.value
-              })
-            }
-          />
+                        <input
+                          type="text"
+                          placeholder="Your name"
+                          value={buyerForm.name}
+                          onChange={(e) =>
+                            setBuyerForm({
+                              ...buyerForm,
+                              name: e.target.value
+                            })
+                          }
+                        />
 
-          <input
-            type="text"
-            placeholder="WhatsApp number"
-            value={buyerForm.whatsapp}
-            onChange={(e) =>
-              setBuyerForm({
-                ...buyerForm,
-                whatsapp: e.target.value
-              })
-            }
-          />
+                        <input
+                          type="text"
+                          placeholder="WhatsApp number"
+                          value={buyerForm.whatsapp}
+                          onChange={(e) =>
+                            setBuyerForm({
+                              ...buyerForm,
+                              whatsapp: e.target.value
+                            })
+                          }
+                        />
 
-          <input
-            type="text"
-            placeholder="Your location"
-            value={buyerForm.location}
-            onChange={(e) =>
-              setBuyerForm({
-                ...buyerForm,
-                location: e.target.value
-              })
-            }
-          />
+                        <input
+                          type="text"
+                          placeholder="Location"
+                          value={buyerForm.location}
+                          onChange={(e) =>
+                            setBuyerForm({
+                              ...buyerForm,
+                              location: e.target.value
+                            })
+                          }
+                        />
 
-          <button
-            className="sell-button"
-            onClick={async () => {
-              if (
-                !buyerForm.name ||
-                !buyerForm.whatsapp ||
-                !buyerForm.location
-              ) {
-                alert('Please complete all fields.')
-                return
-              }
+                        <button
+                          className="sell-button"
+                          onClick={() => {
+                            const newBuyer = {
+                              id: Date.now(),
+                              name: buyerForm.name,
+                              whatsapp: buyerForm.whatsapp,
+                              location: buyerForm.location
+                            }
 
-              try {
-                const createdBuyer = await marketplaceApi.createBuyer(buyerForm)
-                localStorage.setItem(
-                  'sekayiBuyer',
-                  JSON.stringify(createdBuyer)
-                )
-                setBuyer(createdBuyer)
-                alert('Account created successfully!')
-              } catch (error) {
-                alert(error.message)
-              }
-            }}
-          >
-            Create Account
-          </button>
-        </>
-      ) : (
-        <>
-          <p><strong>Name:</strong> {buyer.name}</p>
-          <p><strong>WhatsApp:</strong> {buyer.whatsapp}</p>
-          <p><strong>Location:</strong> {buyer.location}</p>
+                            setBuyer(newBuyer)
 
-          <button
-  className="sell-button"
-  onClick={() => {
-    setBuyerForm({
-      name: buyer.name,
-      whatsapp: buyer.whatsapp,
-      location: buyer.location
-    })
+                            localStorage.setItem(
+                              'sekayiBuyer',
+                              JSON.stringify(newBuyer)
+                            )
 
-    setBuyer(null)
-  }}
->
-  ✏️ Edit Account
-</button>
-        </>
-      )}
+                            alert('Account created successfully!')
+                          }}
+                        >
+                          Create Account
+                        </button>
+                      </>
+                    ) : editingBuyer ? (
+                      <>
+                        <p><strong>Edit your account details</strong></p>
 
-    </div>
-  </div>
-)}
+                        <input
+                          type="text"
+                          placeholder="Your name"
+                          value={buyerForm.name}
+                          onChange={(e) =>
+                            setBuyerForm({
+                              ...buyerForm,
+                              name: e.target.value
+                            })
+                          }
+                        />
+
+                        <input
+                          type="text"
+                          placeholder="WhatsApp number"
+                          value={buyerForm.whatsapp}
+                          onChange={(e) =>
+                            setBuyerForm({
+                              ...buyerForm,
+                              whatsapp: e.target.value
+                            })
+                          }
+                        />
+
+                        <input
+                          type="text"
+                          placeholder="Location"
+                          value={buyerForm.location}
+                          onChange={(e) =>
+                            setBuyerForm({
+                              ...buyerForm,
+                              location: e.target.value
+                            })
+                          }
+                        />
+
+                        <button
+                          className="sell-button"
+                          onClick={() => {
+                            const updatedBuyer = {
+                              ...buyer,
+                              name: buyerForm.name,
+                              whatsapp: buyerForm.whatsapp,
+                              location: buyerForm.location
+                            }
+
+                            setBuyer(updatedBuyer)
+
+                            localStorage.setItem(
+                              'sekayiBuyer',
+                              JSON.stringify(updatedBuyer)
+                            )
+
+                            setEditingBuyer(false)
+
+                            alert('Account updated successfully!')
+                          }}
+                        >
+                          💾 Save Changes
+                        </button>
+
+                        <button
+                          className="close-button"
+                          onClick={() => {
+                            setBuyerForm({
+                              name: buyer.name,
+                              whatsapp: buyer.whatsapp,
+                              location: buyer.location
+                            })
+
+                            setEditingBuyer(false)
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          <strong>Name:</strong> {buyer.name}
+                        </p>
+
+                        <p>
+                          <strong>WhatsApp:</strong> {buyer.whatsapp}
+                        </p>
+
+                        <p>
+                          <strong>Location:</strong> {buyer.location}
+                        </p>
+
+                        <button
+                          className="sell-button"
+                          onClick={() => {
+                            setBuyerForm({
+                              name: buyer.name,
+                              whatsapp: buyer.whatsapp,
+                              location: buyer.location
+                            })
+
+                            setEditingBuyer(true)
+                          }}
+                        >
+                          ✏️ Edit Account
+                        </button>
+                      </>
+                    )}
+
+                  </div>
+                </div>
+              )}
     {showRiderList && (
   <div className="product-modal">
     <div className="product-modal-content">
@@ -1236,6 +1527,37 @@ const [productForm, setProductForm] = useState({
 )}
 
     </div>
+  </div>
+)}
+
+      {viewingImage && (
+  <div
+    className="image-viewer"
+    onClick={() => setViewingImage(null)}
+  >
+    <button
+      className="image-viewer-close"
+      onClick={() => setViewingImage(null)}
+      aria-label="Close image"
+    >
+      ×
+    </button>
+
+    <img
+      src={viewingImage}
+      alt="Product"
+      className="image-viewer-img"
+      onClick={(e) => e.stopPropagation()}
+    />
+
+    <a
+      href={viewingImage}
+      download="sekayi-product-image"
+      className="image-download"
+      onClick={(e) => e.stopPropagation()}
+    >
+      💾 Save Image
+    </a>
   </div>
 )}
     </div>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
