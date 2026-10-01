@@ -17,7 +17,9 @@ async function request(path, options = {}) {
     } catch {
       // Keep the HTTP status message when the server did not return JSON.
     }
-    throw new Error(message)
+    const error = new Error(message)
+    error.status = response.status
+    throw error
   }
 
   if (response.status === 204) return null
@@ -40,9 +42,17 @@ export const marketplaceApi = {
     return request(`/products${suffix}`)
   },
   createSeller: (body) => request('/sellers', json('POST', body)),
+  getSeller: (sellerId) => request(`/sellers/${sellerId}`),
   updateSeller: (sellerId, body) =>
     request(`/sellers/${sellerId}`, json('PATCH', body)),
+  deleteSeller: (sellerId) =>
+    request(`/sellers/${sellerId}`, { method: 'DELETE' }),
   createBuyer: (body) => request('/buyers', json('POST', body)),
+  getBuyer: (buyerId) => request(`/buyers/${buyerId}`),
+  updateBuyer: (buyerId, body) =>
+    request(`/buyers/${buyerId}`, json('PATCH', body)),
+  deleteBuyer: (buyerId) =>
+    request(`/buyers/${buyerId}`, { method: 'DELETE' }),
   createProduct: (body) => request('/products', json('POST', body)),
   updateProduct: (productId, body) =>
     request(`/products/${productId}`, json('PATCH', body)),

@@ -8,6 +8,7 @@
 
 export * from './buyer';
 export * from './buyerInput';
+export * from './buyerUpdate';
 export * from './cart';
 export * from './cartItem';
 export * from './cartItemInput';

@@ -103,6 +103,19 @@ export const UpdateSellerResponse = zod.object({
 
 
 /**
+ * @summary Delete a seller and their products
+ */
+
+
+
+export const DeleteSellerParams = zod.object({
+  "sellerId": zod.coerce.number().int().min(1)
+})
+
+export const DeleteSellerResponse = zod.void()
+
+
+/**
  * @summary List orders containing a seller's products
  */
 
@@ -193,12 +206,59 @@ export const GetBuyerResponse = zod.object({
 
 
 /**
+ * @summary Update buyer information
+ */
+
+
+
+export const UpdateBuyerParams = zod.object({
+  "buyerId": zod.coerce.number().int().min(1)
+})
+
+
+
+
+
+
+export const UpdateBuyerBody = zod.object({
+  "name": zod.string().min(1).optional(),
+  "whatsapp": zod.string().min(1).optional(),
+  "location": zod.string().min(1).optional()
+})
+
+export const UpdateBuyerResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a buyer account and its private cart and order data
+ */
+
+
+
+export const DeleteBuyerParams = zod.object({
+  "buyerId": zod.coerce.number().int().min(1)
+})
+
+export const DeleteBuyerResponse = zod.void()
+
+
+/**
  * @summary List marketplace products
  */
 export const ListProductsQueryParams = zod.object({
   "search": zod.coerce.string().optional(),
   "category": zod.coerce.string().optional()
 })
+
+export const listProductsResponseImagesMax = 3;
+
+
 
 export const ListProductsResponseItem = zod.object({
   "id": zod.number().int(),
@@ -209,6 +269,7 @@ export const ListProductsResponseItem = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "images": zod.array(zod.string()).max(listProductsResponseImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
@@ -230,6 +291,8 @@ export const ListProductsResponse = zod.array(ListProductsResponseItem)
 export const createProductBodyPriceMin = 0;
 
 
+export const createProductBodyImagesMax = 3;
+
 
 
 export const CreateProductBody = zod.object({
@@ -240,8 +303,13 @@ export const CreateProductBody = zod.object({
   "category": zod.string().min(1),
   "description": zod.string(),
   "location": zod.string(),
-  "image": zod.string()
+  "image": zod.string().optional(),
+  "images": zod.array(zod.string()).max(createProductBodyImagesMax).optional()
 })
+
+export const createProductResponseImagesMax = 3;
+
+
 
 export const CreateProductResponse = zod.object({
   "id": zod.number().int(),
@@ -252,6 +320,7 @@ export const CreateProductResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "images": zod.array(zod.string()).max(createProductResponseImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
@@ -274,6 +343,10 @@ export const GetProductParams = zod.object({
   "productId": zod.coerce.number().int().min(1)
 })
 
+export const getProductResponseImagesMax = 3;
+
+
+
 export const GetProductResponse = zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
@@ -283,6 +356,7 @@ export const GetProductResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "images": zod.array(zod.string()).max(getProductResponseImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
@@ -309,6 +383,8 @@ export const UpdateProductParams = zod.object({
 export const updateProductBodyPriceMin = 0;
 
 
+export const updateProductBodyImagesMax = 3;
+
 
 
 export const UpdateProductBody = zod.object({
@@ -318,8 +394,13 @@ export const UpdateProductBody = zod.object({
   "category": zod.string().min(1).optional(),
   "description": zod.string().optional(),
   "location": zod.string().optional(),
-  "image": zod.string().optional()
+  "image": zod.string().optional(),
+  "images": zod.array(zod.string()).max(updateProductBodyImagesMax).optional()
 })
+
+export const updateProductResponseImagesMax = 3;
+
+
 
 export const UpdateProductResponse = zod.object({
   "id": zod.number().int(),
@@ -330,6 +411,7 @@ export const UpdateProductResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "images": zod.array(zod.string()).max(updateProductResponseImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
@@ -366,6 +448,8 @@ export const GetCartParams = zod.object({
 })
 
 
+export const getCartResponseItemsItemProductImagesMax = 3;
+
 
 
 export const GetCartResponse = zod.object({
@@ -385,6 +469,7 @@ export const GetCartResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "images": zod.array(zod.string()).max(getCartResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
@@ -414,6 +499,8 @@ export const CreateCartParams = zod.object({
 })
 
 
+export const createCartResponseItemsItemProductImagesMax = 3;
+
 
 
 export const CreateCartResponse = zod.object({
@@ -433,6 +520,7 @@ export const CreateCartResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "images": zod.array(zod.string()).max(createCartResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
@@ -471,6 +559,8 @@ export const AddCartItemBody = zod.object({
 })
 
 
+export const addCartItemResponseItemsItemProductImagesMax = 3;
+
 
 
 export const AddCartItemResponse = zod.object({
@@ -490,6 +580,7 @@ export const AddCartItemResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "images": zod.array(zod.string()).max(addCartItemResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
@@ -528,6 +619,8 @@ export const UpdateCartItemBody = zod.object({
 })
 
 
+export const updateCartItemResponseItemsItemProductImagesMax = 3;
+
 
 
 export const UpdateCartItemResponse = zod.object({
@@ -547,6 +640,7 @@ export const UpdateCartItemResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "images": zod.array(zod.string()).max(updateCartItemResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
@@ -578,6 +672,8 @@ export const RemoveCartItemParams = zod.object({
 })
 
 
+export const removeCartItemResponseItemsItemProductImagesMax = 3;
+
 
 
 export const RemoveCartItemResponse = zod.object({
@@ -597,6 +693,7 @@ export const RemoveCartItemResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "images": zod.array(zod.string()).max(removeCartItemResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),

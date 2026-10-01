@@ -22,6 +22,7 @@ import type {
 import type {
   Buyer,
   BuyerInput,
+  BuyerUpdate,
   Cart,
   CartItemInput,
   CartItemUpdate,
@@ -399,6 +400,80 @@ export const useUpdateSeller = <TError = ErrorType<NotFoundResponse>,
       return useMutation(getUpdateSellerMutationOptions(options));
     }
 
+export const getDeleteSellerUrl = (sellerId: number,) => {
+
+
+
+
+  return `/api/sellers/${sellerId}`
+}
+
+/**
+ * @summary Delete a seller and their products
+ */
+export const deleteSeller = async (sellerId: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteSellerUrl(sellerId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSellerMutationKey = () => ['deleteSeller'] as const;
+
+export const getDeleteSellerMutationOptions = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSeller>>, TError,DeleteSellerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSeller>>, TError,DeleteSellerMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSellerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSeller>>, DeleteSellerMutationVariables> = (props) => {
+          const {sellerId} = props ?? {};
+
+          return  deleteSeller(sellerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSellerMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSeller>>>
+
+    export type DeleteSellerMutationError = ErrorType<NotFoundResponse>
+    export type DeleteSellerMutationVariables = {sellerId: number}
+
+    /**
+ * @summary Delete a seller and their products
+ */
+export const useDeleteSeller = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSeller>>, TError,DeleteSellerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSeller>>,
+        TError,
+        DeleteSellerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSellerMutationOptions(options));
+    }
+
 export const getListSellerOrdersUrl = (sellerId: number,) => {
 
 
@@ -717,6 +792,169 @@ export function useGetBuyer<TData = Awaited<ReturnType<typeof getBuyer>>, TError
 
 
 
+
+export const getUpdateBuyerUrl = (buyerId: number,) => {
+
+
+
+
+  return `/api/buyers/${buyerId}`
+}
+
+/**
+ * @summary Update buyer information
+ */
+export const updateBuyer = async (buyerId: number,
+    buyerUpdate: BuyerUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Buyer> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Buyer>(getUpdateBuyerUrl(buyerId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(buyerUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateBuyerMutationKey = () => ['updateBuyer'] as const;
+
+export const getUpdateBuyerMutationOptions = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBuyer>>, TError,UpdateBuyerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBuyer>>, TError,UpdateBuyerMutationVariables, TContext> => {
+
+const mutationKey = getUpdateBuyerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBuyer>>, UpdateBuyerMutationVariables> = (props) => {
+          const {buyerId,data} = props ?? {};
+
+          return  updateBuyer(buyerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBuyerMutationResult = NonNullable<Awaited<ReturnType<typeof updateBuyer>>>
+    export type UpdateBuyerMutationBody = BodyType<BuyerUpdate>
+    export type UpdateBuyerMutationError = ErrorType<NotFoundResponse>
+    export type UpdateBuyerMutationVariables = {buyerId: number;data: BodyType<BuyerUpdate>}
+
+    /**
+ * @summary Update buyer information
+ */
+export const useUpdateBuyer = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBuyer>>, TError,UpdateBuyerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateBuyer>>,
+        TError,
+        UpdateBuyerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateBuyerMutationOptions(options));
+    }
+
+export const getDeleteBuyerUrl = (buyerId: number,) => {
+
+
+
+
+  return `/api/buyers/${buyerId}`
+}
+
+/**
+ * @summary Delete a buyer account and its private cart and order data
+ */
+export const deleteBuyer = async (buyerId: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteBuyerUrl(buyerId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteBuyerMutationKey = () => ['deleteBuyer'] as const;
+
+export const getDeleteBuyerMutationOptions = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBuyer>>, TError,DeleteBuyerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteBuyer>>, TError,DeleteBuyerMutationVariables, TContext> => {
+
+const mutationKey = getDeleteBuyerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBuyer>>, DeleteBuyerMutationVariables> = (props) => {
+          const {buyerId} = props ?? {};
+
+          return  deleteBuyer(buyerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBuyerMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBuyer>>>
+
+    export type DeleteBuyerMutationError = ErrorType<NotFoundResponse>
+    export type DeleteBuyerMutationVariables = {buyerId: number}
+
+    /**
+ * @summary Delete a buyer account and its private cart and order data
+ */
+export const useDeleteBuyer = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBuyer>>, TError,DeleteBuyerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteBuyer>>,
+        TError,
+        DeleteBuyerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteBuyerMutationOptions(options));
+    }
 
 export const getListProductsUrl = (params?: ListProductsParams,) => {
   const normalizedParams = new URLSearchParams();

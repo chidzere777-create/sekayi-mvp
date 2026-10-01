@@ -18,5 +18,7 @@ export interface ProductInput {
   category: string;
   description: string;
   location: string;
-  image: string;
+  image?: string;
+  /** @maxItems 3 */
+  images?: string[];
 }

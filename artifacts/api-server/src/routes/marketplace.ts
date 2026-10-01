@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, countDistinct, desc, eq, ilike, or } from "drizzle-orm";
+import { and, countDistinct, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import {
   AddCartItemBody,
   AddCartItemParams,
@@ -9,7 +9,9 @@ import {
   CreateOrderParams,
   CreateProductBody,
   CreateSellerBody,
+  DeleteBuyerParams,
   DeleteProductParams,
+  DeleteSellerParams,
   GetBuyerParams,
   GetCartParams,
   GetOrderParams,
@@ -26,6 +28,8 @@ import {
   UpdateOrderStatusParams,
   UpdateProductBody,
   UpdateProductParams,
+  UpdateBuyerBody,
+  UpdateBuyerParams,
   UpdateSellerBody,
   UpdateSellerParams,
 } from "@workspace/api-zod";
@@ -111,6 +115,7 @@ const serializeProduct = ({
   description: product.description,
   location: product.location,
   image: product.image,
+  images: product.images ?? [],
   sellerId: product.sellerId,
   seller: {
     id: seller.id,
@@ -259,6 +264,69 @@ router.patch("/sellers/:sellerId", async (req, res) => {
   }
 });
 
+router.delete("/sellers/:sellerId", async (req, res): Promise<void> => {
+  try {
+    const { sellerId } = DeleteSellerParams.parse(req.params);
+
+    await db.transaction(async (tx) => {
+      const [seller] = await tx
+        .select({ id: sellers.id })
+        .from(sellers)
+        .where(eq(sellers.id, sellerId))
+        .limit(1);
+      if (!seller) notFound("Seller not found");
+
+      const sellerProducts = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.sellerId, sellerId));
+      const productIds = sellerProducts.map(({ id }) => id);
+      if (productIds.length > 0) {
+        await tx
+          .delete(cartItems)
+          .where(inArray(cartItems.productId, productIds));
+      }
+
+      const affectedOrders = await tx
+        .select({ orderId: orderItems.orderId })
+        .from(orderItems)
+        .where(eq(orderItems.sellerId, sellerId));
+      const orderIds = [...new Set(affectedOrders.map(({ orderId }) => orderId))];
+
+      await tx.delete(orderItems).where(eq(orderItems.sellerId, sellerId));
+
+      for (const orderId of orderIds) {
+        const remainingItems = await tx
+          .select({
+            unitPrice: orderItems.unitPrice,
+            quantity: orderItems.quantity,
+          })
+          .from(orderItems)
+          .where(eq(orderItems.orderId, orderId));
+        const total = remainingItems.reduce(
+          (sum, item) => sum + numberValue(item.unitPrice) * item.quantity,
+          0,
+        );
+        await tx
+          .update(orders)
+          .set({
+            total: total.toFixed(2),
+            ...(remainingItems.length === 0 ? { status: "cancelled" } : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(orders.id, orderId));
+      }
+
+      await tx.delete(products).where(eq(products.sellerId, sellerId));
+      await tx.delete(sellers).where(eq(sellers.id, sellerId));
+    });
+
+    res.status(204).send();
+  } catch (error) {
+    sendError(req, res, error, "Unable to delete seller");
+  }
+});
+
 router.post("/buyers", async (req, res) => {
   try {
     const input = CreateBuyerBody.parse(req.body);
@@ -281,6 +349,43 @@ router.get("/buyers/:buyerId", async (req, res) => {
     res.json(buyer);
   } catch (error) {
     sendError(req, res, error, "Unable to retrieve buyer");
+  }
+});
+
+router.patch("/buyers/:buyerId", async (req, res): Promise<void> => {
+  try {
+    const { buyerId } = UpdateBuyerParams.parse(req.params);
+    const input = UpdateBuyerBody.parse(req.body);
+    const [buyer] = await db
+      .update(buyers)
+      .set(input)
+      .where(eq(buyers.id, buyerId))
+      .returning();
+    if (!buyer) notFound("Buyer not found");
+    res.json(buyer);
+  } catch (error) {
+    sendError(req, res, error, "Unable to update buyer");
+  }
+});
+
+router.delete("/buyers/:buyerId", async (req, res): Promise<void> => {
+  try {
+    const { buyerId } = DeleteBuyerParams.parse(req.params);
+    await db.transaction(async (tx) => {
+      const [buyer] = await tx
+        .select({ id: buyers.id })
+        .from(buyers)
+        .where(eq(buyers.id, buyerId))
+        .limit(1);
+      if (!buyer) notFound("Buyer not found");
+
+      await tx.delete(carts).where(eq(carts.buyerId, buyerId));
+      await tx.delete(orders).where(eq(orders.buyerId, buyerId));
+      await tx.delete(buyers).where(eq(buyers.id, buyerId));
+    });
+    res.status(204).send();
+  } catch (error) {
+    sendError(req, res, error, "Unable to delete buyer");
   }
 });
 

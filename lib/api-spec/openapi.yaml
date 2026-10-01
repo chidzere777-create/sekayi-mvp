@@ -89,6 +89,17 @@ paths:
                 $ref: "#/components/schemas/Seller"
         "404":
           $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteSeller
+      tags: [sellers]
+      summary: Delete a seller and their products
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      responses:
+        "204":
+          description: Seller deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
   /sellers/{sellerId}/orders:
     get:
       operationId: listSellerOrders
@@ -151,6 +162,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Buyer"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateBuyer
+      tags: [buyers]
+      summary: Update buyer information
+      parameters:
+        - $ref: "#/components/parameters/BuyerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuyerUpdate"
+      responses:
+        "200":
+          description: Updated buyer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Buyer"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteBuyer
+      tags: [buyers]
+      summary: Delete a buyer account and its private cart and order data
+      parameters:
+        - $ref: "#/components/parameters/BuyerId"
+      responses:
+        "204":
+          description: Buyer deleted
         "404":
           $ref: "#/components/responses/NotFound"
   /products:
@@ -526,6 +569,18 @@ components:
           type: string
           minLength: 1
       required: [name, whatsapp, location]
+    BuyerUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        whatsapp:
+          type: string
+          minLength: 1
+        location:
+          type: string
+          minLength: 1
     Product:
       type: object
       properties:
@@ -546,6 +601,11 @@ components:
           type: string
         image:
           type: string
+        images:
+          type: array
+          maxItems: 3
+          items:
+            type: string
         seller:
           $ref: "#/components/schemas/SellerSummary"
         sellerId:
@@ -556,7 +616,7 @@ components:
         updatedAt:
           type: string
           format: date-time
-      required: [id, name, details, price, category, description, location, image, seller, sellerId, createdAt, updatedAt]
+      required: [id, name, details, price, category, description, location, image, images, seller, sellerId, createdAt, updatedAt]
     SellerSummary:
       type: object
       properties:
@@ -592,7 +652,12 @@ components:
           type: string
         image:
           type: string
-      required: [sellerId, name, details, price, category, description, location, image]
+        images:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+      required: [sellerId, name, details, price, category, description, location]
     ProductUpdate:
       type: object
       properties:
@@ -613,6 +678,11 @@ components:
           type: string
         image:
           type: string
+        images:
+          type: array
+          maxItems: 3
+          items:
+            type: string
     Cart:
       type: object
       properties:

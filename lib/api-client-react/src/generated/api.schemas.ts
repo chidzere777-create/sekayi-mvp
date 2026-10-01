@@ -63,6 +63,15 @@ export interface BuyerInput {
   location: string;
 }
 
+export interface BuyerUpdate {
+  /** @minLength 1 */
+  name?: string;
+  /** @minLength 1 */
+  whatsapp?: string;
+  /** @minLength 1 */
+  location?: string;
+}
+
 export interface SellerSummary {
   id: number;
   name: string;
@@ -79,6 +88,8 @@ export interface Product {
   description: string;
   location: string;
   image: string;
+  /** @maxItems 3 */
+  images: string[];
   seller: SellerSummary;
   sellerId: number;
   createdAt: string;
@@ -97,7 +108,9 @@ export interface ProductInput {
   category: string;
   description: string;
   location: string;
-  image: string;
+  image?: string;
+  /** @maxItems 3 */
+  images?: string[];
 }
 
 export interface ProductUpdate {
@@ -111,6 +124,8 @@ export interface ProductUpdate {
   description?: string;
   location?: string;
   image?: string;
+  /** @maxItems 3 */
+  images?: string[];
 }
 
 export type CartStatus = typeof CartStatus[keyof typeof CartStatus];

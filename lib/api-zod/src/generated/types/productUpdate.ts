@@ -17,4 +17,6 @@ export interface ProductUpdate {
   description?: string;
   location?: string;
   image?: string;
+  /** @maxItems 3 */
+  images?: string[];
 }

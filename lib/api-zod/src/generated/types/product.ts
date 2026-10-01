@@ -16,6 +16,8 @@ export interface Product {
   description: string;
   location: string;
   image: string;
+  /** @maxItems 3 */
+  images: string[];
   seller: SellerSummary;
   sellerId: number;
   createdAt: Date;
