@@ -1,2 +1,4 @@
 - [Patch scope](patch-scope.md) — Keep edits to one focused hunk when patch context is uncertain.
 - [Buyer session IDs](buyer-session-id-migration.md) — Legacy timestamp IDs are stale; only API-issued PostgreSQL integer IDs can restore buyer sessions.
+- [Data preservation](data-preservation.md) — Sekayi upgrades preserve all records and photos; Preview inventory does not represent production inventory.
+- [Nested keyboard events](nested-keyboard-events.md) — Consume Escape in nested overlays; React can remove their DOM before lower dialog listeners run.

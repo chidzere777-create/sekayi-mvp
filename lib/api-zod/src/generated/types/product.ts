@@ -16,6 +16,8 @@ export interface Product {
   description: string;
   location: string;
   image: string;
+  /** API-relative primary image path in lightweight listing responses. */
+  imageUrl?: string;
   /** @maxItems 3 */
   images: string[];
   seller: SellerSummary;

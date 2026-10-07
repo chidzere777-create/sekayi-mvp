@@ -32,7 +32,7 @@ export interface SellerInput {
   /** @minLength 1 */
   location: string;
   /** @minLength 1 */
-  product: string;
+  product?: string;
 }
 
 export interface SellerUpdate {
@@ -88,6 +88,8 @@ export interface Product {
   description: string;
   location: string;
   image: string;
+  /** API-relative primary image path in lightweight listing responses. */
+  imageUrl?: string;
   /** @maxItems 3 */
   images: string[];
   seller: SellerSummary;
@@ -234,5 +236,30 @@ export type NotFoundResponse = Error;
 export type ListProductsParams = {
 search?: string;
 category?: string;
+/**
+ * @minimum 1
+ */
+sellerId?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+/**
+ * Rotate a selection of real products; not a sales ranking.
+ */
+popular?: ListProductsPopular;
 };
+
+export type ListProductsPopular = typeof ListProductsPopular[keyof typeof ListProductsPopular];
+
+
+export const ListProductsPopular = {
+  true: 'true',
+  false: 'false',
+} as const;
 

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, countDistinct, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import {
   AddCartItemBody,
   AddCartItemParams,
@@ -72,6 +72,11 @@ const parseId = (value: string): number => {
 const numberValue = (value: string | number): number => Number(value);
 
 const sendError = (req: any, res: any, error: unknown, message: string) => {
+  if (error instanceof Error && error.name === "ZodError") {
+    const issues = (error as Error & { issues?: { message: string }[] }).issues;
+    res.status(400).json({ error: issues?.map((issue) => issue.message).join("; ") || "Please check the request fields." });
+    return;
+  }
   if (error instanceof NotFoundError) {
     res.status(404).json({ error: error.message });
     return;
@@ -226,7 +231,7 @@ const serializeOrder = async (order: typeof orders.$inferSelect) => {
 router.post("/sellers", async (req, res) => {
   try {
     const input = CreateSellerBody.parse(req.body);
-    const [seller] = await db.insert(sellers).values(input).returning();
+    const [seller] = await db.insert(sellers).values({ ...input, product: input.product ?? "" }).returning();
     res.status(201).json(await serializeSeller(seller));
   } catch (error) {
     sendError(req, res, error, "Unable to create seller");
@@ -400,7 +405,7 @@ router.delete("/buyers/:buyerId", async (req, res): Promise<void> => {
 
 router.get("/products", async (req, res) => {
   try {
-    const { search, category } = ListProductsQueryParams.parse(req.query);
+    const { search, category, sellerId, limit, offset, popular } = ListProductsQueryParams.parse(req.query);
     const conditions = [];
     if (search) {
       conditions.push(
@@ -408,21 +413,66 @@ router.get("/products", async (req, res) => {
           ilike(products.name, `%${search}%`),
           ilike(products.description, `%${search}%`),
           ilike(products.location, `%${search}%`),
+          ilike(products.details, `%${search}%`),
+          ilike(products.category, `%${search}%`),
+          ilike(sellers.name, `%${search}%`),
         ),
       );
     }
     if (category && category !== "All") {
       conditions.push(eq(products.category, category));
     }
-    const rows = await db
-      .select({ product: products, seller: sellers })
+    if (sellerId) conditions.push(eq(products.sellerId, sellerId));
+    const where = conditions.length ? and(...conditions) : undefined;
+    const [total] = await db.select({ count: count() }).from(products)
+      .innerJoin(sellers, eq(products.sellerId, sellers.id)).where(where);
+    // Do not transfer any base64 images or galleries in listing JSON.
+    const query = db
+      .select({
+        product: {
+          id: products.id, name: products.name, details: products.details,
+          price: products.price, category: products.category, description: products.description,
+          location: products.location, sellerId: products.sellerId,
+          image: sql<string>`case when ${products.image} like 'data:image/%' then '' else ${products.image} end`,
+          hasImage: sql<boolean>`${products.image} like 'data:image/%'`,
+          createdAt: products.createdAt, updatedAt: products.updatedAt,
+        },
+        seller: sellers,
+      })
       .from(products)
       .innerJoin(sellers, eq(products.sellerId, sellers.id))
-      .where(conditions.length ? and(...conditions) : undefined)
-      .orderBy(desc(products.createdAt));
-    res.json(rows.map(serializeProduct));
+      .where(where)
+      .orderBy(...(popular === "true" ? [sql`random()`] : [desc(products.createdAt), desc(products.id)]))
+      .$dynamic();
+    if (limit !== undefined || popular === "true") query.limit(limit ?? 20);
+    if (offset !== undefined) query.offset(offset);
+    const rows = await query;
+    res.set("X-Total-Count", String(total.count));
+    res.set("Cache-Control", "no-store");
+    res.json(rows.map(({ product, seller }) => ({
+      ...serializeProduct({ product: { ...product, images: [] }, seller }),
+      ...(product.hasImage ? { imageUrl: `/products/${product.id}/image?v=${product.updatedAt.getTime()}` } : {}),
+    })));
   } catch (error) {
     sendError(req, res, error, "Unable to list products");
+  }
+});
+
+router.get("/products/:productId/image", async (req, res) => {
+  try {
+    const { productId } = GetProductParams.parse(req.params);
+    const [row] = await db.select({ image: products.image }).from(products)
+      .where(eq(products.id, productId)).limit(1);
+    const match = row?.image.match(/^data:(image\/[\w.+-]+);base64,([\s\S]+)$/);
+    if (!match) notFound("Product image not found");
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/bmp"].includes(match![1].toLowerCase())) {
+      notFound("Unsupported product image format");
+    }
+    res.set("Cache-Control", "public, max-age=3600");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.type(match![1]).send(Buffer.from(match![2], "base64"));
+  } catch (error) {
+    sendError(req, res, error, "Unable to load product image");
   }
 });
 
@@ -439,7 +489,7 @@ router.post("/products", async (req, res) => {
       .insert(products)
       .values({
         ...input,
-        image: input.image ?? "📦",
+        image: input.images?.[0] ?? input.image ?? "📦",
         images: input.images ?? [],
         price: input.price.toFixed(2),
       })
@@ -467,6 +517,9 @@ router.patch("/products/:productId", async (req, res) => {
       .update(products)
       .set({
         ...input,
+        image: input.images === undefined
+          ? input.image
+          : input.images[0] ?? input.image ?? "📦",
         price: input.price === undefined ? undefined : input.price.toFixed(2),
         updatedAt: new Date(),
       })

@@ -5,8 +5,26 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListProductsPopular } from './listProductsPopular';
 
 export type ListProductsParams = {
 search?: string;
 category?: string;
+/**
+ * @minimum 1
+ */
+sellerId?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+/**
+ * Rotate a selection of real products; not a sales ranking.
+ */
+popular?: ListProductsPopular;
 };

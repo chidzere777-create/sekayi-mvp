@@ -1,6 +1,6 @@
 const API_BASE = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/api`
 
-async function request(path, options = {}) {
+async function request(path, options = {}, withTotal = false) {
   const response = await fetch(`${API_BASE}${path}`, {
     headers: {
       'Content-Type': 'application/json',
@@ -23,7 +23,8 @@ async function request(path, options = {}) {
   }
 
   if (response.status === 204) return null
-  return response.json()
+  const body = await response.json()
+  return withTotal ? { items: body, total: Number(response.headers.get('X-Total-Count') ?? body.length) } : body
 }
 
 const json = (method, body) => ({
@@ -31,16 +32,27 @@ const json = (method, body) => ({
   body: JSON.stringify(body),
 })
 
-export const marketplaceApi = {
-  listProducts: (params = {}) => {
+function productQuery(params = {}) {
     const query = new URLSearchParams()
     if (params.search) query.set('search', params.search)
     if (params.category && params.category !== 'All') {
       query.set('category', params.category)
     }
+    for (const key of ['sellerId', 'limit', 'offset', 'popular']) {
+      if (params[key] !== undefined) query.set(key, String(params[key]))
+    }
     const suffix = query.toString() ? `?${query.toString()}` : ''
-    return request(`/products${suffix}`)
-  },
+    return `/products${suffix}`
+}
+
+export function productImageSrc(product) {
+  return product.imageUrl ? `${API_BASE}${product.imageUrl}` : product.image
+}
+
+export const marketplaceApi = {
+  listProducts: (params = {}) => request(productQuery(params)),
+  listProductsPage: (params = {}, signal) => request(productQuery(params), { signal }, true),
+  getProduct: (productId) => request(`/products/${productId}`),
   createSeller: (body) => request('/sellers', json('POST', body)),
   getSeller: (sellerId) => request(`/sellers/${sellerId}`),
   updateSeller: (sellerId, body) =>

@@ -30,7 +30,7 @@ export const CreateSellerBody = zod.object({
   "name": zod.string().min(1),
   "whatsapp": zod.string().min(1),
   "location": zod.string().min(1),
-  "product": zod.string().min(1)
+  "product": zod.string().min(1).optional()
 })
 
 export const CreateSellerResponse = zod.object({
@@ -251,9 +251,20 @@ export const DeleteBuyerResponse = zod.void()
 /**
  * @summary List marketplace products
  */
+
+export const listProductsQueryLimitMax = 100;
+
+export const listProductsQueryOffsetMin = 0;
+
+
+
 export const ListProductsQueryParams = zod.object({
   "search": zod.coerce.string().optional(),
-  "category": zod.coerce.string().optional()
+  "category": zod.coerce.string().optional(),
+  "sellerId": zod.coerce.number().int().min(1).optional(),
+  "limit": zod.coerce.number().int().min(1).max(listProductsQueryLimitMax).optional(),
+  "offset": zod.coerce.number().int().min(listProductsQueryOffsetMin).optional(),
+  "popular": zod.enum(['true', 'false']).optional().describe('Rotate a selection of real products; not a sales ranking.')
 })
 
 export const listProductsResponseImagesMax = 3;
@@ -269,6 +280,7 @@ export const ListProductsResponseItem = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "imageUrl": zod.string().optional().describe('API-relative primary image path in lightweight listing responses.'),
   "images": zod.array(zod.string()).max(listProductsResponseImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
@@ -320,6 +332,7 @@ export const CreateProductResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "imageUrl": zod.string().optional().describe('API-relative primary image path in lightweight listing responses.'),
   "images": zod.array(zod.string()).max(createProductResponseImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
@@ -331,6 +344,19 @@ export const CreateProductResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
+
+
+/**
+ * @summary Load a primary product image independently of the catalogue
+ */
+
+
+
+export const GetProductImageParams = zod.object({
+  "productId": zod.coerce.number().int().min(1)
+})
+
+export const GetProductImageResponse = zod.unknown()
 
 
 /**
@@ -356,6 +382,7 @@ export const GetProductResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "imageUrl": zod.string().optional().describe('API-relative primary image path in lightweight listing responses.'),
   "images": zod.array(zod.string()).max(getProductResponseImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
@@ -411,6 +438,7 @@ export const UpdateProductResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "imageUrl": zod.string().optional().describe('API-relative primary image path in lightweight listing responses.'),
   "images": zod.array(zod.string()).max(updateProductResponseImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
@@ -469,6 +497,7 @@ export const GetCartResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "imageUrl": zod.string().optional().describe('API-relative primary image path in lightweight listing responses.'),
   "images": zod.array(zod.string()).max(getCartResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
@@ -520,6 +549,7 @@ export const CreateCartResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "imageUrl": zod.string().optional().describe('API-relative primary image path in lightweight listing responses.'),
   "images": zod.array(zod.string()).max(createCartResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
@@ -580,6 +610,7 @@ export const AddCartItemResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "imageUrl": zod.string().optional().describe('API-relative primary image path in lightweight listing responses.'),
   "images": zod.array(zod.string()).max(addCartItemResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
@@ -640,6 +671,7 @@ export const UpdateCartItemResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "imageUrl": zod.string().optional().describe('API-relative primary image path in lightweight listing responses.'),
   "images": zod.array(zod.string()).max(updateCartItemResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),
@@ -693,6 +725,7 @@ export const RemoveCartItemResponse = zod.object({
   "description": zod.string(),
   "location": zod.string(),
   "image": zod.string(),
+  "imageUrl": zod.string().optional().describe('API-relative primary image path in lightweight listing responses.'),
   "images": zod.array(zod.string()).max(removeCartItemResponseItemsItemProductImagesMax),
   "seller": zod.object({
   "id": zod.number().int(),

@@ -1,7 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './App.css'
-import { cartItemsFromResponse, marketplaceApi } from './api.js'
+import { cartItemsFromResponse, marketplaceApi, productImageSrc } from './api.js'
+import Modal from './components/market/Modal.jsx'
+import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './components/market/ProductCard.jsx'
+import {
+  Bike, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
+  Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Store,
+  Sun, Trash2, User, UtensilsCrossed, X, ZoomIn, ZoomOut, ArrowLeft,
+} from 'lucide-react'
+
+const PAGE_SIZE = 20
+const CATEGORIES = [
+  ['All', 'All Products', LayoutGrid],
+  ['Groceries', 'Groceries', ShoppingBasket],
+  ['Food', 'Food', UtensilsCrossed],
+  ['Electronics', 'Electronics', Smartphone],
+  ['Fashion', 'Fashion', Shirt],
+  ['Home', 'Home', Sofa],
+  ['Other', 'Other', Boxes],
+]
+const EMPTY_PRODUCT = { name: '', price: '', category: '', description: '', location: '', image: '', images: [] }
+const EMPTY_RIDER = { name: '', whatsapp: '', location: '', vehicle: '' }
+const EMPTY_PERSON = { name: '', whatsapp: '', location: '' }
 
 const readStoredJson = (key, fallback) => {
   try {
@@ -22,1955 +43,1195 @@ const isValidBuyerId = (value) => {
   return Number.isSafeInteger(id) && id >= 1 && id <= 2147483647
 }
 
-function App() {
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('All')
-  const [selectedProduct, setSelectedProduct] = useState(null)
-  const [showSellerForm, setShowSellerForm] = useState(false)
-const [showSellerDashboard, setShowSellerDashboard] = useState(false)
-const [editingProductId, setEditingProductId] = useState(null)
-
-const [showProductForm, setShowProductForm] = useState(false)
-const [showCart, setShowCart] = useState(false)
- const [showAccount, setShowAccount] = useState(false)
-  const [showRiderForm, setShowRiderForm] = useState(false)
-  const [showRiderList, setShowRiderList] = useState(false)
-const [apiError, setApiError] = useState('')
-const [isLoadingProducts, setIsLoadingProducts] = useState(true)
-const [showMenu, setShowMenu] = useState(false)
-
-const [viewingImage, setViewingImage] = useState(null)
-const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0)
-const [imageZoom, setImageZoom] = useState(1)
-const [editingRiderId, setEditingRiderId] = useState(null)
-const [buyerSessionLoading, setBuyerSessionLoading] = useState(true)
-const [buyerSessionError, setBuyerSessionError] = useState(false)
-
-const [riders, setRiders] = useState(() => {
-const storedRiders = readStoredJson('sekayiRiders', [])
-return Array.isArray(storedRiders)
-  ? storedRiders.map((rider, index) => ({
-      ...rider,
-      id: rider.id ?? `legacy-${index}`,
-    }))
-  : []
-})
-
-const [riderForm, setRiderForm] = useState({
-  name: '',
-  whatsapp: '',
-  location: '',
-  vehicle: ''
-})
-
-const [buyer, setBuyer] = useState(null)
-const [editingBuyer, setEditingBuyer] = useState(false)
-
-const [buyerForm, setBuyerForm] = useState({
-  name: '',
-  whatsapp: '',
-  location: ''
-}) 
-
-  const [cart, setCart] = useState(() => {
- return []
-})
-
-const [savedProducts, setSavedProducts] = useState(() => {
- return []
-    })
-const [seller, setSeller] = useState(() => {
-return readStoredJson('sekayiSeller', null)
-})
-const [sellerOrderCount, setSellerOrderCount] = useState(0)
-
-const [productForm, setProductForm] = useState({
-  name: '',
-    price: '',
-      category: '',
-        description: '',
-          location: '',
-          image: '',
-          images: []
-          })
-
-  const [sellerForm, setSellerForm] = useState({
-    name: '',
-    whatsapp: '',
-    location: '',
-    product: '',
-  })
- const products = savedProducts
-
- useEffect(() => {
-   let active = true
-   marketplaceApi
-     .listProducts()
-     .then((items) => {
-       if (active) setSavedProducts(items)
-     })
-     .catch((error) => {
-       if (active) setApiError(error.message)
-     })
-     .finally(() => {
-       if (active) setIsLoadingProducts(false)
-     })
-   return () => {
-     active = false
-   }
- }, [])
-
- useEffect(() => {
-if (!buyer?.id) {
-setCart([])
-return
-}
-   marketplaceApi
-     .getCart(buyer.id)
-     .then((nextCart) => setCart(cartItemsFromResponse(nextCart)))
-.catch((error) => {
-if (error.status === 404) {
-localStorage.removeItem('sekayiBuyer')
-setBuyer(null)
-setCart([])
-return
-}
-setApiError(error.message)
-})
- }, [buyer?.id])
-
-useEffect(() => {
-let active = true
-const storedBuyer = readStoredJson('sekayiBuyer', null)
-const buyerId = Number(storedBuyer?.id)
-
-if (!isValidBuyerId(buyerId)) {
-localStorage.removeItem('sekayiBuyer')
-setBuyer(null)
-setBuyerSessionError(false)
-setBuyerSessionLoading(false)
-return () => {
-active = false
-}
-}
-
-marketplaceApi
-.getBuyer(buyerId)
-.then((savedBuyer) => {
-if (!active) return
-if (
-  !isValidBuyerId(savedBuyer?.id) ||
-  Number(savedBuyer.id) !== buyerId
-) {
-  localStorage.removeItem('sekayiBuyer')
-  setBuyer(null)
-  return
-}
-setBuyer(savedBuyer)
-localStorage.setItem('sekayiBuyer', JSON.stringify(savedBuyer))
-})
-.catch((error) => {
-if (!active) return
-if (error.status === 404) {
-localStorage.removeItem('sekayiBuyer')
-setBuyer(null)
-} else {
-setApiError(error.message)
-setBuyerSessionError(true)
-}
-})
-.finally(() => {
-if (active) setBuyerSessionLoading(false)
-})
-
-return () => {
-active = false
-}
-}, [])
-
- useEffect(() => {
-   if (!seller?.id) return
-   marketplaceApi
-     .getSellerOrderCount(seller.id)
-     .then((result) => setSellerOrderCount(result.count))
-     .catch((error) => setApiError(error.message))
- }, [seller?.id])
-
-useEffect(() => {
-const onKeyDown = (event) => {
-if (event.key === 'Escape') {
-setShowMenu(false)
-setViewingImage(null)
-setImageZoom(1)
-}
-}
-window.addEventListener('keydown', onKeyDown)
-return () => window.removeEventListener('keydown', onKeyDown)
-}, [])
-
- const filteredProducts = products.filter((product) => {
-const searchableText = [
-product.name,
-product.category,
-product.description,
-product.details,
-product.location,
-product.seller?.name,
-]
-  .filter(Boolean)
-  .join(' ')
-  .toLowerCase()
-const matchesSearch = searchableText.includes(search.trim().toLowerCase())
-
-    const matchesCategory =
-      category === 'All' || product.category === category
-
-    return matchesSearch && matchesCategory
-  })
-
-const persistRiders = (nextRiders) => {
-  setRiders(nextRiders)
-  localStorage.setItem('sekayiRiders', JSON.stringify(nextRiders))
-}
-
-const startRiderEdit = (rider) => {
-  setRiderForm({
-    name: rider.name,
-    whatsapp: rider.whatsapp,
-    location: rider.location,
-    vehicle: rider.vehicle,
-  })
-  setEditingRiderId(rider.id)
-  setShowRiderList(false)
-  setShowRiderForm(true)
-}
-
-const removeRider = (rider) => {
-  if (!window.confirm(`Remove ${rider.name} from the rider list?`)) return
-  persistRiders(riders.filter((item) => item.id !== rider.id))
-  alert('Rider removed.')
-}
-
-const contactRider = (rider) => {
-  const message =
-    'Hello, I found you on Sekayi. I would like to arrange a delivery.'
-  const phoneNumber = whatsappDigits(rider.whatsapp)
-  if (!phoneNumber) {
-    alert('This rider has no valid WhatsApp number.')
-    return
+const initialTheme = () => {
+  try {
+    const stored = localStorage.getItem('sekayiTheme')
+    if (stored === 'light' || stored === 'dark') return stored
+  } catch {
+    // ignore
   }
-  window.open(
-    `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`,
-    '_blank',
-    'noopener,noreferrer',
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+const readFile = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(new Error('Unable to read a photo.'))
+    reader.readAsDataURL(file)
+  })
+
+function Field({ label, children }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children}
+    </label>
   )
 }
 
-const openImage = (image) => {
-  setImageZoom(1)
-  setViewingImage(image)
+function StateBox({ icon: Icon = Package, title, text, action, onAction }) {
+  return (
+    <div className="state-box">
+      <Icon size={30} aria-hidden="true" />
+      <h4>{title}</h4>
+      {text && <p>{text}</p>}
+      {action && (
+        <button type="button" className="btn primary" onClick={onAction}>
+          {action}
+        </button>
+      )}
+    </div>
+  )
 }
 
-const closeImage = () => {
-  setViewingImage(null)
-  setImageZoom(1)
-}
+function App() {
+  const [theme, setTheme] = useState(initialTheme)
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [category, setCategory] = useState('All')
+  const [viewAll, setViewAll] = useState(false)
+  const [page, setPage] = useState(0)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const [popular, setPopular] = useState([])
+  const [popularLoading, setPopularLoading] = useState(true)
+  const [popularError, setPopularError] = useState('')
+  const [catItems, setCatItems] = useState([])
+  const [catTotal, setCatTotal] = useState(0)
+  const [catLoading, setCatLoading] = useState(false)
+  const [catError, setCatError] = useState('')
+
+  const [selectedProduct, setSelectedProduct] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0)
+
+  const [showSellerForm, setShowSellerForm] = useState(false)
+  const [showSellerDashboard, setShowSellerDashboard] = useState(false)
+  const [showProductForm, setShowProductForm] = useState(false)
+  const [editingProductId, setEditingProductId] = useState(null)
+  const [showCart, setShowCart] = useState(false)
+  const [showAccount, setShowAccount] = useState(false)
+  const [showRiderForm, setShowRiderForm] = useState(false)
+  const [showRiderList, setShowRiderList] = useState(false)
+  const [showMenu, setShowMenu] = useState(false)
+  const [apiError, setApiError] = useState('')
+
+  const [viewingImage, setViewingImage] = useState(null)
+  const [imageZoom, setImageZoom] = useState(1)
+  const [editingRiderId, setEditingRiderId] = useState(null)
+  const [registeringRider, setRegisteringRider] = useState(false)
+  const [buyerSessionLoading, setBuyerSessionLoading] = useState(true)
+  const [buyerSessionError, setBuyerSessionError] = useState(false)
+
+  const [riders, setRiders] = useState(() => {
+    const storedRiders = readStoredJson('sekayiRiders', [])
+    return Array.isArray(storedRiders)
+      ? storedRiders.map((rider, index) => ({ ...rider, id: rider.id ?? `legacy-${index}` }))
+      : []
+  })
+  const [riderForm, setRiderForm] = useState(EMPTY_RIDER)
+  const [buyer, setBuyer] = useState(null)
+  const [editingBuyer, setEditingBuyer] = useState(false)
+  const [buyerForm, setBuyerForm] = useState(EMPTY_PERSON)
+  const [cart, setCart] = useState([])
+  const [seller, setSeller] = useState(() => readStoredJson('sekayiSeller', null))
+  const [sellerOrderCount, setSellerOrderCount] = useState(0)
+  const [sellerProducts, setSellerProducts] = useState([])
+  const [sellerProductsLoading, setSellerProductsLoading] = useState(false)
+  const [sellerProductsError, setSellerProductsError] = useState('')
+  const [sellerReload, setSellerReload] = useState(0)
+  const [productForm, setProductForm] = useState(EMPTY_PRODUCT)
+  const [productFormError, setProductFormError] = useState('')
+  const [productBusy, setProductBusy] = useState('')
+  const [editLoadingId, setEditLoadingId] = useState(null)
+  const [sellerForm, setSellerForm] = useState(EMPTY_PERSON)
+  const [sellerBusy, setSellerBusy] = useState(false)
+  const [editingSeller, setEditingSeller] = useState(false)
+  const [sellerEditForm, setSellerEditForm] = useState(EMPTY_PERSON)
+  const [buyerBusy, setBuyerBusy] = useState(false)
+  const [orderBusy, setOrderBusy] = useState(false)
+
+  const searchRef = useRef('')
+  const detailRequestRef = useRef(0)
+  searchRef.current = search.trim()
+  const browsing = viewAll || category !== 'All' || search.trim() !== ''
+
+  // theme
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem('sekayiTheme', theme)
+    } catch {
+      // ignore
+    }
+  }, [theme])
+
+  // debounce search
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 350)
+    return () => clearTimeout(t)
+  }, [search])
+  useEffect(() => setPage(0), [debouncedSearch])
+
+  // homepage popular sample
+  useEffect(() => {
+    const ctrl = new AbortController()
+    setPopularLoading(true)
+    setPopularError('')
+    marketplaceApi
+      .listProductsPage({ popular: true, limit: PAGE_SIZE }, ctrl.signal)
+      .then((res) => setPopular(res.items))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setPopularError(error.message)
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setPopularLoading(false)
+      })
+    return () => ctrl.abort()
+  }, [reloadKey])
+
+  // full catalogue, server-side
+  useEffect(() => {
+    if (!browsing) return undefined
+    if (searchRef.current !== debouncedSearch) return undefined
+    const ctrl = new AbortController()
+    setCatLoading(true)
+    setCatError('')
+    marketplaceApi
+      .listProductsPage(
+        { search: debouncedSearch || undefined, category, limit: PAGE_SIZE, offset: page * PAGE_SIZE },
+        ctrl.signal,
+      )
+      .then((res) => {
+        setCatItems(res.items)
+        setCatTotal(res.total)
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') setCatError(error.message)
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setCatLoading(false)
+      })
+    return () => ctrl.abort()
+  }, [browsing, debouncedSearch, category, page, reloadKey])
+
+  // cart
+  useEffect(() => {
+    if (!buyer?.id) {
+      setCart([])
+      return
+    }
+    marketplaceApi
+      .getCart(buyer.id)
+      .then((nextCart) => setCart(cartItemsFromResponse(nextCart)))
+      .catch((error) => {
+        if (error.status === 404) {
+          localStorage.removeItem('sekayiBuyer')
+          setBuyer(null)
+          setCart([])
+          return
+        }
+        setApiError(error.message)
+      })
+  }, [buyer?.id])
+
+  // saved buyer session
+  useEffect(() => {
+    let active = true
+    const storedBuyer = readStoredJson('sekayiBuyer', null)
+    const buyerId = Number(storedBuyer?.id)
+    if (!isValidBuyerId(buyerId)) {
+      localStorage.removeItem('sekayiBuyer')
+      setBuyer(null)
+      setBuyerSessionError(false)
+      setBuyerSessionLoading(false)
+      return () => {
+        active = false
+      }
+    }
+    marketplaceApi
+      .getBuyer(buyerId)
+      .then((savedBuyer) => {
+        if (!active) return
+        if (!isValidBuyerId(savedBuyer?.id) || Number(savedBuyer.id) !== buyerId) {
+          localStorage.removeItem('sekayiBuyer')
+          setBuyer(null)
+          return
+        }
+        setBuyer(savedBuyer)
+        localStorage.setItem('sekayiBuyer', JSON.stringify(savedBuyer))
+      })
+      .catch((error) => {
+        if (!active) return
+        if (error.status === 404) {
+          localStorage.removeItem('sekayiBuyer')
+          setBuyer(null)
+        } else {
+          setApiError(error.message)
+          setBuyerSessionError(true)
+        }
+      })
+      .finally(() => {
+        if (active) setBuyerSessionLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const [sellerSessionError, setSellerSessionError] = useState('')
+  const [sellerCheckKey, setSellerCheckKey] = useState(0)
+  useEffect(() => {
+    let active = true
+    const stored = readStoredJson('sekayiSeller', null)
+    const id = Number(stored?.id)
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+      if (stored) localStorage.removeItem('sekayiSeller')
+      setSeller(null)
+      return undefined
+    }
+    setSellerSessionError('')
+    marketplaceApi
+      .getSeller(id)
+      .then((saved) => {
+        if (!active) return
+        if (Number(saved?.id) !== id) {
+          localStorage.removeItem('sekayiSeller')
+          setSeller(null)
+          return
+        }
+        setSeller(saved)
+        localStorage.setItem('sekayiSeller', JSON.stringify(saved))
+      })
+      .catch((error) => {
+        if (!active) return
+        if (error.status === 404 || error.status === 400) {
+          localStorage.removeItem('sekayiSeller')
+          setSeller(null)
+        } else {
+          setSellerSessionError('Could not verify your seller account. Check your connection and retry.')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [sellerCheckKey])
+
+  useEffect(() => {
+    if (!seller?.id) return
+    marketplaceApi
+      .getSellerOrderCount(seller.id)
+      .then((result) => setSellerOrderCount(result.count))
+      .catch((error) => setApiError(error.message))
+  }, [seller?.id])
+
+  // seller's own products (separate from homepage sample)
+  useEffect(() => {
+    if (!showSellerDashboard || !seller?.id) return
+    let active = true
+    setSellerProductsLoading(true)
+    setSellerProductsError('')
+    marketplaceApi
+      .listProducts({ sellerId: seller.id })
+      .then((items) => active && setSellerProducts(items))
+      .catch((error) => active && setSellerProductsError(error.message))
+      .finally(() => active && setSellerProductsLoading(false))
+    return () => {
+      active = false
+    }
+  }, [showSellerDashboard, seller?.id, sellerReload])
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        if (document.querySelector('.image-viewer')) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          setViewingImage(null)
+          setImageZoom(1)
+          return
+        }
+        setShowMenu(false)
+        setViewingImage(null)
+        setImageZoom(1)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const refreshCatalogue = () => setReloadKey((k) => k + 1)
+
+  const openProduct = useCallback((product) => {
+    const requestId = ++detailRequestRef.current
+    setSelectedPhotoIndex(0)
+    setSelectedProduct(product)
+    setDetailError('')
+    setDetailLoading(true)
+    marketplaceApi
+      .getProduct(product.id)
+      .then((full) => {
+        if (requestId === detailRequestRef.current) setSelectedProduct((cur) => (cur && cur.id === full.id ? full : cur))
+      })
+      .catch((error) => { if (requestId === detailRequestRef.current) setDetailError(error.message) })
+      .finally(() => { if (requestId === detailRequestRef.current) setDetailLoading(false) })
+  }, [])
+
+  const closeProduct = useCallback(() => {
+    detailRequestRef.current += 1
+    setSelectedProduct(null)
+  }, [])
+
+  const openImage = (image) => {
+    setImageZoom(1)
+    setViewingImage(image)
+  }
+  const closeImage = () => {
+    setViewingImage(null)
+    setImageZoom(1)
+  }
+
+  const persistRiders = (nextRiders) => {
+    setRiders(nextRiders)
+    localStorage.setItem('sekayiRiders', JSON.stringify(nextRiders))
+  }
+  const startRiderEdit = (rider) => {
+    setRiderForm({ name: rider.name, whatsapp: rider.whatsapp, location: rider.location, vehicle: rider.vehicle })
+    setEditingRiderId(rider.id)
+    setShowRiderList(false)
+    setShowRiderForm(true)
+  }
+  const removeRider = (rider) => {
+    if (!window.confirm(`Remove ${rider.name} from the rider list?`)) return
+    persistRiders(riders.filter((item) => item.id !== rider.id))
+    alert('Rider removed.')
+  }
+  const contactRider = (rider) => {
+    const message = 'Hello, I found you on Sekayi. I would like to arrange a delivery.'
+    const phoneNumber = whatsappDigits(rider.whatsapp)
+    if (!phoneNumber) {
+      alert('This rider has no valid WhatsApp number.')
+      return
+    }
+    window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
+  }
+  const newRider = () => {
+    setRegisteringRider(true)
+    setRiderForm(EMPTY_RIDER)
+    setEditingRiderId(null)
+    setShowRiderList(false)
+    setShowRiderForm(true)
+  }
+
+  const resetProductForm = () => {
+    setProductForm(EMPTY_PRODUCT)
+    setEditingProductId(null)
+    setProductFormError('')
+    setProductBusy('')
+  }
+  const closeProductForm = useCallback(() => {
+    setShowProductForm(false)
+    setProductForm(EMPTY_PRODUCT)
+    setEditingProductId(null)
+    setProductFormError('')
+    setProductBusy('')
+  }, [])
+  const openAddProduct = () => {
+    resetProductForm()
+    setShowProductForm(true)
+  }
+  const openEditProduct = async (product) => {
+    if (editLoadingId) return
+    setEditLoadingId(product.id)
+    try {
+      const full = await marketplaceApi.getProduct(product.id)
+      const images = full.images?.length ? full.images : usableImage(full.image) ? [full.image] : []
+      setProductForm({
+        name: full.name,
+        price: String(full.price ?? ''),
+        category: full.category,
+        description: full.description || '',
+        location: full.details || full.location || '',
+        image: full.image || '',
+        images,
+      })
+      setEditingProductId(full.id)
+      setProductFormError('')
+      setShowProductForm(true)
+    } catch (error) {
+      alert(error.message)
+    } finally {
+      setEditLoadingId(null)
+    }
+  }
+
+  const onPickPhotos = async (event) => {
+    const input = event.currentTarget
+    const files = Array.from(input.files || [])
+    input.value = ''
+    if (files.length === 0) return
+    setProductFormError('')
+    const room = 3 - (productForm.images?.length || 0)
+    if (room <= 0) return setProductFormError('You can add up to 3 photos. Remove one to add another.')
+    const selected = files.slice(0, room)
+    if (files.length > room) setProductFormError(`Only ${room} more photo${room === 1 ? '' : 's'} can be added.`)
+    if (selected.some((file) => !['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'].includes(file.type))) {
+      return setProductFormError('Choose JPEG, PNG, WebP, GIF, AVIF or BMP photos.')
+    }
+    if (selected.some((file) => file.size > 2 * 1024 * 1024)) {
+      return setProductFormError('Each product photo must be 2 MB or smaller.')
+    }
+    setProductBusy('reading')
+    try {
+      const added = await Promise.all(selected.map(readFile))
+      setProductForm((cur) => {
+        const images = [...(cur.images || []), ...added].slice(0, 3)
+        return { ...cur, images, image: images[0] || '' }
+      })
+    } catch (error) {
+      setProductFormError(error.message)
+    } finally {
+      setProductBusy('')
+    }
+  }
+
+  const submitProduct = async () => {
+    if (productBusy) return
+    setProductFormError('')
+    const f = productForm
+    if (!f.name.trim() || !String(f.price).trim() || !f.category || !f.description.trim() || !f.location.trim()) {
+      return setProductFormError('Please complete all fields.')
+    }
+    const priceText = String(f.price).trim().replace(/^\$\s*/, '')
+    if (!/^\d+(?:\.\d{1,2})?$/.test(priceText)) return setProductFormError('Enter a valid price with up to two decimal places.')
+    const price = Number(priceText)
+    if (!Number.isFinite(price) || price <= 0) return setProductFormError('Enter a valid price greater than zero.')
+    if (!editingProductId && !seller?.id) {
+      alert('Please register as a seller before publishing a product.')
+      closeProductForm()
+      setShowSellerForm(true)
+      return
+    }
+    const images = f.images?.slice(0, 3) || []
+    const productData = {
+      name: f.name.trim(),
+      price,
+      category: f.category,
+      details: f.location.trim(),
+      description: f.description.trim(),
+      location: f.location.trim(),
+      images,
+    }
+    if (images.length === 0) productData.image = '📦'
+    setProductBusy('saving')
+    try {
+      if (editingProductId) {
+        const updated = await marketplaceApi.updateProduct(editingProductId, productData)
+        setSellerProducts((items) => items.map((item) => (item.id === updated.id ? updated : item)))
+        alert('Product updated successfully!')
+      } else {
+        const created = await marketplaceApi.createProduct({ ...productData, sellerId: Number(seller.id) })
+        setSellerProducts((items) => [...items, created])
+        alert('Product published successfully!')
+      }
+      closeProductForm()
+      refreshCatalogue()
+    } catch (error) {
+      setProductFormError(error.message)
+      setProductBusy('')
+    }
+  }
+
+  const addToCart = async () => {
+    if (!buyer?.id) {
+      alert('Please create a buyer account before adding items to your cart.')
+      setShowAccount(true)
+      return
+    }
+    try {
+      const nextCart = await marketplaceApi.addCartItem(buyer.id, { productId: Number(selectedProduct.id), quantity: 1 })
+      setCart(cartItemsFromResponse(nextCart))
+      alert('Product added to cart!')
+    } catch (error) {
+      alert(error.message)
+    }
+  }
+
+  const contactSeller = () => {
+    const message = `Hello, I found your ${selectedProduct.name} on Sekayi. Is it still available?`
+    const digits = whatsappDigits(String(selectedProduct.seller?.whatsapp || '').replace(/^\+/, ''))
+    if (!digits) return alert('This seller has no valid WhatsApp number.')
+    window.open(`https://wa.me/${digits}?text=${encodeURIComponent(message)}`, '_blank')
+  }
+
+  const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
+  const cartTotal = cart.reduce((t, item) => t + Number(String(item.price).replace(/[^0-9.]/g, '')) * item.quantity, 0)
+  const totalPages = Math.max(1, Math.ceil(catTotal / PAGE_SIZE))
+  const pendingSearch = search.trim() !== debouncedSearch
+  const showCatLoading = catLoading || pendingSearch
+
+  const clearBrowse = () => {
+    setViewAll(false)
+    setCategory('All')
+    setSearch('')
+    setDebouncedSearch('')
+    setPage(0)
+  }
+  const pickCategory = (key) => {
+    if (category !== key || !browsing) setCatLoading(true)
+    setViewAll(true)
+    setCategory(key)
+    setPage(0)
+  }
+  const goHome = () => {
+    clearBrowse()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const openDashboard = () => {
+    if (!seller?.id) {
+      alert('Please register as a seller first.')
+      return
+    }
+    setShowSellerDashboard(true)
+  }
+
+  const personFields = (form, setForm, ph = 'Your name') => (
+    <>
+      <Field label="Name">
+        <input type="text" placeholder={ph} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      </Field>
+      <Field label="WhatsApp number">
+        <input type="tel" placeholder="e.g. 0771 234 567" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
+      </Field>
+      <Field label="Location">
+        <input type="text" placeholder="Town or suburb" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+      </Field>
+    </>
+  )
+
+  const riderCards = (heading) => (
+    <>
+      <p className="muted">{heading}</p>
+      {riders.map((rider) => (
+        <div className="panel-card" key={rider.id}>
+          <h4>{rider.name}</h4>
+          <p className="meta"><MapPin size={14} /> {rider.location}</p>
+          <p className="meta"><Bike size={14} /> {rider.vehicle}</p>
+          <div className="btn-row">
+            <button type="button" className="btn primary" onClick={() => contactRider(rider)}><MessageCircle size={16} /> Contact</button>
+            <button type="button" className="btn" onClick={() => startRiderEdit(rider)}><Pencil size={16} /> Edit</button>
+            <button type="button" className="btn danger" onClick={() => removeRider(rider)}><Trash2 size={16} /> Remove</button>
+          </div>
+        </div>
+      ))}
+      <button type="button" className="btn block" onClick={newRider}><Plus size={16} /> Register another rider</button>
+    </>
+  )
+
+  const productGallery = selectedProduct
+    ? selectedProduct.images?.length
+      ? selectedProduct.images
+      : [productImageSrc(selectedProduct)].filter((s) => usableImage(s))
+    : []
+  const safeIndex = selectedPhotoIndex >= productGallery.length ? 0 : selectedPhotoIndex
+
+  const menuItems = [
+    [Home, 'Marketplace', () => goHome()],
+    [User, 'My Account', () => setShowAccount(true)],
+    [ShoppingCart, 'My Cart', () => setShowCart(true)],
+    [Bike, 'Rider', () => setShowRiderForm(true)],
+    [Store, 'Sell on Sekayi', () => setShowSellerForm(true)],
+  ]
 
   return (
     <div className="app">
       <header className="header">
         <div className="logo">
           <img className="bear" src={`${import.meta.env.BASE_URL}sekayi-logo.png`} alt="Sekayi" />
-          
-            <p className="tagline">Simple • Local • Trusted</p>
-          </div>
-      
-
-        <button
-          className="menu"
-type="button"
-aria-label={showMenu ? 'Close menu' : 'Open menu'}
-aria-expanded={showMenu}
-aria-controls="sekayi-side-menu"
-onClick={() => setShowMenu((open) => !open)}
-        >
-          ☰
-        </button>
-        
+          <p className="tagline">Simple • Local • Trusted</p>
+        </div>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={theme === 'dark'}
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          >
+            {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
+          <button
+            className="icon-btn"
+            type="button"
+            aria-label={showMenu ? 'Close menu' : 'Open menu'}
+            aria-expanded={showMenu}
+            aria-controls="sekayi-side-menu"
+            onClick={() => setShowMenu((open) => !open)}
+          >
+            <Menu size={22} />
+          </button>
+        </div>
       </header>
 
       {showMenu && (
-  <div
-    className="menu-overlay"
-    onClick={() => setShowMenu(false)}
-  >
-    <div
-      className="side-menu"
-id="sekayi-side-menu"
-role="dialog"
-aria-modal="true"
-aria-label="Sekayi navigation"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="side-menu-header">
-        <h2>☰ Sekayi Menu</h2>
-
-        <button
-          className="menu-close"
-          onClick={() => setShowMenu(false)}
-        >
-          ✕
-        </button>
-      </div>
-
-      <button onClick={() => setShowMenu(false)}>
-        🏠 Marketplace
-      </button>
-
-      <button
-        onClick={() => {
-          setShowMenu(false)
-          setShowAccount(true)
-        }}
-      >
-        👤 My Account
-      </button>
-
-      <button
-        onClick={() => {
-          setShowMenu(false)
-          setShowCart(true)
-        }}
-      >
-        🛒 My Cart
-      </button>
-
-      <button
-        onClick={() => {
-          setShowMenu(false)
-          setShowRiderForm(true)
-        }}
-      >
-        🛵 Rider
-      </button>
-
-      <button
-  onClick={() => {
-    setShowMenu(false)
-    setShowSellerForm(true)
-  }}
->
-  🏪 Sell on Sekayi
-</button>
-    </div>
-  </div>
-)}
+        <div className="menu-overlay" onClick={() => setShowMenu(false)}>
+          <div className="side-menu" id="sekayi-side-menu" role="dialog" aria-modal="true" aria-label="Sekayi navigation" onClick={(e) => e.stopPropagation()}>
+            <div className="side-menu-header">
+              <h2>Sekayi Menu</h2>
+              <button type="button" className="icon-btn" aria-label="Close menu" onClick={() => setShowMenu(false)}><X size={20} /></button>
+            </div>
+            {menuItems.map(([Icon, label, action]) => (
+              <button type="button" key={label} className="menu-item" onClick={() => { setShowMenu(false); action() }}>
+                <Icon size={18} /> {label}
+              </button>
+            ))}
+            <button type="button" className="menu-item" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}>
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />} {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            </button>
+          </div>
+        </div>
+      )}
 
       <main>
         <section className="hero">
-          <h2>
-            Buy & Sell Local 
-          </h2>
+          <h2>Buy &amp; Sell Local</h2>
           <p>Discover products from sellers around Zimbabwe.</p>
-
           <div className="search">
-            <span>🔍</span>
-            <input
-              placeholder="What are you looking for?"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <Search size={18} aria-hidden="true" />
+            <input type="search" aria-label="Search products" placeholder="What are you looking for?" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
+            {search && (
+              <button type="button" className="icon-btn small" aria-label="Clear search" onClick={() => { setSearch(''); setDebouncedSearch('') }}><X size={16} /></button>
+            )}
           </div>
         </section>
 
-        {search.trim() && (
-          <section className="search-results-section">
-            <div className="section-title">
-              <h3>Search Results</h3>
-              <span>
-                {filteredProducts.length} product
-                {filteredProducts.length === 1 ? '' : 's'}
-              </span>
-            </div>
-
-            {filteredProducts.length > 0 ? (
-              <div className="products">
-                {filteredProducts.map((product) => (
-                  <div
-                    className="product"
-                    key={`search-${product.id}`}
-                    onClick={() => {
-                      setSelectedPhotoIndex(0)
-                      setSelectedProduct(product)
-                    }}
-                  >
-                    <div
-  className="product-image"
-  onClick={(e) => {
-    e.stopPropagation()
-    if (product.image && product.image.startsWith('data:image')) {
-      openImage(product.image)
-    }
-  }}
->
-  {product.image &&
-  product.image.startsWith('data:image') ? (
-    <img src={product.image} alt={product.name} />
-  ) : (
-    <span>{product.image || '📦'}</span>
-  )}
-</div>
-
-                    <h4>{product.name}</h4>
-                    <p>{product.location}</p>
-                    <strong>${product.price}</strong>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="no-search-results">
-                No products found for "{search}"
-              </p>
-            )}
-          </section>
+        {sellerSessionError && (
+          <div className="banner" role="alert">
+            <span>{sellerSessionError}</span>
+            <button type="button" className="link-btn" onClick={() => setSellerCheckKey((k) => k + 1)}>Retry</button>
+          </div>
+        )}
+        {apiError && (
+          <div className="banner" role="alert">
+            <span>{apiError}</span>
+            <button type="button" className="icon-btn small" aria-label="Dismiss" onClick={() => setApiError('')}><X size={16} /></button>
+          </div>
         )}
 
         <section className="categories">
           <h3>Shop by Category</h3>
-
-        <div className="category-grid">
-          <button onClick={() => setCategory('All')}>
-              🛍️<span>All Products</span>
+          <div className="category-grid">
+            {CATEGORIES.map(([key, label, Icon]) => (
+              <button type="button" key={key} className={category === key ? 'active' : ''} aria-pressed={category === key} onClick={() => pickCategory(key)}>
+                <Icon size={22} aria-hidden="true" />
+                <span>{label}</span>
               </button>
-            <button onClick={() => setCategory('Groceries')}>
-                🥬<span>Groceries</span>
-                  </button>
-
-                    <button onClick={() => setCategory('Food')}>
-                        🍔<span>Food</span>
-                          </button>
-
-                            <button onClick={() => setCategory('Electronics')}>
-                                📱<span>Electronics</span>
-                                  </button>
-
-                                    <button onClick={() => setCategory('Fashion')}>
-                                        👕<span>Fashion</span>
-                                          </button>
-
-                                            <button onClick={() => setCategory('Home')}>
-                                                🏠<span>Home</span>
-                                                  </button>
-
-                                                    <button onClick={() => setCategory('Other')}>
-                                                        🛒<span>Other</span>
-                                                          </button>
-                                                          </div>
+            ))}
+          </div>
         </section>
 
         <section className="popular">
           <div className="section-title">
-            <h3>Popular Products</h3>
-            <button>View all →</button>
-          </div>
-
-          <div className="products">
-  {search.trim() && (
-  <div className="search-results-info">
-    {filteredProducts.length > 0
-      ? `${filteredProducts.length} product${filteredProducts.length === 1 ? '' : 's'} found`
-      : `No products found for "${search}"`}
-  </div>
-)}
-            {filteredProducts.length > 0 ? (
-              filteredProducts.map((product) => (
-                 <div className="product" key={product.id}
-                onClick={() => {
-                  setSelectedPhotoIndex(0)
-                  setSelectedProduct(product)
-                }}
-                  >
-                  <div className="product-image">{product.image&& product.image.startsWith('data:image') ? (
-                        <img
-                              src={product.image}
-                                    alt={product.name}
-                                          className="marketplace-product-image"
-                                              />
-                                                ) : (
-                                                    product.image || '📦'
-                                                      )}
-                  
-                  </div>
-                  <h4>{product.name}</h4>
-                  <p>{product.details}</p>
-                  <strong>${Number(product.price).toFixed(2)}</strong>
-                  {product && product.seller && (
-                    <div className="seller-info">
-                      <h3>Seller</h3>
-                        <p><strong>{product.seller.name}</strong></p>
-                          <p>📍 {product.seller.location}</p>
-                          </div>
-                    )}
-                </div>
-              ))
+            <h3>
+              {!browsing ? 'Popular Products' : debouncedSearch ? 'Search Results' : category !== 'All' ? category : 'All Products'}
+            </h3>
+            {browsing ? (
+              <button type="button" className="link-btn" onClick={clearBrowse}><ArrowLeft size={16} /> Back to popular</button>
             ) : (
-              <p className="empty-state">No products found.</p>
+              <button type="button" className="link-btn" onClick={() => { setCatLoading(true); setViewAll(true); setPage(0) }}>View all <ChevronRight size={16} /></button>
             )}
           </div>
+
+          {!browsing ? (
+            popularLoading ? <CardSkeletons count={6} /> :
+            popularError ? <StateBox title="Could not load products" text={popularError} action="Try again" onAction={refreshCatalogue} /> :
+            popular.length === 0 ? <StateBox title="No products yet" text="Sellers will list products here soon." /> :
+            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={openProduct} />)}</div>
+          ) : showCatLoading ? <CardSkeletons count={6} /> :
+            catError ? <StateBox title="Could not load products" text={catError} action="Try again" onAction={refreshCatalogue} /> :
+            catItems.length === 0 ? (
+              <StateBox
+                icon={Search}
+                title={debouncedSearch ? `No products found for "${debouncedSearch}"` : 'No products in this category yet'}
+                text="Try a different word or category."
+                action="Clear filters"
+                onAction={clearBrowse}
+              />
+            ) : (
+              <>
+                <p className="result-count">{catTotal} product{catTotal === 1 ? '' : 's'}</p>
+                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={openProduct} />)}</div>
+                {totalPages > 1 && (
+                  <div className="pager">
+                    <button type="button" className="btn" disabled={page === 0} onClick={() => { setPage((n) => n - 1); window.scrollTo({ top: 0 }) }}><ChevronLeft size={16} /> Previous</button>
+                    <span>Page {page + 1} of {totalPages}</span>
+                    <button type="button" className="btn" disabled={page + 1 >= totalPages} onClick={() => { setPage((n) => n + 1); window.scrollTo({ top: 0 }) }}>Next <ChevronRight size={16} /></button>
+                  </div>
+                )}
+              </>
+            )}
         </section>
       </main>
 
-      <nav className="bottom-nav">
-        {selectedProduct && (
-          <div className="product-modal">
-            <div className="product-modal-content">
-              <button
-                className="close-button"
-                onClick={() => setSelectedProduct(null)}
-              >
-                ✕
-              </button>
-              <div className="product-modal-image">
-                {(() => {
-                  const productImages =
-                    selectedProduct.images &&
-                    selectedProduct.images.length > 0
-                      ? selectedProduct.images
-                      : selectedProduct.image &&
-                        selectedProduct.image.startsWith('data:image')
-                      ? [selectedProduct.image]
-                      : []
-
-                  if (productImages.length === 0) {
-                    return <span>📦</span>
-                  }
-
-                  const safeIndex =
-                    selectedPhotoIndex >= productImages.length
-                      ? 0
-                      : selectedPhotoIndex
-
-                  return (
-                    <>
-                      <img
-                        src={productImages[safeIndex]}
-                        alt={`${selectedProduct.name} photo ${safeIndex + 1}`}
-                        className="selected-product-image"
-                        onClick={() => openImage(productImages[safeIndex])}
-                      />
-
-                      {productImages.length > 1 && (
-                        <div className="photo-navigation">
-                          <button
-                            onClick={() =>
-                              setSelectedPhotoIndex(
-                                safeIndex === 0
-                                  ? productImages.length - 1
-                                  : safeIndex - 1
-                              )
-                            }
-                          >
-                            ◀
-                          </button>
-
-                          <span>
-                            Photo {safeIndex + 1} of {productImages.length}
-                          </span>
-
-                          <button
-                            onClick={() =>
-                              setSelectedPhotoIndex(
-                                safeIndex === productImages.length - 1
-                                  ? 0
-                                  : safeIndex + 1
-                              )
-                            }
-                          >
-                            ▶
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  )
-                })()}
-              </div>
-              <h2>{selectedProduct.name}</h2>
-              <p>{selectedProduct.details}</p>
-              <strong>${Number(selectedProduct.price).toFixed(2)}</strong>
-              {selectedProduct.seller && (
-                  <p>
-                      <strong>Seller:</strong> {selectedProduct.seller.name}
-                        </p>
-              )}
-              {selectedProduct.seller && (
-                  <p>
-                      <strong>Seller Location:</strong> 📍 {selectedProduct.seller.location}
-                        </p>
-                        )}
-
-              <button
-  className="place-order-button"
- onClick={async () => {
- if (!buyer?.id) {
- alert('Please create a buyer account before adding items to your cart.')
- setShowAccount(true)
- return
- }
-
- try {
-   const nextCart = await marketplaceApi.addCartItem(buyer.id, {
-     productId: Number(selectedProduct.id),
-     quantity: 1
-   })
-   setCart(cartItemsFromResponse(nextCart))
-   alert('Product added to cart!')
- } catch (error) {
-   alert(error.message)
- }
- }}
->
-  🛒 Add to Cart
-</button>
-          
-              <button
-                className="contact-button"
-                onClick={() => {
-                  const message = `Hello, I found your ${selectedProduct.name} on Sekayi. Is it still available?`
-
-                 let whatsapp = selectedProduct.seller.whatsapp
-                     .replace(/\s/g, '')
-                         .replace(/^0/, '263')
-                             .replace(/^\+263/, '263')
-
-                  const url = `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`
-                  window.open(url, '_blank')
-                }}
-              >
-                Contact Seller
-              </button>
-            </div>
-          </div>
-        )}
-
-        <button className="nav-item active">
-          🏠<span>Home</span>
+      <nav className="bottom-nav" aria-label="Primary">
+        <button type="button" className="nav-item active" onClick={goHome}><Home size={20} /><span>Home</span></button>
+        <button type="button" className="nav-item" onClick={() => setShowSellerForm(true)}><Store size={20} /><span>Sell</span></button>
+        <button type="button" className="nav-item" onClick={() => setShowRiderForm(true)}><Bike size={20} /><span>Rider</span></button>
+        <button type="button" className="nav-item" onClick={() => setShowCart(true)}>
+          <span className="nav-icon"><ShoppingCart size={20} />{cartCount > 0 && <b className="badge">{cartCount}</b>}</span><span>Cart</span>
         </button>
-        <button
-          className="sell-button"
-          onClick={() => setShowSellerForm(true)}
-        >
-          🏪 Sell on Sekayi
-        </button>
-        <button
-  className="sell-button"
-  onClick={() => setShowRiderForm(true)}
->
-  🚴 Register as a Rider
-</button>
-        <button className="nav-item" 
-        onClick={() => setShowCart(true)}>
-          🛒<span>Cart</span>
-        </button>
-        <button className="nav-item"
-          onClick={() => setShowAccount(true)}
->
-          👤<span>Account</span>
-        </button>
-        <button
-          className="seller-dashboard-button"
-            onClick={() => {
- if (!seller?.id) {
-                            alert('Please register as a seller first.')
-                                  return
-                                      }
-
-                                          setShowSellerDashboard(true)
-                                            }}
-                                            >
-            
-        
-
-                  
-                          
-                                
-                                    
-
-                                  
-                                            
-                                              
-                                          
-                                              
-                                                👤 Seller Dashboard
-                                                </button>
+        <button type="button" className="nav-item" onClick={() => setShowAccount(true)}><User size={20} /><span>Account</span></button>
+        <button type="button" className="nav-item" onClick={openDashboard}><Package size={20} /><span>Dashboard</span></button>
       </nav>
-               {showSellerForm && (
-          <div className="seller-form-overlay">
-              <div className="seller-form">
-                    <button
-                            className="form-close"
-                                    onClick={() => setShowSellerForm(false)}
-                                          >
-                                                  ✕
-                                                        </button>
 
-                                                              <h2>Sell on Sekayi</h2>
-                                                                    <p>Register your seller details.</p>
-
-                                                                          <input
-                                                                                  type="text"
-                                                                                          placeholder="Seller or business name"
-                                                                                          value={sellerForm.name}
-                                                                                            onChange={(e) =>
-                                                                                                setSellerForm({ ...sellerForm, name: e.target.value })
-                                                                                                  }
-                                                                                                 />
-                                                                                                
-
-                                                                                                      <input
-                                                                                                              type="tel"
-                                                                                                                      placeholder="WhatsApp number"
-                                                                                                                            value={sellerForm.whatsapp}
-                                                                                                                            onChange={(e) =>
-                                                                                                                                setSellerForm({ ...sellerForm, whatsapp: e.target.value })
-                                                                                                                              }
-                                                                                                                              />
-                                                                                                                                  <input
-                                                                                                                                          type="text"
-                                                                                                                                                  placeholder="Location"
-                                                                                                                                                  value={sellerForm.location}
-                                                                                                                                                    onChange={(e) =>
-                                                                                                                                                        setSellerForm({ ...sellerForm, location: e.target.value })
-                                                                                                                                                          }
-                                                                                                                                                          />
-                                                                                                                                                          <label className="image-upload-label">
-                                                                                                                                                            Product Image
-                                                                                                                                                            </label>
-
-                                                                                                                                                            <input
-                                                                                                                                                              type="file"
-                                                                                                                                                              accept="image/*"
-                                                                                                                                                              multiple
-                                                                                                                                                              className="product-image-input"
-                                                                                                                                                              onChange={(e) => {
-                                                                                                                                                                const files = Array.from(e.target.files)
-
-                                                                                                                                                                if (files.length > 3) {
-                                                                                                                                                                  alert('You can select up to 3 product photos.')
-                                                                                                                                                                }
-
-                                                                                                                                                                const selectedFiles = files.slice(0, 3)
-
-const oversizedFile = selectedFiles.find(
-  (file) => file.size > 2 * 1024 * 1024,
-)
-if (oversizedFile) {
-  alert('Each product photo must be 2 MB or smaller.')
-  return
-}
-
-                                                                                                                                                                if (selectedFiles.length === 0) return
-
-                                                                                                                                                                Promise.all(
-                                                                                                                                                                  selectedFiles.map(
-                                                                                                                                                                    (file) =>
-                                                                                                                                                                      new Promise((resolve) => {
-                                                                                                                                                                        const reader = new FileReader()
-
-                                                                                                                                                                        reader.onloadend = () => {
-                                                                                                                                                                          resolve(reader.result)
-                                                                                                                                                                        }
-
-                                                                                                                                                                        reader.readAsDataURL(file)
-                                                                                                                                                                      })
-                                                                                                                                                                  )
-                                                                                                                                                                ).then((images) => {
-  setProductForm((current) => ({
-    ...current,
-    image: images[0],
-    images,
-  }))
-                                                                                                                                                                })
-                                                                                                                                                              }}
-                                                                                                                                                            />
-  {productForm.images && productForm.images.length > 0 && (
-  <div className="product-image-previews">
-    {productForm.images.map((image, index) => (
-      <div className="product-image-preview" key={index}>
-        <img src={image} alt={`Product photo ${index + 1}`} />
-        <span>Photo {index + 1}</span>
-      </div>
-    ))}
-  </div>
-)}
-                                                                                                                                                      
-
-                                                                                                                                                              <input
-                                                                                                                                                                      type="text"
-                                                                                                                                                                              placeholder="What do you sell?"
-                                                                                                                                                                                    value={sellerForm.product}
-                                                                                                                                                                                    onChange={(e) =>
-                                                                                                                                                                                        setSellerForm({ ...sellerForm, product: e.target.value })
-                                                                                                                                                                                      }
-                                                                                                                                                                                  />
-
-                                                                                                                                                                                          <button
-                                                                                                                                                                                              className="register-button"
- onClick={async () => {
-                                                                                                                                                                                                  if (
-                                                                                                                                                                                                        !sellerForm.name ||
-                                                                                                                                                                                                              !sellerForm.whatsapp ||
-                                                                                                                                                                                                                    !sellerForm.location ||
-                                                                                                                                                                                                                          !sellerForm.product
-                                                                                                                                                                                                                              ) {
-                                                                                                                                                                                                                                    alert('Please complete all fields.')
-                                                                                                                                                                                                                                          return
-                                                                                                                                                                                                                                              }
-
- try {
-   const createdSeller = await marketplaceApi.createSeller(sellerForm)
-   localStorage.setItem('sekayiSeller', JSON.stringify(createdSeller))
-   setSeller(createdSeller)
-   alert('Seller registration successful!')
-   setSellerForm({
-     name: '',
-     whatsapp: '',
-     location: '',
-     product: ''
-   })
-   setShowSellerForm(false)
- } catch (error) {
-   alert(error.message)
- }
-                                                                                                                                                                                                                                                                                                            }}
-                                                                                                                                                                                                                                                                                                            >
-                                                                                                                                                                                                  Register as Seller
-                                                                                                                                                                                                        </button>
-                                                                                                                                                                                                            </div>
-
-
-                                                                                                                                                                                                              </div>
-                                                                                                                                                                                                              )}
-     {showSellerDashboard && (
-        <div className="seller-form-overlay">
-            <div className="seller-form">
-                  <button
-                          className="form-close"
-                                  onClick={() => setShowSellerDashboard(false)}
-                                        >
-                                                ✕
-                                                      </button>
-
-                                                            <h2>Seller Dashboard</h2>
-                                                                  <p>Welcome to Sekayi!</p>
-
- {seller && (
-                                                                                                                    <div className="seller-profile">
-                                                                                                                                <p>
-                                                                                                                                              <strong>Business:</strong> {seller.name}
-                                                                                                                                                          </p>
-
-                                                                                                                                                                      <p>
-                                                                                                                                                                                    <strong>WhatsApp:</strong> {seller.whatsapp}
-                                                                                                                                                                                                </p>
-
-                                                                                                                                                                                                            <p>
-                                                                                                                                                                                                                          <strong>Location:</strong> {seller.location}
-                                                                                                                                                                                                                                      </p>
-                                                                                                                                                                                                                                      <button
-                                                                                                                                                                                                                                        onClick={() => {
-                                                                                                                                                                                                                                            const newName = prompt('Business name:', seller.name)
-                                                                                                                                                                                                                                                const newWhatsapp = prompt('WhatsApp number:', seller.whatsapp)
-                                                                                                                                                                                                                                                    const newLocation = prompt('Location:', seller.location)
-
- if (newName && newWhatsapp && newLocation) {
- marketplaceApi.updateSeller(seller.id, {
-   name: newName,
-   whatsapp: newWhatsapp,
-   location: newLocation,
-   product: seller.product
- }).then((updatedSeller) => {
-   setSeller(updatedSeller)
-   localStorage.setItem('sekayiSeller', JSON.stringify(updatedSeller))
-   alert('Seller details updated successfully!')
- }).catch((error) => alert(error.message))
-                                                                                                                                                                                                                                                                              }
-                                                                                                                                                                                                                                                                                                                                                  }}
-                                                                                                                                                                                                                                                                                                                                                  >
-                                                                                                                                                                                                                                                                                                                                                    Edit Seller Details
-                                                                                                                                                                                                                                                                                                                                                    </button>
-<button
-  className="delete-product-button"
-  onClick={async () => {
-    const confirmed = window.confirm(
-      'Delete this seller account and its products? Products will be removed from buyer carts. The seller’s lines will be removed from affected orders; orders with no remaining items will be cancelled. Other sellers and buyers will remain.',
-    )
-    if (!confirmed) return
-
-    try {
-      await marketplaceApi.deleteSeller(seller.id)
-      localStorage.removeItem('sekayiSeller')
-      setSeller(null)
-      setSellerOrderCount(0)
-      setSavedProducts((items) =>
-        items.filter((item) => Number(item.sellerId) !== Number(seller.id)),
-      )
-      setShowSellerDashboard(false)
-      alert('Seller account and products deleted.')
-    } catch (error) {
-      alert(error.message)
-    }
-  }}
->
-  🗑️ Delete Seller Account
-</button>
-
-                                                                                                                                                                                                                                                  <p>
-                                                                                                                                                                                                                                                                <strong>Products:</strong>{' '}
- {savedProducts
- .filter((product) => product.sellerId === seller.id)
-                                                                                                                                                                                                                                                                          .length}
-                                                                                                                                                                                                                                                                            </p>
-                                                                                                                                                                                                                                                                            <p>
- <strong>Orders:</strong> {sellerOrderCount}
-</p>
-                                                                                                                      
-                                                                                                                                                                                                                                                                            <h3>My Products</h3>
-
- {(() => {
- const sellerProducts = savedProducts.filter(
- (product) => product.sellerId === seller.id
- )
-
-                                                                                                                                                                                                                                                                                            return sellerProducts.length > 0 ? (
-                                                                                                                                                                                                                                                                                                sellerProducts.map((product) => (
-                                                                                                                                                                                                                                                                                                      <div key={product.id} className="my-product">
-                                                                                                                                                                                                                                                                                       
-                                                                                                                                                                                                                                                                                       
-                                                                                                                                                                                                                                                                                                            <div className="my-product-image">
-                                                                                                                                                                                                                                                                                                                      {product.image ? (
-                                                                                                                                                                                                                                                                                                                          product.image.startsWith('data:image') ? (
-                                                                                                                                                                                                                                                                                                                              <img
-                                                                                                                                                                                                                                                                                                                                    src={product.image}
-                                                                                                                                                                                                                                                                                                                                          alt={product.name}
-                                                                                                                                                                                                                                                                                                                                                className="product-image"
-                                                                                                                                                                                                                                                                                                                                                            />
-                                                                                                                                                                                                                                                                                                                                                            ) : (
-                                                                                                                                                                                                                                                                                                                                                              product.image
-                                                                                                                                                                                                                                                                                                                                                          )
-                                                                                                                                                                                                                                                                                                                                               ) : (
-                                                                                                                                                                                                                                                                                                                                                        '📦'
-                                                                                                                                                                                                                                                                                                                                                          )}
-                                                                                                                                                                                                                                                                                                                          <strong>{product.name}</strong>
-                                                                                                                                                                                                                                                                                                                            <p className="my-product-price">{product.price}</p>
-                                                                                                                                                                                                                                                                                                                              <p>📍 {product.details}</p>
-                                                                                                                                                                                                                                                                                                              
-                                                                                                                                                                                                                                                                                                                  
-                                                                                                                                                                                                                                                                                                                              <button
-                                                                                                                                                                                                                                                                                                                                className="edit-product-button"
-                                                                                                                                                                                                                                                                                                                                  onClick={() => {
-                                                                                                                                                                                                                                                                                                                                      setProductForm({
-                                                                                                                                                                                                                                                                                                                                            name: product.name,
-                                                                                                                                                                                                                                                                                                                                                  price: product.price,
-                                                                                                                                                                                                                                                                                                                                                        category: product.category,
-                                                                                                                                                                                                                                                                                                                                                              description: product.description || '',
-                                                                                                                                                                                                                                                                                                                                                                    location: product.details,
-image: product.image || '',
-images: product.images?.length
-  ? product.images
-  : product.image?.startsWith('data:image')
-    ? [product.image]
-    : []
-                                                                                                                                                                                                                                                                                                                                                                        })
-                                                                                                                                                                                                                                                                                                                                                                        setEditingProductId(product.id)
-                                                                                                                                                                                                                                                                                                                                                                            setShowProductForm(true)
-                                                                                                                                                                                                                                                                                                                                                                              }}
-                                                                                                                                                                                                                                                                                                                                                                              >
-                                                                                                                                                                                                                                                                                                                                                                                ✏️ Edit
-                                                                                                                                                                                                                                                                                                                                                                                </button>
-                                                                                                                                                                                                                                                                                                                              <button
-                                                                                                                                                                                                                                                                                                                                  className="delete-product-button"
- onClick={async () => {
- try {
-   await marketplaceApi.deleteProduct(product.id)
-   setSavedProducts((items) => items.filter((item) => item.id !== product.id))
-   alert('Product deleted.')
- } catch (error) {
-   alert(error.message)
- }
-                                                                                                                                                                                                                                                                                                                                                                                                                    }}
-                                                                                                                                                                                                                                                                                                                                                                                                                      >
-                                                                                                                                                                                                                                                                                                                                                                                                                          🗑️ Delete
-                                                                                                                                                                                                                                                                                                                                                                                                                            </button>
-                                                                                                                                                                                                                                                                                                                                    <button
-                                                                                                                                                                                                                                                                                                                                      className="back-marketplace-button"
-                                                                                                                                                                                                                                                                                                                                        onClick={() => setShowSellerDashboard(false)}
-                                                                                                                                                                                                                                                                                                                                        >
-                                                                                                                                                                                                                                                                                                                                          🛍️ Back to Marketplace
-                                                                                                                                                                                                                                                                                                                                          </button>
-                                                                                                                                                                                                                                                                                                                                    </div>
-                                                                                                                                                                                                                                                                                                                                        </div>
-                                                                                                                                                                                                                                                                                                                                        ))
-                                                                                                                                                                                                                                                                                                                                          ) : (
-                                                                                                                                                                                                                                                                                                                                              <p>No products published yet.</p>
-                                                                                                                                                                                                                                                                                                                                                )
-                                                                                                                                                                                                                                                                                                                                                })()}
-                                                                                                                                                                                                                                                                                      </div>
- )}
-<button
-  className="register-button"
-    onClick={() => setShowProductForm(true)}
-  
-    >
-      
-  
-  
-      ➕ Add Product
-
-      
-      </button>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
-                                                                                                                                                                                                                                                                                                                            </div>
-                                                                                                                                                                                                                                                                                                                              </div>
-                                                                                                                                                                                                                                                                                                                              )}
-
-       {showProductForm && (
-         <div className="seller-form-overlay">
-             <div className="seller-form">
-                   <button
-                           className="form-close"
-                                   onClick={() => setShowProductForm(false)}
-                                         >
-                                                 ✕
-                                                       </button>
-
-<h2>{editingProductId ? 'Edit Product' : 'Add Product'}</h2>
-                                                                   <p>List a product for buyers to discover.</p>
-
-                                                                         <input
-                                                                                 type="text"
-                                                                                         placeholder="Product name"
-                                                                                                 value={productForm.name}
-                                                                                                         onChange={(e) =>
-                                                                                                                   setProductForm({
-                                                                                                                               ...productForm,
-                                                                                                                                           name: e.target.value
-                                                                                                                                                     })
-                                                                                                                                                             }
-                                                                                                                                                                   />
-
-                                                                                                                                                                         <input
-                                                                                                                                                                                 type="text"
-                                                                                                                                                                                         placeholder="Price (e.g. $25)"
-                                                                                                                                                                                                 value={productForm.price}
-                                                                                                                                                                                                         onChange={(e) =>
-                                                                                                                                                                                                                   setProductForm({
-                                                                                                                                                                                                                               ...productForm,
-                                                                                                                                                                                                                                           price: e.target.value
-                                                                                                                                                                                                                                                     })
-                                                                                                                                                                                                                                                             }
-                                                                                                                                                                                                                                                                   />
-
-                                                                                                                                                                                                                                                                         <select
-  value={productForm.category}
-  onChange={(e) =>
-    setProductForm({
-      ...productForm,
-      category: e.target.value
-    })
-  }
->
-  <option value="">Select Category</option>
-  <option value="Groceries">Groceries</option>
-  <option value="Food">Food</option>
-  <option value="Electronics">Electronics</option>
-  <option value="Fashion">Fashion</option>
-  <option value="Home">Home</option>
-  <option value="Other">Other</option>
-</select>
-
-                                                                                                                                                                                                                                                                                                                                                                         <input
-                                                                                                                                                                                                                                                                                                                                                                                 type="text"
-                                                                                                                                                                                                                                                                                                                                                                                         placeholder="Description"
-                                                                                                                                                                                                                                                                                                                                                                                                 value={productForm.description}
-                                                                                                                                                                                                                                                                                                                                                                                                         onChange={(e) =>
-                                                                                                                                                                                                                                                                                                                                                                                                                   setProductForm({
-                                                                                                                                                                                                                                                                                                                                                                                                                               ...productForm,
-                                                                                                                                                                                                                                                                                                                                                                                                                                           description: e.target.value
-                                                                                                                                                                                                                                                                                                                                                                                                                                                     })
-                                                                                                                                                                                                                                                                                                                                                                                                                                                             }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                   />
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                         <input
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 type="text"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         placeholder="Location"
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 value={productForm.location}
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         onChange={(e) =>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   setProductForm({
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ...productForm,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           location: e.target.value
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     })
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             />
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             <label className="image-upload-label">
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                📷 Product Image
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                </label>
-
-<input
-type="file"
-accept="image/*"
-multiple
-className="product-image-input"
-onChange={(e) => {
-const input = e.currentTarget
-const files = Array.from(input.files || [])
-if (files.length === 0) return
-if (files.length > 3) {
-alert('You can select up to 3 product photos.')
-}
-
-const selectedFiles = files.slice(0, 3)
-const oversizedFile = selectedFiles.find(
-  (file) => file.size > 2 * 1024 * 1024,
-)
-if (oversizedFile) {
-alert('Each product photo must be 2 MB or smaller.')
-input.value = ''
-return
-}
-
-Promise.all(
-  selectedFiles.map(
-    (file) =>
-      new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result)
-        reader.onerror = () => reject(new Error('Unable to read a photo.'))
-        reader.readAsDataURL(file)
-      }),
-  ),
-)
-  .then((images) => {
-    setProductForm((current) => ({
-      ...current,
-      image: images[0] || '',
-      images,
-    }))
-  })
-  .catch((error) => alert(error.message))
-  .finally(() => {
-    input.value = ''
-  })
-}}
-/>
-{productForm.images?.length > 0 && (
-  <div className="product-image-previews">
-    {productForm.images.map((image, index) => (
-      <div className="product-image-preview" key={`${index}-${image.slice(0, 24)}`}>
-        <img src={image} alt={`Product photo ${index + 1}`} />
-        <span>Photo {index + 1}</span>
-        <button
-          type="button"
-          onClick={() => {
-            const images = productForm.images.filter((_, imageIndex) => imageIndex !== index)
-            setProductForm((current) => ({
-              ...current,
-              images,
-              image: images[0] || '',
-            }))
-          }}
-          aria-label={`Remove photo ${index + 1}`}
-        >
-          Remove
-        </button>
-      </div>
-    ))}
-  </div>
-)}
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         <button
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           className="register-button"
- onClick={async () => {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 if (
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       !productForm.name ||
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             !productForm.price ||
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   !productForm.category ||
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         !productForm.description ||
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               !productForm.location
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   ) {
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         alert('Please complete all fields.')
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               return
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
-       }
-
-       const price = Number(
-         String(productForm.price).replace(/[^0-9.]/g, ''),
-       )
-       if (!Number.isFinite(price) || price <= 0) {
-         alert('Enter a valid price greater than zero.')
-         return
-       }
-
-         const images = productForm.images?.slice(0, 3) || []
-         const productData = {
-         name: productForm.name.trim(),
-         price,
-         category: productForm.category,
-         details: productForm.location.trim(),
-         description: productForm.description.trim(),
-         location: productForm.location.trim(),
-         image: images[0] || productForm.image || '📦',
-         images,
-         }
-
-         try {
-         if (editingProductId) {
-         const updatedProduct = await marketplaceApi.updateProduct(
-         editingProductId,
-         productData,
-         )
-
-         setSavedProducts((items) =>
-           items.map((item) =>
-             item.id === updatedProduct.id ? updatedProduct : item,
-           ),
-         )
-
-         setEditingProductId(null)
-         alert('Product updated successfully!')
-
-         } else {
-         if (!seller?.id) {
-         alert('Please register as a seller before publishing a product.')
-         setShowSellerForm(true)
-         return
-         }
-
-         const newProduct = await marketplaceApi.createProduct({
-           ...productData,
-           sellerId: Number(seller.id),
-         })
-
-         setSavedProducts((items) => [...items, newProduct])
-         alert('Product published successfully!')
-
-         }
-         } catch (error) {
-         alert(error.message)
-         return
-         }
-
-         setProductForm({
-         name: '',
-         price: '',
-         category: '',
-         description: '',
-         location: '',
-         image: '',
-         images: [],
-         })
-
-         setShowProductForm(false)
-         setShowSellerDashboard(false)
-         }}
-
-         >
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 Publish Product
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       </button>
-             </div>
-          </div>
-      )}
-                      
- {showCart && (
-  <div className="product-modal">
-    <div className="product-modal-content">
-
-      <button
-        className="close-button"
-        onClick={() => setShowCart(false)}
-      >
-        ✕
-      </button>
-
-      <h2>🛒 My Cart</h2>
-
-      {cart.length === 0 ? (
-        <p>Your cart is empty.</p>
-      ) : (
-        <>
-          {cart.map((item) => (
-            <div className="cart-item" key={item.id}>
-
-              <div className="cart-item-image">
-                {item.image && item.image.startsWith('data:image') ? (
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    className="cart-product-image"
-                  />
-                ) : (
-                  item.image || '📦'
+      {selectedProduct && (
+        <Modal title="Product" onClose={closeProduct}>
+          <div className="detail-image">
+            {productGallery.length === 0 ? (
+              <Package size={48} aria-hidden="true" />
+            ) : (
+              <>
+                <img src={productGallery[safeIndex]} alt={`${selectedProduct.name} photo ${safeIndex + 1}`} decoding="async" onClick={() => openImage(productGallery[safeIndex])} />
+                {productGallery.length > 1 && (
+                  <div className="photo-navigation">
+                    <button type="button" className="icon-btn small" aria-label="Previous photo" onClick={() => setSelectedPhotoIndex(safeIndex === 0 ? productGallery.length - 1 : safeIndex - 1)}><ChevronLeft size={18} /></button>
+                    <span>Photo {safeIndex + 1} of {productGallery.length}</span>
+                    <button type="button" className="icon-btn small" aria-label="Next photo" onClick={() => setSelectedPhotoIndex(safeIndex === productGallery.length - 1 ? 0 : safeIndex + 1)}><ChevronRight size={18} /></button>
+                  </div>
                 )}
-              </div>
+              </>
+            )}
+          </div>
+          {detailLoading && <p className="muted small-note">Loading all photos…</p>}
+          {detailError && (
+            <div className="banner" role="alert">
+              <span>Could not load full details: {detailError}</span>
+              <button type="button" className="link-btn" onClick={() => openProduct(selectedProduct)}>Retry</button>
+            </div>
+          )}
+          <h3 className="detail-name">{selectedProduct.name}</h3>
+          <p className="detail-price">{money(selectedProduct.price)}</p>
+          {selectedProduct.details && <p className="muted">{selectedProduct.details}</p>}
+          {selectedProduct.description && <p className="detail-desc">{selectedProduct.description}</p>}
+          {selectedProduct.seller && (
+            <div className="panel-card">
+              <p><strong>Seller:</strong> {selectedProduct.seller.name}</p>
+              <p className="meta"><MapPin size={14} /> {selectedProduct.seller.location}</p>
+            </div>
+          )}
+          <div className="btn-row stack">
+            <button type="button" className="btn primary block" onClick={addToCart}><ShoppingCart size={18} /> Add to Cart</button>
+            <button type="button" className="btn block" onClick={contactSeller}><MessageCircle size={18} /> Contact Seller</button>
+          </div>
+        </Modal>
+      )}
 
-              <div className="cart-item-info">
-                <h3>{item.name}</h3>
-                <p>{item.price}</p>
-                <div className="quantity-controls">
-  <button
- onClick={async () => {
- try {
-   const nextCart = await marketplaceApi.updateCartItem(
-     buyer.id,
-     item.id,
-     Math.max(1, item.quantity - 1)
-   )
-   setCart(cartItemsFromResponse(nextCart))
- } catch (error) {
-   alert(error.message)
- }
-    }}
-  >
-    −
-  </button>
+      {showSellerForm && (
+        <Modal title="Sell on Sekayi" onClose={() => setShowSellerForm(false)}>
+          <p className="muted">Register your seller details. You can add products afterwards from your dashboard.</p>
+          {personFields(sellerForm, setSellerForm, 'Seller or business name')}
+          <button
+            type="button"
+            className="btn primary block"
+            disabled={sellerBusy}
+            onClick={async () => {
+              const body = { name: sellerForm.name.trim(), whatsapp: sellerForm.whatsapp.trim(), location: sellerForm.location.trim() }
+              if (!body.name || !body.whatsapp || !body.location) return alert('Please complete all fields.')
+              setSellerBusy(true)
+              try {
+                const created = await marketplaceApi.createSeller(body)
+                localStorage.setItem('sekayiSeller', JSON.stringify(created))
+                setSeller(created)
+                alert('Seller registration successful!')
+                setSellerForm(EMPTY_PERSON)
+                setShowSellerForm(false)
+              } catch (error) {
+                alert(error.message)
+              } finally {
+                setSellerBusy(false)
+              }
+            }}
+          >
+            {sellerBusy ? 'Registering…' : 'Register as Seller'}
+          </button>
+        </Modal>
+      )}
 
-  <span>{item.quantity}</span>
-
-  <button
- onClick={async () => {
- try {
-   const nextCart = await marketplaceApi.updateCartItem(
-     buyer.id,
-     item.id,
-     item.quantity + 1
-   )
-   setCart(cartItemsFromResponse(nextCart))
- } catch (error) {
-   alert(error.message)
- }
-    }}
-  >
-    +
-  </button>
-</div>
-
-                <button
-                  onClick={async () => {
-                    try {
-                      const nextCart = await marketplaceApi.removeCartItem(
-                        buyer.id,
-                        item.id
+      {showSellerDashboard && seller && (
+        <Modal title="Seller Dashboard" onClose={() => { setShowSellerDashboard(false); setEditingSeller(false) }} wide>
+          <div className="panel-card">
+            {editingSeller ? (
+              <>
+                {personFields(sellerEditForm, setSellerEditForm, 'Business name')}
+                <div className="btn-row">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => {
+                      const body = { name: sellerEditForm.name.trim(), whatsapp: sellerEditForm.whatsapp.trim(), location: sellerEditForm.location.trim() }
+                      if (!body.name || !body.whatsapp || !body.location) return alert('Please complete all fields.')
+                      marketplaceApi.updateSeller(seller.id, body).then((updated) => {
+                        setSeller(updated)
+                        localStorage.setItem('sekayiSeller', JSON.stringify(updated))
+                        setEditingSeller(false)
+                        alert('Seller details updated successfully!')
+                      }).catch((error) => alert(error.message))
+                    }}
+                  >Save</button>
+                  <button type="button" className="btn" onClick={() => setEditingSeller(false)}>Cancel</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h4>{seller.name}</h4>
+                <p className="meta">WhatsApp: {seller.whatsapp}</p>
+                <p className="meta"><MapPin size={14} /> {seller.location}</p>
+                <div className="stats">
+                  <div><strong>{sellerProductsLoading ? '…' : sellerProducts.length}</strong><span>Products</span></div>
+                  <div><strong>{sellerOrderCount}</strong><span>Orders</span></div>
+                </div>
+                <div className="btn-row">
+                  <button type="button" className="btn" onClick={() => { setSellerEditForm({ name: seller.name, whatsapp: seller.whatsapp, location: seller.location }); setEditingSeller(true) }}><Pencil size={16} /> Edit details</button>
+                  <button
+                    type="button"
+                    className="btn danger"
+                    onClick={async () => {
+                      const confirmed = window.confirm(
+                        'Delete this seller account and its products? Products will be removed from buyer carts. The seller’s lines will be removed from affected orders; orders with no remaining items will be cancelled. Other sellers and buyers will remain.',
                       )
-                      setCart(cartItemsFromResponse(nextCart))
+                      if (!confirmed) return
+                      try {
+                        await marketplaceApi.deleteSeller(seller.id)
+                        localStorage.removeItem('sekayiSeller')
+                        setSeller(null)
+                        setSellerOrderCount(0)
+                        setSellerProducts([])
+                        setPopular((items) => items.filter((item) => Number(item.sellerId) !== Number(seller.id)))
+                        setShowSellerDashboard(false)
+                        refreshCatalogue()
+                        alert('Seller account and products deleted.')
+                      } catch (error) {
+                        alert(error.message)
+                      }
+                    }}
+                  ><Trash2 size={16} /> Delete account</button>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="section-title"><h3>My Products</h3>
+            <button type="button" className="btn primary" onClick={openAddProduct}><Plus size={16} /> Add Product</button>
+          </div>
+          {sellerProductsLoading ? <CardSkeletons count={2} /> :
+            sellerProductsError ? <StateBox title="Could not load your products" text={sellerProductsError} action="Try again" onAction={() => setSellerReload((k) => k + 1)} /> :
+            sellerProducts.length === 0 ? <StateBox title="No products published yet" text="Add your first product so buyers can find you." action="Add Product" onAction={openAddProduct} /> :
+            sellerProducts.map((product) => (
+              <div key={product.id} className="my-product">
+                <Thumb product={product} className="mini" />
+                <div className="my-product-info">
+                  <strong title={product.name}>{product.name}</strong>
+                  <span>{money(product.price)}</span>
+                  <span className="muted ellipsis">{product.details}</span>
+                  <div className="btn-row">
+                    <button type="button" className="btn" disabled={editLoadingId === product.id} onClick={() => openEditProduct(product)}><Pencil size={15} /> {editLoadingId === product.id ? 'Loading…' : 'Edit'}</button>
+                    <button
+                      type="button"
+                      className="btn danger"
+                      onClick={async () => {
+                        if (!window.confirm(`Delete ${product.name}?`)) return
+                        try {
+                          await marketplaceApi.deleteProduct(product.id)
+                          setSellerProducts((items) => items.filter((item) => item.id !== product.id))
+                          setPopular((items) => items.filter((item) => item.id !== product.id))
+                          refreshCatalogue()
+                          alert('Product deleted.')
+                        } catch (error) {
+                          alert(error.message)
+                        }
+                      }}
+                    ><Trash2 size={15} /> Delete</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          <button type="button" className="btn block" onClick={() => setShowSellerDashboard(false)}><ArrowLeft size={16} /> Back to Marketplace</button>
+        </Modal>
+      )}
+
+      {showProductForm && (
+        <Modal title={editingProductId ? 'Edit Product' : 'Add Product'} onClose={() => { if (!productBusy) closeProductForm() }}>
+          <p className="muted">List a product for buyers to discover.</p>
+          <Field label="Product name">
+            <input type="text" value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} />
+          </Field>
+          <Field label="Price (USD)">
+            <input type="text" inputMode="decimal" placeholder="e.g. 25" value={productForm.price} onChange={(e) => setProductForm({ ...productForm, price: e.target.value })} />
+          </Field>
+          <Field label="Category">
+            <select value={productForm.category} onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}>
+              <option value="">Select Category</option>
+              {CATEGORIES.slice(1).map(([key]) => <option key={key} value={key}>{key}</option>)}
+            </select>
+          </Field>
+          <Field label="Description">
+            <textarea rows={3} value={productForm.description} onChange={(e) => setProductForm({ ...productForm, description: e.target.value })} />
+          </Field>
+          <Field label="Location">
+            <input type="text" value={productForm.location} onChange={(e) => setProductForm({ ...productForm, location: e.target.value })} />
+          </Field>
+          <Field label={`Photos (up to 3, max 2 MB each)`}>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp" multiple disabled={productBusy !== '' || (productForm.images?.length || 0) >= 3} onChange={onPickPhotos} />
+          </Field>
+          {productBusy === 'reading' && <p className="muted small-note">Reading photos…</p>}
+          {productForm.images?.length > 0 && (
+            <div className="product-image-previews">
+              {productForm.images.map((image, index) => (
+                <div className="product-image-preview" key={`${index}-${image.slice(-24)}`}>
+                  <img src={image} alt={`Product photo ${index + 1}`} />
+                  <button
+                    type="button"
+                    className="icon-btn small"
+                    aria-label={`Remove photo ${index + 1}`}
+                    onClick={() => {
+                      const images = productForm.images.filter((_, i) => i !== index)
+                      setProductForm((cur) => ({ ...cur, images, image: images[0] || '' }))
+                    }}
+                  ><X size={14} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+          {productFormError && <p className="form-error" role="alert">{productFormError}</p>}
+          <button type="button" className="btn primary block" disabled={productBusy !== ''} onClick={submitProduct}>
+            {productBusy === 'saving' ? 'Saving…' : productBusy === 'reading' ? 'Reading photos…' : editingProductId ? 'Save Changes' : 'Publish Product'}
+          </button>
+        </Modal>
+      )}
+
+      {showCart && (
+        <Modal title="My Cart" onClose={() => setShowCart(false)}>
+          {cart.length === 0 ? (
+            <StateBox icon={ShoppingCart} title="Your cart is empty" text="Add something from the marketplace." />
+          ) : (
+            <>
+              {cart.map((item) => {
+                const change = async (fn) => {
+                  try {
+                    setCart(cartItemsFromResponse(await fn()))
+                  } catch (error) {
+                    alert(error.message)
+                  }
+                }
+                return (
+                  <div className="cart-item" key={item.id}>
+                    <Thumb product={item} className="mini" />
+                    <div className="cart-item-info">
+                      <h4 title={item.name}>{item.name}</h4>
+                      <p className="muted">{money(item.price)}</p>
+                      <div className="quantity-controls">
+                        <button type="button" aria-label="Decrease quantity" onClick={() => change(() => marketplaceApi.updateCartItem(buyer.id, item.id, Math.max(1, item.quantity - 1)))}>−</button>
+                        <span>{item.quantity}</span>
+                        <button type="button" aria-label="Increase quantity" onClick={() => change(() => marketplaceApi.updateCartItem(buyer.id, item.id, item.quantity + 1))}>+</button>
+                        <button type="button" className="link-btn danger-text" onClick={() => change(() => marketplaceApi.removeCartItem(buyer.id, item.id))}>Remove</button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+              <div className="cart-total"><span>Total</span><strong>${cartTotal.toFixed(2)}</strong></div>
+              <div className="btn-row stack">
+                <button type="button" className="btn block" onClick={() => setShowRiderList(true)}><Bike size={18} /> Find a Rider</button>
+                <button
+                  type="button"
+                  className="btn primary block"
+                  disabled={orderBusy}
+                  onClick={async () => {
+                    if (!buyer?.id) {
+                      alert('Please create a buyer account before placing an order.')
+                      setShowAccount(true)
+                      return
+                    }
+                    setOrderBusy(true)
+                    try {
+                      const order = await marketplaceApi.createOrder(buyer.id, buyer.location)
+                      setCart([])
+                      alert(`Order #${order.id} placed successfully!`)
+                    } catch (error) {
+                      alert(error.message)
+                    } finally {
+                      setOrderBusy(false)
+                    }
+                  }}
+                >{orderBusy ? 'Placing order…' : 'Place Order'}</button>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
+
+      {showAccount && (
+        <Modal title="My Account" onClose={() => { setShowAccount(false); setEditingBuyer(false) }}>
+          {buyerSessionLoading ? (
+            <p className="muted">Checking for a saved buyer account…</p>
+          ) : buyerSessionError ? (
+            <StateBox icon={User} title="Could not verify your account" text="Unable to verify the saved buyer account right now." action="Retry" onAction={() => window.location.reload()} />
+          ) : !buyer ? (
+            <>
+              <p className="muted">Create your buyer account.</p>
+              {personFields(buyerForm, setBuyerForm)}
+              <button
+                type="button"
+                className="btn primary block"
+                disabled={buyerBusy}
+                onClick={async () => {
+                  const body = { name: buyerForm.name.trim(), whatsapp: buyerForm.whatsapp.trim(), location: buyerForm.location.trim() }
+                  if (!body.name || !body.whatsapp || !body.location) return alert('Please complete all fields.')
+                  setBuyerBusy(true)
+                  try {
+                    const newBuyer = await marketplaceApi.createBuyer(body)
+                    if (!isValidBuyerId(newBuyer?.id)) throw new Error('Buyer registration returned an invalid account ID.')
+                    setBuyer(newBuyer)
+                    setBuyerSessionError(false)
+                    setBuyerForm(EMPTY_PERSON)
+                    localStorage.setItem('sekayiBuyer', JSON.stringify(newBuyer))
+                    alert('Account created successfully!')
+                  } catch (error) {
+                    alert(error.message)
+                  } finally {
+                    setBuyerBusy(false)
+                  }
+                }}
+              >{buyerBusy ? 'Creating…' : 'Create Account'}</button>
+            </>
+          ) : editingBuyer ? (
+            <>
+              <p><strong>Edit your account details</strong></p>
+              {personFields(buyerForm, setBuyerForm)}
+              <div className="btn-row">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={buyerBusy}
+                  onClick={async () => {
+                    const body = { name: buyerForm.name.trim(), whatsapp: buyerForm.whatsapp.trim(), location: buyerForm.location.trim() }
+                    if (!body.name || !body.whatsapp || !body.location) return alert('Please complete all fields.')
+                    setBuyerBusy(true)
+                    try {
+                      const updated = await marketplaceApi.updateBuyer(buyer.id, body)
+                      setBuyer(updated)
+                      localStorage.setItem('sekayiBuyer', JSON.stringify(updated))
+                      setEditingBuyer(false)
+                      alert('Account updated successfully!')
+                    } catch (error) {
+                      alert(error.message)
+                    } finally {
+                      setBuyerBusy(false)
+                    }
+                  }}
+                >Save Changes</button>
+                <button type="button" className="btn" onClick={() => { setBuyerForm({ name: buyer.name, whatsapp: buyer.whatsapp, location: buyer.location }); setEditingBuyer(false) }}>Cancel</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="panel-card">
+                <h4>{buyer.name}</h4>
+                <p className="meta">WhatsApp: {buyer.whatsapp}</p>
+                <p className="meta"><MapPin size={14} /> {buyer.location}</p>
+              </div>
+              <div className="btn-row">
+                <button type="button" className="btn" onClick={() => { setBuyerForm({ name: buyer.name, whatsapp: buyer.whatsapp, location: buyer.location }); setEditingBuyer(true) }}><Pencil size={16} /> Edit Account</button>
+                <button
+                  type="button"
+                  className="btn danger"
+                  onClick={async () => {
+                    const confirmed = window.confirm('Delete this buyer account? Its cart and order history will also be permanently deleted. Seller accounts and products will not be affected.')
+                    if (!confirmed) return
+                    try {
+                      await marketplaceApi.deleteBuyer(buyer.id)
+                      localStorage.removeItem('sekayiBuyer')
+                      setBuyer(null)
+                      setCart([])
+                      setBuyerForm(EMPTY_PERSON)
+                      setEditingBuyer(false)
+                      setShowAccount(false)
+                      alert('Buyer account deleted.')
                     } catch (error) {
                       alert(error.message)
                     }
                   }}
-                >
-                  Remove
-                </button>
+                ><Trash2 size={16} /> Delete Account</button>
               </div>
-
-            </div>
-          ))}
-
-          <div className="cart-total">
-  <strong>
-    Total: $
-    {cart.reduce((total, item) => {
-      const price = Number(
-        String(item.price).replace(/[^0-9.]/g, '')
-      )
-
-      return total + price * item.quantity
-    }, 0).toFixed(2)}
-  </strong>
-</div>
-
-          <button
-  className="contact-button"
-  onClick={() => {
-    setShowRiderList(true)
-  }}
->
-  🛵 Find a Rider
-</button>
-          <button
-  className="place-order-button"
-            onClick={async () => {
-              if (!buyer?.id) {
-                alert('Please create a buyer account before placing an order.')
-                setShowAccount(true)
-                return
-              }
-              try {
-                const order = await marketplaceApi.createOrder(
-                  buyer.id,
-                  buyer.location
-                )
-                setCart([])
-                alert(`Order #${order.id} placed successfully!`)
-              } catch (error) {
-                alert(error.message)
-              }
-            }}
-          >
-            Place Order
-          </button>
-        </>
+            </>
+          )}
+        </Modal>
       )}
 
-    </div>
-  </div>
-)}       
-
-              {showAccount && (
-                <div className="product-modal">
-                  <div className="product-modal-content">
-
-                    <button
-                      className="close-button"
-                      onClick={() => {
-                        setShowAccount(false)
-                        setEditingBuyer(false)
-                      }}
-                    >
-                      ✕
-                    </button>
-
-                    <h2>👤 My Account</h2>
-
-{buyerSessionLoading ? (
-  <p>Checking for a saved buyer account…</p>
-) : buyerSessionError ? (
-  <>
-    <p>Unable to verify the saved buyer account right now.</p>
-    <button className="sell-button" onClick={() => window.location.reload()}>
-      Retry
-    </button>
-  </>
-) : !buyer ? (
-                      <>
-                        <p>Create your buyer account.</p>
-
-                        <input
-                          type="text"
-                          placeholder="Your name"
-                          value={buyerForm.name}
-                          onChange={(e) =>
-                            setBuyerForm({
-                              ...buyerForm,
-                              name: e.target.value
-                            })
-                          }
-                        />
-
-                        <input
-                          type="text"
-                          placeholder="WhatsApp number"
-                          value={buyerForm.whatsapp}
-                          onChange={(e) =>
-                            setBuyerForm({
-                              ...buyerForm,
-                              whatsapp: e.target.value
-                            })
-                          }
-                        />
-
-                        <input
-                          type="text"
-                          placeholder="Location"
-                          value={buyerForm.location}
-                          onChange={(e) =>
-                            setBuyerForm({
-                              ...buyerForm,
-                              location: e.target.value
-                            })
-                          }
-                        />
-
-                        <button
-                          className="sell-button"
-                          onClick={async () => {
-                            const name = buyerForm.name.trim()
-                            const whatsapp = buyerForm.whatsapp.trim()
-                            const location = buyerForm.location.trim()
-                            if (!name || !whatsapp || !location) {
-                              alert('Please complete all fields.')
-                              return
-                            }
-
-                            try {
-                              const newBuyer = await marketplaceApi.createBuyer({
-                                name,
-                                whatsapp,
-                                location,
-                              })
-                              if (!isValidBuyerId(newBuyer?.id)) {
-                                throw new Error(
-                                  'Buyer registration returned an invalid account ID.',
-                                )
-                              }
-                              setBuyer(newBuyer)
-                              setBuyerSessionError(false)
-                              setBuyerForm({ name: '', whatsapp: '', location: '' })
-                              localStorage.setItem(
-                                'sekayiBuyer',
-                                JSON.stringify(newBuyer),
-                              )
-                              alert('Account created successfully!')
-                            } catch (error) {
-                              alert(error.message)
-                            }
-                          }}
-                        >
-                          Create Account
-                        </button>
-                      </>
-                    ) : editingBuyer ? (
-                      <>
-                        <p><strong>Edit your account details</strong></p>
-
-                        <input
-                          type="text"
-                          placeholder="Your name"
-                          value={buyerForm.name}
-                          onChange={(e) =>
-                            setBuyerForm({
-                              ...buyerForm,
-                              name: e.target.value
-                            })
-                          }
-                        />
-
-                        <input
-                          type="text"
-                          placeholder="WhatsApp number"
-                          value={buyerForm.whatsapp}
-                          onChange={(e) =>
-                            setBuyerForm({
-                              ...buyerForm,
-                              whatsapp: e.target.value
-                            })
-                          }
-                        />
-
-                        <input
-                          type="text"
-                          placeholder="Location"
-                          value={buyerForm.location}
-                          onChange={(e) =>
-                            setBuyerForm({
-                              ...buyerForm,
-                              location: e.target.value
-                            })
-                          }
-                        />
-
-                        <button
-                          className="sell-button"
-                          onClick={async () => {
-                            const name = buyerForm.name.trim()
-                            const whatsapp = buyerForm.whatsapp.trim()
-                            const location = buyerForm.location.trim()
-                            if (!name || !whatsapp || !location) {
-                              alert('Please complete all fields.')
-                              return
-                            }
-
-                            try {
-                              const updatedBuyer = await marketplaceApi.updateBuyer(
-                                buyer.id,
-                                { name, whatsapp, location },
-                              )
-                              setBuyer(updatedBuyer)
-                              localStorage.setItem(
-                                'sekayiBuyer',
-                                JSON.stringify(updatedBuyer),
-                              )
-                              setEditingBuyer(false)
-                              alert('Account updated successfully!')
-                            } catch (error) {
-                              alert(error.message)
-                            }
-                          }}
-                        >
-                          💾 Save Changes
-                        </button>
-
-                        <button
-                          className="close-button"
-                          onClick={() => {
-                            setBuyerForm({
-                              name: buyer.name,
-                              whatsapp: buyer.whatsapp,
-                              location: buyer.location
-                            })
-
-                            setEditingBuyer(false)
-                          }}
-                        >
-                          Cancel
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <p>
-                          <strong>Name:</strong> {buyer.name}
-                        </p>
-
-                        <p>
-                          <strong>WhatsApp:</strong> {buyer.whatsapp}
-                        </p>
-
-                        <p>
-                          <strong>Location:</strong> {buyer.location}
-                        </p>
-
-                        <button
-                          className="sell-button"
-                          onClick={() => {
-                            setBuyerForm({
-                              name: buyer.name,
-                              whatsapp: buyer.whatsapp,
-                              location: buyer.location
-                            })
-
-                            setEditingBuyer(true)
-                          }}
-                        >
-                          ✏️ Edit Account
-                        </button>
-                        <button
-                          className="delete-product-button"
-                          onClick={async () => {
-                            const confirmed = window.confirm(
-                              'Delete this buyer account? Its cart and order history will also be permanently deleted. Seller accounts and products will not be affected.',
-                            )
-                            if (!confirmed) return
-
-                            try {
-                              await marketplaceApi.deleteBuyer(buyer.id)
-                              localStorage.removeItem('sekayiBuyer')
-                              setBuyer(null)
-                              setCart([])
-                              setBuyerForm({ name: '', whatsapp: '', location: '' })
-                              setEditingBuyer(false)
-                              setShowAccount(false)
-                              alert('Buyer account deleted.')
-                            } catch (error) {
-                              alert(error.message)
-                            }
-                          }}
-                        >
-                          🗑️ Delete Account
-                        </button>
-                      </>
-                    )}
-
-                  </div>
-                </div>
-              )}
-    {showRiderList && (
-  <div className="product-modal">
-    <div className="product-modal-content">
-
-      <button
-        className="close-button"
-        onClick={() => setShowRiderList(false)}
-      >
-        ✕
-      </button>
-
-      <h2>🛵 Find a Rider</h2>
-
-      {riders.length === 0 ? (
-    <>
-        <p>No riders available.</p>
-    <button
-  className="sell-button"
-  onClick={() => {
-    setShowRiderList(false)
-setEditingRiderId(null)
-setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
-    setShowRiderForm(true)
-  }}
->
-  🚴 Register as Rider
-</button>
-    </>
-      ) : (
-        <>
-          <h3>Available Riders</h3>
-
-{riders.map((rider) => (
-<div className="seller-profile" key={rider.id}>
-              <p><strong>Name:</strong> {rider.name}</p>
-              <p><strong>📍 Location:</strong> {rider.location}</p>
-              <p><strong>🚗Vehicle:</strong> {rider.vehicle}</p>
-
-              <button
-                className="sell-button"
-onClick={() => contactRider(rider)}
-              >
-                📱 Contact Rider
-              </button>
-<button
-  className="sell-button"
-  onClick={() => startRiderEdit(rider)}
->
-  ✏️ Edit Rider
-</button>
-<button
-  className="delete-product-button"
-  onClick={() => removeRider(rider)}
->
-  🗑️ Remove Rider
-</button>
-            </div>
-          ))}
-<button
-  className="sell-button"
-  onClick={() => {
-    setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
-    setEditingRiderId(null)
-    setShowRiderList(false)
-    setShowRiderForm(true)
-  }}
->
-  ➕ Register Another Rider
-</button>
-        </>
+      {showRiderList && (
+        <Modal title="Find a Rider" onClose={() => setShowRiderList(false)}>
+          {riders.length === 0 ? (
+            <StateBox icon={Bike} title="No riders available" action="Register as Rider" onAction={newRider} />
+          ) : riderCards('Available riders')}
+        </Modal>
       )}
 
-    </div>
-  </div>
-)}
       {showRiderForm && (
-  <div className="product-modal">
-    <div className="product-modal-content">
-
-      <button
-        className="close-button"
-onClick={() => {
-  setShowRiderForm(false)
-  setEditingRiderId(null)
-  setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
-}}
-      >
-        ✕
-      </button>
-
-<h2>{editingRiderId !== null ? '✏️ Edit Rider' : '🚴 Rider Registration'}</h2>
-
-{riders.length === 0 || editingRiderId !== null ? (
-        <>
-          <p>Register as a Sekayi rider.</p>
-
-          <input
-            type="text"
-            placeholder="Your name"
-            value={riderForm.name}
-            onChange={(e) =>
-              setRiderForm({
-                ...riderForm,
-                name: e.target.value
-              })
-            }
-          />
-
-          <input
-            type="text"
-            placeholder="WhatsApp number"
-            value={riderForm.whatsapp}
-            onChange={(e) =>
-              setRiderForm({
-                ...riderForm,
-                whatsapp: e.target.value
-              })
-            }
-          />
-
-          <input
-            type="text"
-            placeholder="Your location"
-            value={riderForm.location}
-            onChange={(e) =>
-              setRiderForm({
-                ...riderForm,
-                location: e.target.value
-              })
-            }
-          />
-
-          <input
-            type="text"
-            placeholder="Vehicle type (e.g. Motorcycle)"
-            value={riderForm.vehicle}
-            onChange={(e) =>
-              setRiderForm({
-                ...riderForm,
-                vehicle: e.target.value
-              })
-            }
-          />
-
-          <button
-            className="sell-button"
-            onClick={() => {
-const name = riderForm.name.trim()
-const whatsapp = riderForm.whatsapp.trim()
-const location = riderForm.location.trim()
-const vehicle = riderForm.vehicle.trim()
-if (!name || !whatsapp || !location || !vehicle) {
-  alert('Please complete all fields.')
-  return
-}
-
-const wasEditing = editingRiderId !== null
-const riderDetails = { name, whatsapp, location, vehicle }
-const nextRiders = wasEditing
-  ? riders.map((rider) =>
-      rider.id === editingRiderId ? { ...rider, ...riderDetails } : rider,
-    )
-  : [
-      ...riders,
-      {
-        id: globalThis.crypto?.randomUUID?.() || `rider-${Date.now()}`,
-        ...riderDetails,
-      },
-    ]
-
-persistRiders(nextRiders)
-setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
-setEditingRiderId(null)
-setShowRiderForm(false)
-setShowRiderList(true)
-alert(wasEditing ? 'Rider details updated.' : 'Rider registration successful!')
-            }}
-          >
-            {editingRiderId !== null ? 'Save Rider Changes' : 'Register as Rider'}
-          </button>
-        </>
-      ) : (
-  <>
-    <h3>🛵 Registered Riders</h3>
-
-    {riders.map((rider) => (
-      <div className="seller-profile" key={rider.id}>
-        <p><strong>Name:</strong> {rider.name}</p>
-        <p><strong>📍 Location:</strong> {rider.location}</p>
-        <p><strong>🚗 Vehicle:</strong> {rider.vehicle}</p>
-
-        <button
-          className="sell-button"
-onClick={() => contactRider(rider)}
+        <Modal
+          title={editingRiderId !== null ? 'Edit Rider' : registeringRider || riders.length === 0 ? 'Rider Registration' : 'Registered Riders'}
+          onClose={() => { setShowRiderForm(false); setEditingRiderId(null); setRegisteringRider(false); setRiderForm(EMPTY_RIDER) }}
         >
-          📱 Contact Rider
-        </button>
-<button
-  className="sell-button"
-  onClick={() => startRiderEdit(rider)}
->
-  ✏️ Edit Rider
-</button>
-<button
-  className="delete-product-button"
-  onClick={() => removeRider(rider)}
->
-  🗑️ Remove Rider
-</button>
-      </div>
-    ))}
-<button
-  className="sell-button"
-  onClick={() => {
-    setRiderForm({ name: '', whatsapp: '', location: '', vehicle: '' })
-    setEditingRiderId(null)
-    setShowRiderForm(true)
-  }}
->
-  ➕ Register Another Rider
-</button>
-  </>
-)}
+          {registeringRider || riders.length === 0 || editingRiderId !== null ? (
+            <>
+              <p className="muted">Register as a Sekayi rider.</p>
+              {personFields(riderForm, setRiderForm)}
+              <Field label="Vehicle type">
+                <input type="text" placeholder="e.g. Motorcycle" value={riderForm.vehicle} onChange={(e) => setRiderForm({ ...riderForm, vehicle: e.target.value })} />
+              </Field>
+              <button
+                type="button"
+                className="btn primary block"
+                onClick={() => {
+                  const details = { name: riderForm.name.trim(), whatsapp: riderForm.whatsapp.trim(), location: riderForm.location.trim(), vehicle: riderForm.vehicle.trim() }
+                  if (!details.name || !details.whatsapp || !details.location || !details.vehicle) return alert('Please complete all fields.')
+                  const wasEditing = editingRiderId !== null
+                  persistRiders(
+                    wasEditing
+                      ? riders.map((r) => (r.id === editingRiderId ? { ...r, ...details } : r))
+                      : [...riders, { id: globalThis.crypto?.randomUUID?.() || `rider-${Date.now()}`, ...details }],
+                  )
+                  setRiderForm(EMPTY_RIDER)
+                  setEditingRiderId(null)
+                  setRegisteringRider(false)
+                  setShowRiderForm(false)
+                  setShowRiderList(true)
+                  alert(wasEditing ? 'Rider details updated.' : 'Rider registration successful!')
+                }}
+              >{editingRiderId !== null ? 'Save Rider Changes' : 'Register as Rider'}</button>
+            </>
+          ) : riderCards('Riders registered on this device')}
+        </Modal>
+      )}
 
+      {viewingImage &&
+        createPortal(
+          <div className="image-viewer" role="dialog" aria-modal="true" aria-label="Product image viewer" onClick={closeImage}>
+            <button type="button" className="icon-btn image-viewer-close" onClick={closeImage} aria-label="Close image"><X size={22} /></button>
+            <div className="image-zoom-controls" onClick={(event) => event.stopPropagation()}>
+              <button type="button" aria-label="Zoom out" disabled={imageZoom <= 0.5} onClick={() => setImageZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}><ZoomOut size={18} /></button>
+              <button type="button" aria-label="Reset zoom" onClick={() => setImageZoom(1)}>{Math.round(imageZoom * 100)}%</button>
+              <button type="button" aria-label="Zoom in" disabled={imageZoom >= 3} onClick={() => setImageZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}><ZoomIn size={18} /></button>
+            </div>
+            <img src={viewingImage} alt="Product" className="image-viewer-img" style={{ transform: `scale(${imageZoom})` }} onClick={(event) => event.stopPropagation()} />
+            <a href={viewingImage} download="sekayi-product-image" className="image-download" onClick={(event) => event.stopPropagation()}><Download size={16} /> Save Image</a>
+          </div>,
+          document.body,
+        )}
     </div>
-  </div>
-)}
-
-{viewingImage &&
-  createPortal(
-    <div
-      className="image-viewer"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Product image viewer"
-      onClick={closeImage}
-    >
-      <button
-        type="button"
-        className="image-viewer-close"
-        onClick={closeImage}
-        aria-label="Close image"
-      >
-        ×
-      </button>
-
-      <div
-        className="image-zoom-controls"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <button
-          type="button"
-          aria-label="Zoom out"
-          disabled={imageZoom <= 0.5}
-          onClick={() =>
-            setImageZoom((zoom) => Math.max(0.5, Number((zoom - 0.25).toFixed(2))))
-          }
-        >
-          −
-        </button>
-        <button
-          type="button"
-          aria-label="Reset zoom"
-          onClick={() => setImageZoom(1)}
-        >
-          {Math.round(imageZoom * 100)}%
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          disabled={imageZoom >= 3}
-          onClick={() =>
-            setImageZoom((zoom) => Math.min(3, Number((zoom + 0.25).toFixed(2))))
-          }
-        >
-          +
-        </button>
-      </div>
-
-      <img
-        src={viewingImage}
-        alt="Product"
-        className="image-viewer-img"
-        style={{ transform: `scale(${imageZoom})` }}
-        onClick={(event) => event.stopPropagation()}
-      />
-
-      <a
-        href={viewingImage}
-        download="sekayi-product-image"
-        className="image-download"
-        onClick={(event) => event.stopPropagation()}
-      >
-        💾 Save Image
-      </a>
-    </div>,
-    document.body,
-  )}
-    </div>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
   )
 }
 
 export default App
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                

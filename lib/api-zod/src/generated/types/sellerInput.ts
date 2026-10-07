@@ -14,5 +14,5 @@ export interface SellerInput {
   /** @minLength 1 */
   location: string;
   /** @minLength 1 */
-  product: string;
+  product?: string;
 }

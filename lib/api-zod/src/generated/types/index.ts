@@ -17,6 +17,7 @@ export * from './cartStatus';
 export * from './error';
 export * from './healthStatus';
 export * from './listProductsParams';
+export * from './listProductsPopular';
 export * from './notFoundResponse';
 export * from './order';
 export * from './orderCount';

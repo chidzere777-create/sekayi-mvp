@@ -210,9 +210,36 @@ paths:
           name: category
           schema:
             type: string
+        - in: query
+          name: sellerId
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+        - in: query
+          name: popular
+          description: Rotate a selection of real products; not a sales ranking.
+          schema:
+            type: string
+            enum: ["true", "false"]
       responses:
         "200":
           description: Marketplace products
+          headers:
+            X-Total-Count:
+              description: Number of products matching the filters before pagination.
+              schema:
+                type: integer
           content:
             application/json:
               schema:
@@ -236,6 +263,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Product"
+  /products/{productId}/image:
+    get:
+      operationId: getProductImage
+      tags: [products]
+      summary: Load a primary product image independently of the catalogue
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: Primary image
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
   /products/{productId}:
     get:
       operationId: getProduct
@@ -525,7 +569,7 @@ components:
         product:
           type: string
           minLength: 1
-      required: [name, whatsapp, location, product]
+      required: [name, whatsapp, location]
     SellerUpdate:
       type: object
       properties:
@@ -601,6 +645,9 @@ components:
           type: string
         image:
           type: string
+        imageUrl:
+          type: string
+          description: API-relative primary image path in lightweight listing responses.
         images:
           type: array
           maxItems: 3

@@ -1128,6 +1128,83 @@ export const useCreateProduct = <TError = ErrorType<unknown>,
       return useMutation(getCreateProductMutationOptions(options));
     }
 
+export const getGetProductImageUrl = (productId: number,) => {
+
+
+
+
+  return `/api/products/${productId}/image`
+}
+
+/**
+ * @summary Load a primary product image independently of the catalogue
+ */
+export const getProductImage = async (productId: number, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetProductImageUrl(productId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProductImageQueryKey = (productId: number,) => {
+    return [
+    `/api/products/${productId}/image`
+    ] as const;
+    }
+
+
+export const getGetProductImageQueryOptions = <TData = Awaited<ReturnType<typeof getProductImage>>, TError = ErrorType<NotFoundResponse>>(productId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProductImage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProductImageQueryKey(productId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProductImage>>> = ({ signal }) => getProductImage(productId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: productId !== null && productId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProductImage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProductImageQueryResult = NonNullable<Awaited<ReturnType<typeof getProductImage>>>
+export type GetProductImageQueryError = ErrorType<NotFoundResponse>
+
+
+/**
+ * @summary Load a primary product image independently of the catalogue
+ */
+
+export function useGetProductImage<TData = Awaited<ReturnType<typeof getProductImage>>, TError = ErrorType<NotFoundResponse>>(
+ productId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProductImage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProductImageQueryOptions(productId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetProductUrl = (productId: number,) => {
 
 
