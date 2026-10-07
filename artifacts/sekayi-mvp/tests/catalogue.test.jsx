@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import App from '../src/App.jsx'
+import { marketplaceApi, productImageSrc } from '../src/api.js'
+import { Thumb } from '../src/components/market/ProductCard.jsx'
+import { lightweight, makeProducts, photos, seller } from '../../../tests/fixtures/catalogue.mjs'
+
+let products, requests, pendingDetail, detailFailure
+const respond = (body, status = 200, headers = {}) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status, headers }))
+
+beforeEach(() => {
+  products = makeProducts()
+  requests = []
+  pendingDetail = null
+  detailFailure = false
+  localStorage.clear()
+  vi.stubGlobal('alert', vi.fn())
+  vi.stubGlobal('scrollTo', vi.fn())
+  // Fail closed: even unexpected requests cannot reach a live API.
+  vi.stubGlobal('fetch', vi.fn((input, options = {}) => {
+    const url = new URL(input, 'http://fixture.invalid')
+    const path = url.pathname.replace(/^\/api/, '')
+    const method = options.method || 'GET'
+    requests.push({ path, method, query: url.searchParams, body: options.body })
+    if (path === '/products' && method === 'GET') {
+      const q = url.searchParams
+      const matches = products.filter((p) =>
+        (!q.get('sellerId') || p.sellerId === Number(q.get('sellerId'))) &&
+        (!q.get('category') || p.category === q.get('category')) &&
+        (!q.get('search') || p.name.toLowerCase().includes(q.get('search').toLowerCase())))
+      const offset = Number(q.get('offset') || 0)
+      // A popular sample is deliberately different from the full catalogue.
+      const ordered = q.get('popular') === 'true' ? [...matches].reverse() : matches
+      const limit = Number(q.get('limit') || ordered.length)
+      return respond(ordered.slice(offset, offset + limit).map(lightweight), 200, { 'X-Total-Count': String(matches.length) })
+    }
+    if (path === '/sellers/1') return respond(seller)
+    if (path === '/sellers/1/orders/count') return respond({ count: 0 })
+    if (/^\/products\/\d+$/.test(path)) {
+      const id = Number(path.split('/').pop())
+      const p = products.find((p) => p.id === id)
+      if (method === 'GET') {
+        if (detailFailure) return respond({ error: 'Gallery unavailable' }, 503)
+        if (pendingDetail) return pendingDetail
+        return respond({ ...p, seller })
+      }
+      if (method === 'PATCH') {
+        const body = JSON.parse(options.body)
+        Object.assign(p, body)
+        if (body.images !== undefined) p.image = body.images[0] ?? body.image ?? '📦'
+        return respond({ ...p, seller })
+      }
+    }
+    throw new Error(`Unexpected isolated test request: ${method} ${path}`)
+  }))
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const cards = () => screen.queryAllByTestId(/^product-card-/)
+const ids = () => cards().map((card) => Number(card.dataset.testid.replace('product-card-', '')))
+async function loaded(expected) {
+  await waitFor(() => expect(ids()).toEqual(expected))
+}
+
+describe('catalogue rendered by the real App and API client', () => {
+  it('requests and renders exactly 20 homepage selections, not the entire inventory', async () => {
+    render(<App />)
+    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    const request = requests.find((r) => r.path === '/products')
+    expect(Object.fromEntries(request.query)).toEqual({ limit: '20', popular: 'true' })
+    expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull()
+  })
+
+  it.each(['all', 'search', 'category'])('reaches every later-page %s result without gaps or duplicates', async (mode) => {
+    const user = userEvent.setup()
+    render(<App />)
+    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    if (mode === 'all') await user.click(screen.getByRole('button', { name: /View all/ }))
+    if (mode === 'search') await user.type(screen.getByRole('searchbox', { name: 'Search products' }), 'Camera')
+    if (mode === 'category') await user.click(screen.getByRole('button', { name: 'Electronics', exact: true }))
+    const total = mode === 'all' ? 87 : 67
+    const seen = []
+    for (let offset = 0; offset < total; offset += 20) {
+      const expected = Array.from({ length: Math.min(20, total - offset) }, (_, i) => offset + i + 1)
+      await loaded(expected)
+      seen.push(...ids())
+      expect(screen.getByText(`Page ${offset / 20 + 1} of ${Math.ceil(total / 20)}`)).toBeTruthy()
+      if (offset + 20 < total) await user.click(screen.getByRole('button', { name: /^Next/ }))
+    }
+    expect(seen).toEqual(Array.from({ length: total }, (_, i) => i + 1))
+    expect(screen.getByRole('button', { name: /^Next/ }).disabled).toBe(true)
+    const pageRequests = requests.filter((r) => r.path === '/products' && r.query.has('offset'))
+    for (const offset of Array.from({ length: Math.ceil(total / 20) }, (_, i) => i * 20)) {
+      expect(pageRequests.some((r) => r.query.get('offset') === String(offset) && r.query.get('limit') === '20' &&
+        (mode !== 'search' || r.query.get('search') === 'Camera') &&
+        (mode !== 'category' || r.query.get('category') === 'Electronics'))).toBe(true)
+    }
+    await user.click(screen.getByRole('button', { name: /Previous/ }))
+    await loaded(Array.from({ length: 20 }, (_, i) => (Math.ceil(total / 20) - 2) * 20 + i + 1))
+    // Changing the category from a later page must start at offset zero.
+    await user.click(screen.getByRole('button', { name: 'Groceries', exact: true }))
+    if (mode === 'search') await user.clear(screen.getByRole('searchbox'))
+    await loaded(Array.from({ length: 20 }, (_, i) => 68 + i))
+  })
+
+  it('renders a lightweight thumbnail URL but fetches all three photos for detail', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    const card = screen.getByTestId('product-card-87')
+    expect(within(card).getByRole('img').getAttribute('src')).toBe('/api/products/87/image?v=1')
+    await user.click(card)
+    const dialog = await screen.findByRole('dialog', { name: 'Product', exact: true })
+    await within(dialog).findByText('Photo 1 of 3')
+    for (let index = 0; index < 3; index++) {
+      expect(within(dialog).getByRole('img').getAttribute('src')).toBe(photos[index])
+      await user.click(within(dialog).getByRole('button', { name: 'Next photo' }))
+    }
+    expect(requests.some((r) => r.path === '/products/87' && r.method === 'GET')).toBe(true)
+  })
+})
+
+async function dashboard(user) {
+  localStorage.setItem('sekayiSeller', JSON.stringify(seller))
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Dashboard', exact: true }))
+  const dialog = await screen.findByRole('dialog', { name: 'Seller Dashboard' })
+  await waitFor(() => expect(within(dialog).getAllByRole('button', { name: /^Edit$/ })).toHaveLength(87))
+  return dialog
+}
+
+describe('seller photo editing', () => {
+  it('waits for the full gallery before exposing an edit form', async () => {
+    const user = userEvent.setup()
+    const dialog = await dashboard(user)
+    let resolveDetail
+    pendingDetail = new Promise((resolve) => { resolveDetail = resolve })
+    await user.click(within(dialog).getAllByRole('button', { name: /^Edit$/ })[0])
+    expect(screen.queryByRole('dialog', { name: 'Edit Product' })).toBeNull()
+    expect(requests.some((r) => r.path === '/products/1' && r.method === 'GET')).toBe(true)
+    await act(async () => { resolveDetail(new Response(JSON.stringify({ ...products[0], seller }))) })
+    const form = await screen.findByRole('dialog', { name: 'Edit Product' })
+    expect(within(form).getAllByRole('img').map((img) => img.getAttribute('src'))).toEqual(photos)
+  })
+
+  it('does not allow a lightweight listing to be saved when full-gallery fetch fails', async () => {
+    const user = userEvent.setup()
+    const dialog = await dashboard(user)
+    detailFailure = true
+    await user.click(within(dialog).getAllByRole('button', { name: /^Edit$/ })[0])
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Gallery unavailable'))
+    expect(screen.queryByRole('dialog', { name: 'Edit Product' })).toBeNull()
+    expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(0)
+  })
+
+  it.each(['preserve', 'remove-first', 'remove-middle', 'remove-all'])('%s: saves exactly the intended photos without duplicating the primary base64', async (mode) => {
+    const user = userEvent.setup()
+    const dialog = await dashboard(user)
+    await user.click(within(dialog).getAllByRole('button', { name: /^Edit$/ })[0])
+    const form = await screen.findByRole('dialog', { name: 'Edit Product' })
+    await user.clear(within(form).getByLabelText('Product name'))
+    await user.type(within(form).getByLabelText('Product name'), 'Updated camera')
+    await user.clear(within(form).getByLabelText('Price (USD)'))
+    await user.type(within(form).getByLabelText('Price (USD)'), '31.50')
+    if (mode === 'remove-first') await user.click(within(form).getByRole('button', { name: 'Remove photo 1' }))
+    if (mode === 'remove-middle') await user.click(within(form).getByRole('button', { name: 'Remove photo 2' }))
+    if (mode === 'remove-all') {
+      for (let i = 0; i < 3; i++) await user.click(within(form).getByRole('button', { name: 'Remove photo 1' }))
+    }
+    const expected = mode === 'preserve' ? photos : mode === 'remove-first' ? photos.slice(1) : mode === 'remove-middle' ? [photos[0], photos[2]] : []
+    await user.click(within(form).getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit Product' })).toBeNull())
+    const patch = requests.find((r) => r.method === 'PATCH')
+    const body = JSON.parse(patch.body)
+    expect(body).toMatchObject({ name: 'Updated camera', price: 31.5, images: expected })
+    if (expected.length) expect(body).not.toHaveProperty('image')
+    else expect(body.image).toBe('📦')
+    for (const photo of expected) expect(patch.body.split(photo)).toHaveLength(2)
+    const reloaded = await marketplaceApi.getProduct(1)
+    expect(reloaded.images).toEqual(expected)
+    expect(reloaded.image).toBe(expected[0] || '📦')
+    // Reopening must use the saved gallery, including an intentional empty gallery.
+    await user.click(within(dialog).getAllByRole('button', { name: /^Edit$/ })[0])
+    const reopened = await screen.findByRole('dialog', { name: 'Edit Product' })
+    expect(within(reopened).queryAllByRole('img').map((img) => img.getAttribute('src'))).toEqual(expected)
+  })
+
+  it('keeps API-relative image paths inside the artifact API and falls back to legacy images', () => {
+    expect(productImageSrc(lightweight(products[0]))).toBe('/api/products/1/image?v=1')
+    render(<Thumb product={{ name: 'Legacy', image: photos[0] }} />)
+    expect(screen.getByRole('img').getAttribute('src')).toBe(photos[0])
+  })
+})

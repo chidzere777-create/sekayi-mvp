@@ -3,3 +3,4 @@
 - [Data preservation](data-preservation.md) — Sekayi upgrades preserve all records and photos; Preview inventory does not represent production inventory.
 - [Nested keyboard events](nested-keyboard-events.md) — Consume Escape in nested overlays; React can remove their DOM before lower dialog listeners run.
 - [Brand alignment](brand-alignment.md) — The Sekayi bear logo stays centered on mobile and desktop, independently of header controls.
+- [Workspace package tools](workspace-package-installation.md) — Root pnpm additions need workspace permission; the package callback rejects CLI flags.

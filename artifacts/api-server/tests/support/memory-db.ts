@@ -1,0 +1,106 @@
+// A deliberately small Drizzle test double. It evaluates predicates/projections
+// passed by the REAL route; it never returns pre-baked HTTP responses.
+// No import of @workspace/db, pg, env files, or a real connection is permitted here.
+export const table = (name: string) => Object.assign(
+  { tableName: name },
+  Object.fromEntries(['id', 'name', 'details', 'price', 'category', 'description', 'location', 'sellerId',
+    'image', 'images', 'createdAt', 'updatedAt', 'whatsapp'].map((key) => [key, { table: name, key }])),
+)
+export const schema: any = Object.fromEntries(
+  ['products', 'sellers', 'buyers', 'cartItems', 'carts', 'orderItems', 'orders'].map((name) => [name, table(name)]),
+)
+const value = (column: any, row: any) => column?.table ? row[column.table]?.[column.key] : column
+export const eq = (left: any, right: any) => (row: any) => value(left, row) === value(right, row)
+export const and = (...conditions: any[]) => (row: any) => conditions.every((c) => !c || c(row))
+export const or = (...conditions: any[]) => (row: any) => conditions.some((c) => c(row))
+export const ilike = (column: any, pattern: string) => (row: any) =>
+  new RegExp(`^${pattern.split('%').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i').test(value(column, row) || '')
+export const desc = (column: any) => ({ descending: column })
+export const count = () => ({ aggregate: 'count' })
+export const sql = (strings: TemplateStringsArray, ...columns: any[]) => {
+  const text = strings.join('?')
+  if (text === 'random()') return { random: true }
+  if (text.includes("case when") && text.includes("data:image/%")) {
+    return { evaluate: (row: any) => String(value(columns[0], row)).startsWith('data:image/') ? '' : value(columns[0], row) }
+  }
+  if (text.includes("like 'data:image/%'")) {
+    return { evaluate: (row: any) => String(value(columns[0], row)).startsWith('data:image/') }
+  }
+  throw new Error(`Unsupported SQL in isolated test double: ${text}`)
+}
+
+const project = (selection: any, row: any): any => {
+  if (selection?.tableName) return { ...row[selection.tableName] }
+  if (selection?.table) return value(selection, row)
+  if (selection?.evaluate) return selection.evaluate(row)
+  return Object.fromEntries(Object.entries(selection).map(([key, entry]) => [key, project(entry, row)]))
+}
+
+export function memoryDb() {
+  const state: any = { products: [], sellers: [], writes: [], selections: [] }
+  class Query implements PromiseLike<any[]> {
+    source: any
+    condition: any
+    orders: any[] = []
+    maximum?: number
+    start = 0
+    joins: any[] = []
+    constructor(public selection?: any, public operation = 'select', public changes?: any) {}
+    from(source: any) { this.source = source; return this }
+    innerJoin(source: any, on: any) { this.joins.push({ source, on }); return this }
+    where(condition: any) { this.condition = condition; return this }
+    orderBy(...orders: any[]) { this.orders = orders; return this }
+    limit(n: number) { this.maximum = n; return this }
+    offset(n: number) { this.start = n; return this }
+    $dynamic() { return this }
+    set(changes: any) { this.changes = changes; return this }
+    values(changes: any) { this.changes = changes; return this }
+    returning() { return this }
+    async execute() {
+      if (this.operation === 'insert') {
+        const row = { id: Math.max(0, ...state.products.map((p: any) => p.id)) + 1,
+          createdAt: new Date(), updatedAt: new Date(), ...this.changes }
+        state.products.push(row)
+        state.writes.push({ ...this.changes })
+        return [row]
+      }
+      let rows = (state[this.source.tableName] || []).map((record: any) => ({ [this.source.tableName]: record }))
+      for (const { source, on } of this.joins) {
+        rows = rows.flatMap((row: any) => (state[source.tableName] || [])
+          .map((joined: any) => ({ ...row, [source.tableName]: joined })).filter(on))
+      }
+      rows = rows.filter((row: any) => !this.condition || this.condition(row))
+      if (this.operation === 'update') {
+        const defined = Object.fromEntries(Object.entries(this.changes).filter(([, v]) => v !== undefined))
+        state.writes.push(defined)
+        rows.forEach((row: any) => Object.assign(row[this.source.tableName], defined))
+        return rows.map((row: any) => ({ ...row[this.source.tableName] }))
+      }
+      if (this.selection?.count?.aggregate) return [{ count: rows.length }]
+      // Use a repeatable alternate order for the random homepage sample.
+      if (this.orders.some((o) => o.random)) rows.reverse()
+      else rows.sort((a: any, b: any) => {
+        for (const order of this.orders) {
+          const av = value(order.descending, a), bv = value(order.descending, b)
+          if (av < bv) return 1
+          if (av > bv) return -1
+        }
+        return 0
+      })
+      rows = rows.slice(this.start, this.maximum === undefined ? undefined : this.start + this.maximum)
+      return rows.map((row: any) => this.selection ? project(this.selection, row) : { ...row[this.source.tableName] })
+    }
+    then<TResult1 = any[], TResult2 = never>(
+      fulfilled?: ((value: any[]) => TResult1 | PromiseLike<TResult1>) | null,
+      rejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null,
+    ): PromiseLike<TResult1 | TResult2> { return this.execute().then(fulfilled, rejected) }
+  }
+  return {
+    state,
+    db: {
+      select(selection?: any) { state.selections.push(selection); return new Query(selection) },
+      insert(source: any) { return new Query(undefined, 'insert').from(source) },
+      update(source: any) { return new Query(undefined, 'update').from(source) },
+    },
+  }
+}
