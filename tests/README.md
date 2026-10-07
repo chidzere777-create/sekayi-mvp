@@ -61,3 +61,109 @@ extend the strict test double rather than making it silently return fixtures.
 
 After changing `lib/api-spec/openapi.yaml`, regenerate validators with
 `pnpm --filter @workspace/api-spec run codegen` and rerun this suite.
+
+## Opt-in real PostgreSQL checks
+
+Run separately from the fast, database-free regression command:
+
+```sh
+pnpm run test:marketplace:postgres
+```
+
+This command **fails closed**, rather than skipping or falling back to a mock,
+unless all of the following are supplied to its process:
+
+- `MARKETPLACE_POSTGRES_TESTS=1`
+- `MARKETPLACE_TEST_DATABASE_KIND=disposable-development`
+- `MARKETPLACE_TEST_DATABASE_URL`: a PostgreSQL URL for a **separate disposable
+  local development database**, named `sekayi_test` (or another `*_test` /
+  `*_test_*` name).
+
+Store credential-bearing URLs in Secrets or your local secure environment, not
+in source control or chat. Do not point this variable at the application's
+database. There is no fallback to `DATABASE_URL`. The guard rejects remote
+hosts, production-labelled database/user names, URL query overrides, production
+or deployment environments, and targets identical to `DATABASE_URL`,
+`PRODUCTION_DATABASE_URL`, or `DATABASE_URL_PRODUCTION` (including differing
+credentials or loopback aliases).
+
+Only `localhost`, `127.0.0.1`, and `::1` are supported deliberately: naming a
+remote database “test” does not prove it isn't production. Use an independently
+created local PostgreSQL instance/database; do not forward a production database
+through a local port. Do not remove deployment markers to run against the app's
+database. The normal regression command includes database-free guard tests.
+
+### Prepare an empty disposable database
+
+Requires PostgreSQL, workspace dependencies (`pnpm install`), and the existing
+schema. With a local PostgreSQL instance already running, create a **new, empty**
+database named `sekayi_test`, then provision only that database with the current
+Drizzle schema. For example, on a local machine with a `tester` PostgreSQL role
+and local passwordless authentication:
+
+```sh
+createdb -h 127.0.0.1 -U tester sekayi_test
+# Set this URL securely instead if your local role requires a password.
+export MARKETPLACE_TEST_DATABASE_URL=postgresql://tester@127.0.0.1:5432/sekayi_test
+export MARKETPLACE_TEST_DATABASE_KIND=disposable-development
+export MARKETPLACE_POSTGRES_TESTS=1
+
+# Validate the designation before the one-time schema setup. This setup is
+# manual, for the NEW EMPTY disposable database ONLY, never the app database.
+node --input-type=module -e \
+  'import { postgresTestTarget } from "./tests/support/postgres-target.mjs"; postgresTestTarget(process.env)'
+DATABASE_URL="$MARKETPLACE_TEST_DATABASE_URL" pnpm --filter @workspace/db run push
+pnpm run test:marketplace:postgres
+```
+
+If the database already exists, use a freshly created differently named test
+database rather than resetting it. Do not use `push-force`, truncate, seed over,
+copy production inventory, or run schema commands against an existing app
+database. The suite itself never creates or changes schema. Missing tables,
+connection failures and cleanup failures fail the run explicitly.
+
+### What this suite verifies
+
+- Real PostgreSQL execution of Drizzle `ILIKE`, category/seller filters, joined
+  seller-name search, date ordering with ID tie-breaking, random popular
+  selection, limit/offset, numeric prices, and full filtered `X-Total-Count`.
+- Every page of 87 test products, including offsets 60/80, 67 filtered matches,
+  mismatched filters, out-of-range pages, and seller isolation.
+- Lightweight listing responses remove base64/gallery contents while detail
+  reads retain all three photos.
+- Real create/PATCH/GET requests round-trip JSONB galleries; text/price-only
+  updates retain photos, first/middle removal updates the primary photo, and
+  `images: []` clears it. Oversized galleries return 400 without modifying the
+  test record.
+- Binary primary-image responses return the exact base64-decoded bytes, MIME,
+  length, cache and `nosniff` headers for each supported image type. Placeholder,
+  empty/non-base64 URI, unsupported MIME and guaranteed-missing product IDs
+  return JSON 404s. Byte transport is tested, not full image-format validation.
+- Parsed source `lib/api-spec/openapi.yaml` and generated Zod validators agree on
+  pagination/count headers, optional galleries, three-photo maximum, listing
+  image URLs and binary/404 response declarations.
+
+### Isolation and cleanup
+
+The real Express router is dispatched in-process; no running API server,
+browser, `PORT`, or `BASE_PATH` is needed. The only test binding substitutes a
+single real Drizzle transaction connection for the router's shared pool.
+Drizzle, PostgreSQL, the schema and generated validators are **not mocked**.
+
+All records have unique test-created sellers. Assertions and writes use only
+those sellers/products; missing-ID checks first delete a newly created test
+product, never guess an ID that might belong to someone else. All fixtures and
+route writes share one rollback-only PostgreSQL transaction. The `afterAll`
+hook rolls back on success or failure, releases the connection, independently
+checks that no test seller/product remains, and closes the pool. PostgreSQL also
+rolls back if the connection/process dies; transaction idle and statement
+timeouts limit abandoned work. No delete-all/reset cleanup is used.
+
+These are transactional persistence checks, not committed-write, browser upload,
+or production-data tests. PostgreSQL sequence counters can advance even after
+rollback; this is another reason the target must be disposable and separate.
+
+Files: `vitest.postgres.config.mjs`,
+`artifacts/api-server/tests/marketplace.postgres.ts`,
+`artifacts/api-server/tests/support/express-request.ts`, and
+`tests/support/postgres-target.mjs`.

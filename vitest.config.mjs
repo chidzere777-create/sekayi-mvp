@@ -11,7 +11,7 @@ export default defineConfig({
   },
   esbuild: { jsx: 'automatic' },
   test: {
-    include: ['artifacts/*/tests/**/*.test.{jsx,ts}'],
+    include: ['artifacts/*/tests/**/*.test.{jsx,ts}', 'tests/*.test.ts'],
     testTimeout: 10000,
     restoreMocks: true,
   },
