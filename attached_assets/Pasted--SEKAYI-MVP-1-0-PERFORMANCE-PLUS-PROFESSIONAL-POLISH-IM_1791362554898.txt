@@ -1,0 +1,608 @@
+‎
+‎
+
+‎
+‎SEKAYI MVP 1.0 — PERFORMANCE PLUS + PROFESSIONAL POLISH
+‎
+‎IMPORTANT: This is an existing live Sekayi MVP. Do NOT rebuild the application from scratch. Inspect the existing codebase first and make controlled, compatible improvements.
+‎
+‎NON-NEGOTIABLE SAFETY RULES
+‎
+‎Do NOT delete the project.
+‎
+‎Do NOT reset, truncate, replace or reseed the PostgreSQL database.
+‎
+‎Do NOT delete existing sellers, buyers, riders, products, carts or orders.
+‎
+‎Preserve all existing production data.
+‎
+‎Preserve existing working features unless specifically changed below.
+‎
+‎Do not replace PostgreSQL/REST API with localStorage.
+‎
+‎Do not create a second database.
+‎
+‎Do not make unrelated architectural changes.
+‎
+‎Before making major changes, inspect the existing implementation and identify the relevant files.
+‎
+‎
+‎
+‎---
+‎
+1. ‎PERFORMANCE — HOMEPAGE
+‎
+‎The marketplace now has 60+ products and is growing.
+‎
+‎The current problem is that the homepage appears to load very slowly. Users sometimes see:
+‎
+‎“No products available”
+‎
+‎for a long time, then many products suddenly appear.
+‎
+‎Investigate the actual cause first.
+‎
+‎Inspect:
+‎
+‎frontend product-loading logic
+‎
+‎/api/products
+‎
+‎database query
+‎
+‎response size
+‎
+‎product image payloads
+‎
+‎multiple-image arrays
+‎
+‎duplicate requests
+‎
+‎loading state
+‎
+‎unnecessary requests during startup
+‎
+‎whether catalogue loading interferes with seller login/product posting
+‎
+‎
+‎The existing implementation currently appears to request the entire product catalogue on initial load. Fix this efficiently.
+‎
+‎Desired behaviour
+‎
+‎Homepage should initially load only the products needed for the Popular Products section.
+‎
+‎Do not download the entire catalogue unnecessarily during initial page load.
+‎
+‎Use efficient server-side limiting/pagination where appropriate.
+‎
+‎
+‎---
+‎
+1. ‎POPULAR PRODUCTS
+‎
+‎The homepage should display 20 products in Popular Products.
+‎
+‎The 20 should not always be exactly the same first 20 products.
+‎
+‎On refresh, the selection should rotate so different products can appear.
+‎
+‎Important:
+‎
+‎Do NOT invent fake sales or fake engagement numbers.
+‎
+‎If existing engagement data exists, use it appropriately.
+‎
+‎Otherwise use a sensible rotation/selection based on existing products, such as newer products combined with controlled variation.
+‎
+‎Every selected product must actually exist in the database.
+‎
+‎Do not duplicate products within the 20.
+‎
+‎
+‎The goal is to make the Popular Products section feel fresh while still being honest.
+‎
+‎
+‎---
+‎
+1. ‎VIEW ALL
+‎
+‎The View All option must provide access to every available product, not just the 20 Popular Products.
+‎
+‎It should use efficient loading/pagination rather than forcing the homepage to download everything.
+‎
+‎Search and category browsing must continue working.
+‎
+‎If pagination is implemented, make it simple and user-friendly.
+‎
+‎Do not hide existing products.
+‎
+‎
+‎---
+‎
+1. ‎SEARCH AND CATEGORIES
+‎
+‎Search should work efficiently against the API rather than requiring the entire catalogue to be downloaded first.
+‎
+‎Categories should work correctly:
+‎
+‎All
+‎
+‎Groceries
+‎
+‎Food
+‎
+‎Electronics
+‎
+‎Fashion
+‎
+‎Home
+‎
+‎Other
+‎
+‎
+‎Make sure:
+‎
+‎search results appear correctly
+‎
+‎category results appear correctly
+‎
+‎combining search/category works correctly where supported
+‎
+‎loading states are clear
+‎
+‎empty results are shown only when there really are no results
+‎
+‎
+‎
+‎---
+‎
+1. ‎LOADING STATE
+‎
+‎Fix the misleading:
+‎
+‎“No products available”
+‎
+‎message.
+‎
+‎While products are still loading, show an appropriate loading state such as:
+‎
+‎“Loading products…”
+‎
+‎or a clean product-card skeleton.
+‎
+‎Only display:
+‎
+‎“No products available”
+‎
+‎after the API has successfully responded with zero products.
+‎
+‎Do not make users think Sekayi has no products when the API is simply still loading.
+‎
+‎
+‎---
+‎
+1. ‎PRODUCT GRID — PROFESSIONAL RESPONSIVE DESIGN
+‎
+‎Change the product catalogue to:
+‎
+‎Mobile
+‎
+‎Exactly 2 products per row.
+‎
+‎Both cards must be completely visible.
+‎
+‎There must be:
+‎
+‎no third card partially visible
+‎
+‎no horizontal scrolling
+‎
+‎no clipped cards
+‎
+‎no overflowing text
+‎
+‎no overlapping elements
+‎
+‎no excessive empty space
+‎
+‎
+‎Desktop
+‎
+‎Use a professional responsive grid that makes good use of the available screen width.
+‎
+‎Product cards must fit naturally within the container.
+‎
+‎Do not force a fixed width that causes clipping.
+‎
+‎
+‎---
+‎
+1. ‎PRODUCT CARD DESIGN
+‎
+‎Keep the existing Sekayi style, but improve it slightly.
+‎
+‎Each product card should have:
+‎
+‎properly fitted product image
+‎
+‎product name
+‎
+‎price
+‎
+‎location/details as currently appropriate
+‎
+‎seller information where currently displayed
+‎
+‎appropriate action button(s)
+‎
+‎
+‎Product images must:
+‎
+‎maintain their aspect ratio
+‎
+‎not become distorted
+‎
+‎fit consistently inside the image area
+‎
+‎not cause cards to become wildly different heights
+‎
+‎
+‎Long product names/details should wrap or truncate neatly.
+‎
+‎Buttons should remain accessible and readable.
+‎
+‎Do not make the cards unnecessarily large.
+‎
+‎
+‎---
+‎
+1. ‎PRODUCT IMAGES / PERFORMANCE
+‎
+‎Existing products may contain up to 3 images.
+‎
+‎Do NOT remove existing images.
+‎
+‎Do NOT alter or corrupt existing product image data.
+‎
+‎For catalogue/listing views, avoid unnecessarily loading large image galleries for every product.
+‎
+‎Where the existing architecture allows it, load the primary/listing image first and reserve the full gallery for the product detail/view experience.
+‎
+‎Preserve the existing ability for sellers to add multiple product photos.
+‎
+‎
+‎---
+‎
+1. ‎LIGHT MODE + DARK MODE
+‎
+‎Make the entire application work properly in both day/light mode and night/dark mode.
+‎
+‎Inspect all important screens and components.
+‎
+‎In dark mode there must be:
+‎
+‎no black text on dark backgrounds
+‎
+‎no hidden headings
+‎
+‎no invisible labels
+‎
+‎no unreadable buttons
+‎
+‎no unreadable form fields
+‎
+‎no dark-on-dark cards
+‎
+‎no invisible navigation/menu items
+‎
+‎no unreadable modal text
+‎
+‎
+‎Check:
+‎
+‎homepage
+‎
+‎product cards
+‎
+‎search
+‎
+‎categories
+‎
+‎product detail
+‎
+‎seller registration
+‎
+‎seller dashboard
+‎
+‎Add Product
+‎
+‎buyer areas
+‎
+‎cart
+‎
+‎rider areas
+‎
+‎menus
+‎
+‎modals
+‎
+‎forms
+‎
+‎
+‎Maintain good contrast in light mode as well.
+‎
+‎Do not introduce an unnecessary new colour system. Preserve Sekayi branding.
+‎
+‎
+‎---
+‎
+1. ‎SELLER REGISTRATION — SIMPLIFY
+‎
+‎This is an important UX change.
+‎
+‎On the Sell on Sekayi registration form:
+‎
+‎REMOVE
+‎
+‎Product image / Choose File field
+‎
+‎“What are you selling?” question/field
+‎
+‎
+‎Seller registration should be simple.
+‎
+‎The registration form is for creating/registering the seller account, not publishing a product.
+‎
+‎The correct flow should be:
+‎
+‎Sell on Sekayi
+‎
+‎→ Register seller
+‎
+‎→ Seller Dashboard
+‎
+‎→ Add Product
+‎
+‎→ Enter product information
+‎
+‎→ Upload product image(s)
+‎
+‎→ Publish Product
+‎
+‎Do NOT remove image upload from the actual Seller Dashboard/Add Product flow.
+‎
+‎
+‎---
+‎
+1. ‎SELLER DASHBOARD / ADD PRODUCT
+‎
+‎Make it very clear that product images belong here.
+‎
+‎The Add Product experience should clearly contain:
+‎
+‎Product name
+‎
+‎Price
+‎
+‎Category
+‎
+‎Details/description
+‎
+‎Location
+‎
+‎Product image(s)
+‎
+‎Publish Product
+‎
+‎
+‎Preserve the existing maximum of 3 product images.
+‎
+‎Existing seller product creation must continue working.
+‎
+‎
+‎---
+‎
+1. ‎GENERAL PROFESSIONAL POLISH
+‎
+‎Improve the visual quality a little, not dramatically.
+‎
+‎Polish:
+‎
+‎buttons
+‎
+‎spacing
+‎
+‎typography
+‎
+‎cards
+‎
+‎borders
+‎
+‎form fields
+‎
+‎menus
+‎
+‎loading states
+‎
+‎modals
+‎
+‎responsive spacing
+‎
+‎
+‎The target is:
+‎
+‎Simple • Local • Trusted
+‎
+‎Do not turn Sekayi into an over-designed application.
+‎
+‎It should remain easy for people who are not highly technical.
+‎
+‎
+‎---
+‎
+1. ‎SELLER LOGIN / PRODUCT POSTING RELIABILITY
+‎
+‎Some sellers have reported that login or product posting sometimes appears not to respond.
+‎
+‎Investigate this as part of the performance work.
+‎
+‎Make sure:
+‎
+‎seller login requests receive a response
+‎
+‎registration receives a response
+‎
+‎Add Product receives a response
+‎
+‎catalogue loading does not block seller actions
+‎
+‎API errors are displayed clearly
+‎
+‎buttons don't remain stuck indefinitely
+‎
+‎duplicate submissions are prevented where appropriate
+‎
+‎
+‎Do not break the existing authentication/session behaviour.
+‎
+‎
+‎---
+‎
+1. ‎RESPONSIVENESS
+‎
+‎Test both:
+‎
+‎Mobile
+‎
+‎and
+‎
+‎Desktop
+‎
+‎including different viewport widths.
+‎
+‎The application must not have horizontal overflow caused by product cards, buttons, forms or containers.
+‎
+‎
+‎---
+‎
+1. ‎DATABASE PROTECTION
+‎
+‎Before and after the changes, verify that existing data remains intact.
+‎
+‎Do not reset the database.
+‎
+‎Do not run destructive migration/seeding commands.
+‎
+‎Existing products and sellers must remain available.
+‎
+‎
+‎---
+‎
+1. ‎TESTING
+‎
+‎After implementation, actually test the application rather than only checking that the code compiles.
+‎
+‎Test:
+‎
+1. ‎Homepage loading with 60+ products
+‎
+‎
+1. ‎Popular Products displays 20
+‎
+‎
+1. ‎Refresh causes Popular Products selection to rotate
+‎
+‎
+1. ‎View All exposes the complete catalogue
+‎
+‎
+1. ‎Search
+‎
+‎
+1. ‎Categories
+‎
+‎
+1. ‎Product detail
+‎
+‎
+1. ‎Product images
+‎
+‎
+1. ‎Mobile 2-column grid
+‎
+‎
+1. ‎Desktop responsive grid
+‎
+‎
+1. ‎Light mode
+‎
+‎
+1. ‎Dark mode
+‎
+‎
+1. ‎Seller registration
+‎
+‎
+1. ‎Seller login
+‎
+‎
+1. ‎Seller dashboard
+‎
+‎
+1. ‎Add Product
+‎
+‎
+1. ‎Upload 1 product image
+‎
+‎
+1. ‎Upload multiple product images where supported
+‎
+‎
+1. ‎Publish Product
+‎
+‎
+1. ‎Buyer/cart functionality
+‎
+‎
+1. ‎Rider functionality
+‎
+‎
+1. ‎Existing database records
+‎
+‎
+‎
+‎Run the project's normal build/typecheck/lint checks where available.
+‎
+‎
+‎---
+‎
+1. ‎IMPORTANT — BEFORE FINISHING
+‎
+‎Do not simply say “fixed”.
+‎
+‎Report:
+‎
+1. ‎Root causes discovered
+‎
+1. ‎Files changed
+‎
+1. ‎Database changes, if any
+‎
+1. ‎Performance improvements made
+‎
+1. ‎UI/UX improvements made
+‎
+1. ‎Tests actually performed
+‎
+1. ‎Any remaining issues
+‎
+1. ‎Confirm that existing database records were preserved
+‎
+1. ‎Confirm the production build succeeds
+‎
+‎If you discover something potentially destructive or incompatible, STOP and explain it before proceeding.
+‎
+‎
+‎
+
+‎
