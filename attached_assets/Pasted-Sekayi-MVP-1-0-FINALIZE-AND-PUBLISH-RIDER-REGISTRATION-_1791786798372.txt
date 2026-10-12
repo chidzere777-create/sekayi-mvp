@@ -1,0 +1,55 @@
+Sekayi MVP 1.0 — FINALIZE AND PUBLISH RIDER REGISTRATION FIX
+
+The rider registration and shared directory modifications have been implemented and tested in Preview.
+
+I want to publish these existing modifications to the live Sekayi MVP 1.0 website.
+
+IMPORTANT: Keep Version 1 simple. I cancelled the separate phone-number ownership verification enhancement. Do not implement it.
+
+STEP 1 — CHECK CURRENT STATUS
+- Inspect the current Git changes and deployment status.
+- Confirm the shared rider registration API and rider directory changes are present.
+- Confirm the new riders database table migration is ready.
+- Identify any unfinished work required to publish the existing rider fix.
+
+STEP 2 — PRESERVE VERSION 1 SCOPE
+- Do not add OTP, SMS verification, WhatsApp verification, or external verification providers.
+- Do not add verification fees or subscriptions.
+- Do not introduce unrelated features or redesign the marketplace.
+- Keep rider registration simple.
+
+STEP 3 — PROTECT PRODUCTION DATA
+- Use the existing production PostgreSQL database connection.
+- Apply only the previously reviewed migration that creates the new riders table, if it has not already been applied.
+- Do not reset, truncate, recreate, reseed, or overwrite the production database.
+- Do not copy development data into production.
+- Do not delete or modify existing sellers, buyers, products, carts, orders, or their records.
+- Preserve existing rider registrations and management credentials wherever possible.
+- Do not apply unrelated schema changes.
+
+STEP 4 — BUILD AND PUBLISH
+- Run the required checks and production build.
+- Resolve any errors directly related to the rider fix.
+- Publish the updated Sekayi MVP 1.0 application using the normal Replit deployment workflow.
+- If any unexpected or destructive database operation is proposed, STOP and report it before proceeding.
+
+STEP 5 — VERIFY AFTER PUBLISHING
+- Confirm the production deployment succeeded.
+- Confirm the production riders table exists.
+- Confirm rider registration saves to the shared production database.
+- Confirm a rider registered on one device appears on another device.
+- Test the buyer flow: select product → Add to Cart → My Cart → Find a Rider.
+- Confirm the rider appears with the correct details.
+- Confirm Contact Rider generates the correct WhatsApp link.
+- Confirm the existing marketplace homepage, products, accounts, cart, and orders still work.
+
+Do not claim that live testing passed unless it was actually performed on the production website.
+
+At the end, report:
+1. Whether publishing succeeded.
+2. Whether the production database migration was applied.
+3. Which tests passed.
+4. Whether any issues remain.
+5. The steps an existing rider must take to appear in the shared directory.
+
+The goal is to publish the existing rider fix safely, without expanding Version 1's scope.
