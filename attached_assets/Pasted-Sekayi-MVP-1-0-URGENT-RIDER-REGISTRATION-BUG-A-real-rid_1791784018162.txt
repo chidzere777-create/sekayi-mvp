@@ -1,0 +1,34 @@
+Sekayi MVP 1.0 — URGENT RIDER REGISTRATION BUG
+A real rider registered on the live Sekayi website today. He confirms that registration was successful on his device, but when I open the buyer flow, select a product, and press "Find a Rider", his name does not appear in the available riders list.
+Investigate and fix the underlying issue without damaging the existing live marketplace.
+Step 1 — Diagnose before changing code
+Trace the complete rider registration flow in artifacts/sekayi-mvp/.
+Identify exactly where rider registration saves data.
+Check whether the rider is saved to browser localStorage, React state, the REST API, or PostgreSQL.
+Trace how the Find a Rider screen retrieves and displays riders.
+Identify why a rider registering on one device may not appear on another device.
+Inspect relevant frontend and backend logs and API responses where available.
+Step 2 — Implement the correct solution If rider registration is currently stored in browser-local storage, implement shared, persistent, database-backed rider registration using the existing API server and PostgreSQL/Drizzle architecture.
+Reuse the existing database connection and established project patterns.
+Save rider name, WhatsApp number, location, and vehicle.
+Make the Find a Rider screen retrieve registered riders from the shared backend rather than relying exclusively on the current user's browser storage.
+Ensure a newly registered rider becomes visible to buyers on other devices after successful registration.
+Add appropriate validation, error handling, loading states, and empty states.
+Avoid duplicate rider records when the same registration is submitted more than once.
+Preserve existing rider details wherever possible.
+Step 3 — Protect the live application
+Do not delete, reset, truncate, recreate, or reseed the production database.
+Do not modify or delete existing sellers, buyers, products, carts, or orders.
+Do not change unrelated marketplace features.
+Do not expose rider personal information publicly beyond what is necessary for the rider directory and intended contact functionality.
+Do not introduce breaking database changes.
+Inspect the existing schema and migrations before proposing any schema change.
+Step 4 — Test the complete flow
+Register a test rider.
+Confirm the registration is persisted on the server.
+Open the buyer flow in a separate browser or device.
+Select a product and click Find a Rider.
+Verify the test rider appears in the list with the correct location and vehicle.
+Verify the Contact Rider WhatsApp action still works.
+Verify existing marketplace registration, products, carts, and orders remain functional.
+Important: First report the confirmed root cause and proposed changes. Then implement the smallest safe fix. Do not claim the issue is fixed until the cross-device test passes. Clearly distinguish tests performed in development from tests verified on the live production website.

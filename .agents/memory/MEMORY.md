@@ -4,3 +4,5 @@
 - [Nested keyboard events](nested-keyboard-events.md) — Consume Escape in nested overlays; React can remove their DOM before lower dialog listeners run.
 - [Brand alignment](brand-alignment.md) — The Sekayi bear logo stays centered on mobile and desktop, independently of header controls.
 - [Workspace package tools](workspace-package-installation.md) — Root pnpm additions need workspace permission; the package callback rejects CLI flags.
+- [Rider directory ownership](rider-directory-ownership.md) — Shared visibility does not grant editing rights; preserve old device records until explicitly published.
+- [Manual artifact builds](manual-artifact-builds.md) — Shell builds do not receive managed per-artifact build settings automatically.

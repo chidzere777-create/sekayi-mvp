@@ -5,6 +5,45 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface Rider {
+  id: number;
+  name: string;
+  whatsapp: string;
+  location: string;
+  vehicle: string;
+}
+
+export interface RiderAccess {
+  /**
+     * @minLength 32
+     * @maxLength 128
+     */
+  managementToken: string;
+}
+
+export type RiderInput = RiderAccess & {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 30
+     */
+  whatsapp: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  location: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  vehicle: string;
+};
+
 export interface HealthStatus {
   status: string;
 }
@@ -227,6 +266,11 @@ export interface OrderCount {
   sellerId: number;
   count: number;
 }
+
+/**
+ * Rider request rejected or rider service unavailable
+ */
+export type RiderErrorResponse = Error;
 
 /**
  * Resource not found

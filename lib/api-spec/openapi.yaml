@@ -21,6 +21,91 @@ tags:
   - name: orders
     description: Marketplace order operations
 paths:
+  /riders:
+    get:
+      operationId: listRiders
+      summary: Public rider contact directory
+      responses:
+        "200":
+          description: Registered riders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Rider"
+        "503":
+          $ref: "#/components/responses/RiderError"
+    post:
+      operationId: createRider
+      summary: Register a rider with a private device management credential
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiderInput"
+      responses:
+        "201":
+          description: Registered rider, or identical retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rider"
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "409":
+          $ref: "#/components/responses/RiderError"
+        "503":
+          $ref: "#/components/responses/RiderError"
+  /riders/{riderId}:
+    parameters:
+      - name: riderId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    patch:
+      operationId: updateRider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiderInput"
+      responses:
+        "200":
+          description: Updated rider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rider"
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "403":
+          $ref: "#/components/responses/RiderError"
+        "409":
+          $ref: "#/components/responses/RiderError"
+        "503":
+          $ref: "#/components/responses/RiderError"
+    delete:
+      operationId: deleteRider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiderAccess"
+      responses:
+        "204":
+          description: Removed rider
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "403":
+          $ref: "#/components/responses/RiderError"
+        "503":
+          $ref: "#/components/responses/RiderError"
   /healthz:
     get:
       operationId: healthCheck
@@ -512,6 +597,12 @@ components:
         type: integer
         minimum: 1
   responses:
+    RiderError:
+      description: Rider request rejected or rider service unavailable
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     NotFound:
       description: Resource not found
       content:
@@ -519,6 +610,50 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    Rider:
+      type: object
+      required: [id, name, whatsapp, location, vehicle]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        whatsapp:
+          type: string
+        location:
+          type: string
+        vehicle:
+          type: string
+    RiderAccess:
+      type: object
+      required: [managementToken]
+      properties:
+        managementToken:
+          type: string
+          minLength: 32
+          maxLength: 128
+    RiderInput:
+      allOf:
+        - $ref: "#/components/schemas/RiderAccess"
+        - type: object
+          required: [name, whatsapp, location, vehicle]
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 120
+            whatsapp:
+              type: string
+              minLength: 8
+              maxLength: 30
+            location:
+              type: string
+              minLength: 1
+              maxLength: 200
+            vehicle:
+              type: string
+              minLength: 1
+              maxLength: 80
     HealthStatus:
       type: object
       properties:

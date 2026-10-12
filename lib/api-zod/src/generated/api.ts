@@ -9,6 +9,112 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Public rider contact directory
+ */
+export const ListRidersResponseItem = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "vehicle": zod.string()
+})
+export const ListRidersResponse = zod.array(ListRidersResponseItem)
+
+
+/**
+ * @summary Register a rider with a private device management credential
+ */
+export const createRiderBodyOneManagementTokenMin = 32;
+export const createRiderBodyOneManagementTokenMax = 128;
+
+export const createRiderBodyTwoNameMax = 120;
+
+export const createRiderBodyTwoWhatsappMin = 8;
+export const createRiderBodyTwoWhatsappMax = 30;
+
+export const createRiderBodyTwoLocationMax = 200;
+
+export const createRiderBodyTwoVehicleMax = 80;
+
+
+
+export const CreateRiderBody = zod.object({
+  "managementToken": zod.string().min(createRiderBodyOneManagementTokenMin).max(createRiderBodyOneManagementTokenMax)
+}).and(zod.object({
+  "name": zod.string().min(1).max(createRiderBodyTwoNameMax),
+  "whatsapp": zod.string().min(createRiderBodyTwoWhatsappMin).max(createRiderBodyTwoWhatsappMax),
+  "location": zod.string().min(1).max(createRiderBodyTwoLocationMax),
+  "vehicle": zod.string().min(1).max(createRiderBodyTwoVehicleMax)
+}))
+
+export const CreateRiderResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "vehicle": zod.string()
+})
+
+
+
+
+
+export const UpdateRiderParams = zod.object({
+  "riderId": zod.coerce.number().int().min(1)
+})
+
+export const updateRiderBodyOneManagementTokenMin = 32;
+export const updateRiderBodyOneManagementTokenMax = 128;
+
+export const updateRiderBodyTwoNameMax = 120;
+
+export const updateRiderBodyTwoWhatsappMin = 8;
+export const updateRiderBodyTwoWhatsappMax = 30;
+
+export const updateRiderBodyTwoLocationMax = 200;
+
+export const updateRiderBodyTwoVehicleMax = 80;
+
+
+
+export const UpdateRiderBody = zod.object({
+  "managementToken": zod.string().min(updateRiderBodyOneManagementTokenMin).max(updateRiderBodyOneManagementTokenMax)
+}).and(zod.object({
+  "name": zod.string().min(1).max(updateRiderBodyTwoNameMax),
+  "whatsapp": zod.string().min(updateRiderBodyTwoWhatsappMin).max(updateRiderBodyTwoWhatsappMax),
+  "location": zod.string().min(1).max(updateRiderBodyTwoLocationMax),
+  "vehicle": zod.string().min(1).max(updateRiderBodyTwoVehicleMax)
+}))
+
+export const UpdateRiderResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "vehicle": zod.string()
+})
+
+
+
+
+
+export const DeleteRiderParams = zod.object({
+  "riderId": zod.coerce.number().int().min(1)
+})
+
+export const deleteRiderBodyManagementTokenMin = 32;
+export const deleteRiderBodyManagementTokenMax = 128;
+
+
+
+export const DeleteRiderBody = zod.object({
+  "managementToken": zod.string().min(deleteRiderBodyManagementTokenMin).max(deleteRiderBodyManagementTokenMax)
+})
+
+export const DeleteRiderResponse = zod.void()
+
+
+/**
  * Returns server health status
  * @summary Health check
  */

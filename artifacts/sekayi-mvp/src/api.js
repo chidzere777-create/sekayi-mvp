@@ -50,6 +50,10 @@ export function productImageSrc(product) {
 }
 
 export const marketplaceApi = {
+  listRiders: () => request('/riders'),
+  createRider: (body) => request('/riders', json('POST', body)),
+  updateRider: (id, body) => request(`/riders/${id}`, json('PATCH', body)),
+  deleteRider: (id, managementToken) => request(`/riders/${id}`, json('DELETE', { managementToken })),
   listProducts: (params = {}) => request(productQuery(params)),
   listProductsPage: (params = {}, signal) => request(productQuery(params), { signal }, true),
   getProduct: (productId) => request(`/products/${productId}`),

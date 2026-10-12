@@ -36,6 +36,10 @@ import type {
   Product,
   ProductInput,
   ProductUpdate,
+  Rider,
+  RiderAccess,
+  RiderErrorResponse,
+  RiderInput,
   Seller,
   SellerInput,
   SellerUpdate
@@ -67,6 +71,337 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListRidersUrl = () => {
+
+
+
+
+  return `/api/riders`
+}
+
+/**
+ * @summary Public rider contact directory
+ */
+export const listRiders = async ( options?: Parameters<typeof customFetch>[1]): Promise<Rider[]> => {
+
+  return customFetch<Rider[]>(getListRidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRidersQueryKey = () => {
+    return [
+    `/api/riders`
+    ] as const;
+    }
+
+
+export const getListRidersQueryOptions = <TData = Awaited<ReturnType<typeof listRiders>>, TError = ErrorType<RiderErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRiders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRidersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRiders>>> = ({ signal }) => listRiders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRiders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRidersQueryResult = NonNullable<Awaited<ReturnType<typeof listRiders>>>
+export type ListRidersQueryError = ErrorType<RiderErrorResponse>
+
+
+/**
+ * @summary Public rider contact directory
+ */
+
+export function useListRiders<TData = Awaited<ReturnType<typeof listRiders>>, TError = ErrorType<RiderErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRiders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRidersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateRiderUrl = () => {
+
+
+
+
+  return `/api/riders`
+}
+
+/**
+ * @summary Register a rider with a private device management credential
+ */
+export const createRider = async (riderInput: RiderInput, options?: Parameters<typeof customFetch>[1]): Promise<Rider> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Rider>(getCreateRiderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(riderInput)
+  }
+);}
+
+
+
+
+
+export const getCreateRiderMutationKey = () => ['createRider'] as const;
+
+export const getCreateRiderMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRider>>, TError,CreateRiderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRider>>, TError,CreateRiderMutationVariables, TContext> => {
+
+const mutationKey = getCreateRiderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRider>>, CreateRiderMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createRider(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRiderMutationResult = NonNullable<Awaited<ReturnType<typeof createRider>>>
+    export type CreateRiderMutationBody = BodyType<RiderInput>
+    export type CreateRiderMutationError = ErrorType<RiderErrorResponse>
+    export type CreateRiderMutationVariables = {data: BodyType<RiderInput>}
+
+    /**
+ * @summary Register a rider with a private device management credential
+ */
+export const useCreateRider = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRider>>, TError,CreateRiderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createRider>>,
+        TError,
+        CreateRiderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateRiderMutationOptions(options));
+    }
+
+export const getUpdateRiderUrl = (riderId: number,) => {
+
+
+
+
+  return `/api/riders/${riderId}`
+}
+
+export const updateRider = async (riderId: number,
+    riderInput: RiderInput, options?: Parameters<typeof customFetch>[1]): Promise<Rider> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Rider>(getUpdateRiderUrl(riderId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(riderInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateRiderMutationKey = () => ['updateRider'] as const;
+
+export const getUpdateRiderMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRider>>, TError,UpdateRiderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRider>>, TError,UpdateRiderMutationVariables, TContext> => {
+
+const mutationKey = getUpdateRiderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRider>>, UpdateRiderMutationVariables> = (props) => {
+          const {riderId,data} = props ?? {};
+
+          return  updateRider(riderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRiderMutationResult = NonNullable<Awaited<ReturnType<typeof updateRider>>>
+    export type UpdateRiderMutationBody = BodyType<RiderInput>
+    export type UpdateRiderMutationError = ErrorType<RiderErrorResponse>
+    export type UpdateRiderMutationVariables = {riderId: number;data: BodyType<RiderInput>}
+
+    export const useUpdateRider = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRider>>, TError,UpdateRiderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateRider>>,
+        TError,
+        UpdateRiderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateRiderMutationOptions(options));
+    }
+
+export const getDeleteRiderUrl = (riderId: number,) => {
+
+
+
+
+  return `/api/riders/${riderId}`
+}
+
+export const deleteRider = async (riderId: number,
+    riderAccess: RiderAccess, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getDeleteRiderUrl(riderId),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(riderAccess)
+  }
+);}
+
+
+
+
+
+export const getDeleteRiderMutationKey = () => ['deleteRider'] as const;
+
+export const getDeleteRiderMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRider>>, TError,DeleteRiderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteRider>>, TError,DeleteRiderMutationVariables, TContext> => {
+
+const mutationKey = getDeleteRiderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteRider>>, DeleteRiderMutationVariables> = (props) => {
+          const {riderId,data} = props ?? {};
+
+          return  deleteRider(riderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteRiderMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRider>>>
+    export type DeleteRiderMutationBody = BodyType<RiderAccess>
+    export type DeleteRiderMutationError = ErrorType<RiderErrorResponse>
+    export type DeleteRiderMutationVariables = {riderId: number;data: BodyType<RiderAccess>}
+
+    export const useDeleteRider = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRider>>, TError,DeleteRiderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteRider>>,
+        TError,
+        DeleteRiderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteRiderMutationOptions(options));
+    }
 
 export const getHealthCheckUrl = () => {
 

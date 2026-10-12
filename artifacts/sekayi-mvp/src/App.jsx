@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './App.css'
 import { cartItemsFromResponse, marketplaceApi, productImageSrc } from './api.js'
+import useRiders from './useRiders.js'
 import Modal from './components/market/Modal.jsx'
 import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './components/market/ProductCard.jsx'
 import {
@@ -125,12 +126,8 @@ function App() {
   const [buyerSessionLoading, setBuyerSessionLoading] = useState(true)
   const [buyerSessionError, setBuyerSessionError] = useState(false)
 
-  const [riders, setRiders] = useState(() => {
-    const storedRiders = readStoredJson('sekayiRiders', [])
-    return Array.isArray(storedRiders)
-      ? storedRiders.map((rider, index) => ({ ...rider, id: rider.id ?? `legacy-${index}` }))
-      : []
-  })
+  const riderDirectory = useRiders(showRiderForm || showRiderList)
+  const { riders } = riderDirectory
   const [riderForm, setRiderForm] = useState(EMPTY_RIDER)
   const [buyer, setBuyer] = useState(null)
   const [editingBuyer, setEditingBuyer] = useState(false)
@@ -393,20 +390,15 @@ function App() {
     setImageZoom(1)
   }
 
-  const persistRiders = (nextRiders) => {
-    setRiders(nextRiders)
-    localStorage.setItem('sekayiRiders', JSON.stringify(nextRiders))
-  }
   const startRiderEdit = (rider) => {
     setRiderForm({ name: rider.name, whatsapp: rider.whatsapp, location: rider.location, vehicle: rider.vehicle })
     setEditingRiderId(rider.id)
     setShowRiderList(false)
     setShowRiderForm(true)
   }
-  const removeRider = (rider) => {
+  const removeRider = async (rider) => {
     if (!window.confirm(`Remove ${rider.name} from the rider list?`)) return
-    persistRiders(riders.filter((item) => item.id !== rider.id))
-    alert('Rider removed.')
+    if (await riderDirectory.remove(rider)) alert('Rider removed.')
   }
   const contactRider = (rider) => {
     const message = 'Hello, I found you on Sekayi. I would like to arrange a delivery.'
@@ -622,12 +614,28 @@ function App() {
           <p className="meta"><Bike size={14} /> {rider.vehicle}</p>
           <div className="btn-row">
             <button type="button" className="btn primary" onClick={() => contactRider(rider)}><MessageCircle size={16} /> Contact</button>
-            <button type="button" className="btn" onClick={() => startRiderEdit(rider)}><Pencil size={16} /> Edit</button>
-            <button type="button" className="btn danger" onClick={() => removeRider(rider)}><Trash2 size={16} /> Remove</button>
+            {riderDirectory.owns(rider) && (
+              <>
+                <button type="button" className="btn" disabled={riderDirectory.busy} onClick={() => startRiderEdit(rider)}><Pencil size={16} /> Edit</button>
+                <button type="button" className="btn danger" disabled={riderDirectory.busy} onClick={() => removeRider(rider)}><Trash2 size={16} /> Remove</button>
+              </>
+            )}
           </div>
         </div>
       ))}
       <button type="button" className="btn block" onClick={newRider}><Plus size={16} /> Register another rider</button>
+    </>
+  )
+
+  const riderStatus = (
+    <>
+      {riderDirectory.loading && <p role="status" className="muted">Loading registered riders…</p>}
+      {riderDirectory.error && (
+        <div role="alert">
+          <p>{riderDirectory.error}</p>
+          <button type="button" className="btn" disabled={riderDirectory.busy} onClick={riderDirectory.refresh}>Retry loading riders</button>
+        </div>
+      )}
     </>
   )
 
@@ -1173,7 +1181,8 @@ function App() {
 
       {showRiderList && (
         <Modal title="Find a Rider" onClose={() => setShowRiderList(false)}>
-          {riders.length === 0 ? (
+          {riderStatus}
+          {riders.length === 0 && !riderDirectory.loading && !riderDirectory.error ? (
             <StateBox icon={Bike} title="No riders available" action="Register as Rider" onAction={newRider} />
           ) : riderCards('Available riders')}
         </Modal>
@@ -1184,9 +1193,18 @@ function App() {
           title={editingRiderId !== null ? 'Edit Rider' : registeringRider || riders.length === 0 ? 'Rider Registration' : 'Registered Riders'}
           onClose={() => { setShowRiderForm(false); setEditingRiderId(null); setRegisteringRider(false); setRiderForm(EMPTY_RIDER) }}
         >
+          {riderStatus}
+          {riderDirectory.legacy.length > 0 && (
+            <div className="panel-card">
+              <p>Previously registered riders are saved only on this device. Publish them to make their contact details visible to buyers on other devices. Unpublished details will be kept.</p>
+              <button type="button" className="btn" disabled={riderDirectory.busy} onClick={riderDirectory.publishLegacy}>
+                {riderDirectory.busy ? 'Saving…' : 'Publish saved riders'}
+              </button>
+            </div>
+          )}
           {registeringRider || riders.length === 0 || editingRiderId !== null ? (
             <>
-              <p className="muted">Register as a Sekayi rider.</p>
+              <p className="muted">Register as a Sekayi rider. Your name, location, vehicle and WhatsApp contact will be available to buyers. Manage your registration from this device.</p>
               {personFields(riderForm, setRiderForm)}
               <Field label="Vehicle type">
                 <input type="text" placeholder="e.g. Motorcycle" value={riderForm.vehicle} onChange={(e) => setRiderForm({ ...riderForm, vehicle: e.target.value })} />
@@ -1194,15 +1212,12 @@ function App() {
               <button
                 type="button"
                 className="btn primary block"
-                onClick={() => {
+                disabled={riderDirectory.busy}
+                onClick={async () => {
                   const details = { name: riderForm.name.trim(), whatsapp: riderForm.whatsapp.trim(), location: riderForm.location.trim(), vehicle: riderForm.vehicle.trim() }
                   if (!details.name || !details.whatsapp || !details.location || !details.vehicle) return alert('Please complete all fields.')
                   const wasEditing = editingRiderId !== null
-                  persistRiders(
-                    wasEditing
-                      ? riders.map((r) => (r.id === editingRiderId ? { ...r, ...details } : r))
-                      : [...riders, { id: globalThis.crypto?.randomUUID?.() || `rider-${Date.now()}`, ...details }],
-                  )
+                  if (!await riderDirectory.save(details, editingRiderId)) return
                   setRiderForm(EMPTY_RIDER)
                   setEditingRiderId(null)
                   setRegisteringRider(false)
@@ -1210,9 +1225,9 @@ function App() {
                   setShowRiderList(true)
                   alert(wasEditing ? 'Rider details updated.' : 'Rider registration successful!')
                 }}
-              >{editingRiderId !== null ? 'Save Rider Changes' : 'Register as Rider'}</button>
+              >{riderDirectory.busy ? 'Saving…' : editingRiderId !== null ? 'Save Rider Changes' : 'Register as Rider'}</button>
             </>
-          ) : riderCards('Riders registered on this device')}
+          ) : riderCards('Registered riders — edit/remove is available for registrations managed by this device')}
         </Modal>
       )}
 
