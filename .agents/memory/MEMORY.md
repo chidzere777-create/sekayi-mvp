@@ -6,3 +6,4 @@
 - [Workspace package tools](workspace-package-installation.md) — Root pnpm additions need workspace permission; the package callback rejects CLI flags.
 - [Rider directory ownership](rider-directory-ownership.md) — Shared visibility does not grant editing rights; preserve old device records until explicitly published.
 - [Manual artifact builds](manual-artifact-builds.md) — Shell builds do not receive managed per-artifact build settings automatically.
+- [Analytics privacy](analytics-privacy.md) — Measure marketplace outcomes without sending contact details, identity, search text or device-management credentials.

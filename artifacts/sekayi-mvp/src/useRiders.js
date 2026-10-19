@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { marketplaceApi } from './api.js'
+import { trackEvent } from './analytics.js'
 
 function stored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) || fallback } catch { return fallback }
@@ -61,14 +62,16 @@ export default function useRiders(active) {
     }
     return credentials.current[key]
   }
-  async function persist(details, id = null) {
+  async function persist(details, id = null, source = 'registration') {
     const managementToken = tokenFor(details, id)
     const saved = id !== null
       ? await marketplaceApi.updateRider(id, { ...details, managementToken })
       : await marketplaceApi.createRider({ ...details, managementToken })
+    const alreadyManaged = Boolean(credentials.current[`id:${saved.id}`])
     const next = { ...credentials.current, [`id:${saved.id}`]: managementToken }
     credentials.current = next
     localStorage.setItem('sekayiRiderCredentials', JSON.stringify(next))
+    if (id === null && !alreadyManaged) trackEvent('rider_registered', { source })
     return saved
   }
   async function run(action) {
@@ -95,7 +98,7 @@ export default function useRiders(active) {
   const publishLegacy = () => run(async () => {
     let pending = [...legacy]
     for (const entry of legacy) {
-      await persist({ name: entry.name, whatsapp: entry.whatsapp, location: entry.location, vehicle: entry.vehicle })
+      await persist({ name: entry.name, whatsapp: entry.whatsapp, location: entry.location, vehicle: entry.vehicle }, null, 'saved_device')
       pending = pending.slice(1)
       localStorage.setItem('sekayiRiders', JSON.stringify(pending))
       setLegacy(pending)

@@ -13,9 +13,10 @@ const details = { name: 'Test rider', whatsapp: '0771234567', location: 'Test lo
 beforeEach(() => {
   localStorage.clear()
   vi.resetAllMocks()
+  window.umami = { track: vi.fn() }
   api.listRiders.mockResolvedValue([])
 })
-afterEach(cleanup)
+afterEach(() => { cleanup(); delete window.umami })
 
 describe('shared rider directory and preserved registrations', () => {
   it('loads shared records rather than presenting browser-only riders as registered', async () => {
@@ -35,6 +36,7 @@ describe('shared rider directory and preserved registrations', () => {
     await act(async () => { succeeded = await hook.result.current.save(details, null) })
     expect(succeeded).toBe(false)
     expect(hook.result.current.error).toBe('Offline')
+    expect(window.umami.track).not.toHaveBeenCalled()
     const token = api.createRider.mock.calls[0][0].managementToken
     expect(token.length).toBeGreaterThanOrEqual(32)
     hook.unmount()
@@ -43,6 +45,7 @@ describe('shared rider directory and preserved registrations', () => {
     expect(succeeded).toBe(true)
     expect(api.createRider.mock.calls[1][0].managementToken).toBe(token)
     expect(hook.result.current.owns({ id: 12 })).toBe(true)
+    expect(window.umami.track).toHaveBeenCalledExactlyOnceWith('rider_registered', { source: 'registration' })
   })
   it('preserves unimported browser records on partial migration failure', async () => {
     const second = { ...details, whatsapp: '0779876543', name: 'Second rider' }
@@ -53,6 +56,7 @@ describe('shared rider directory and preserved registrations', () => {
     await act(async () => { await result.current.publishLegacy() })
     expect(result.current.legacy).toEqual([second])
     expect(JSON.parse(localStorage.getItem('sekayiRiders'))).toEqual([second])
+    expect(window.umami.track).toHaveBeenCalledExactlyOnceWith('rider_registered', { source: 'saved_device' })
   })
   it('does not show empty success when the directory service fails', async () => {
     api.listRiders.mockRejectedValue(new Error('Rider service unavailable'))
@@ -66,5 +70,23 @@ describe('shared rider directory and preserved registrations', () => {
     await act(async () => { succeeded = await result.current.remove({ ...details, id: 15 }) })
     expect(succeeded).toBe(false)
     expect(api.deleteRider).not.toHaveBeenCalled()
+  })
+  it('does not count a managed rider retry or edit as a new registration', async () => {
+    api.createRider.mockResolvedValue({ ...details, id: 16 })
+    api.updateRider.mockResolvedValue({ ...details, id: 16 })
+    const { result } = renderHook(() => useRiders(false))
+    await act(async () => { await result.current.save(details, null) })
+    await act(async () => { await result.current.save(details, null) })
+    await act(async () => { await result.current.save(details, 16) })
+    expect(window.umami.track).toHaveBeenCalledTimes(1)
+  })
+  it('completes registration even if analytics throws', async () => {
+    window.umami.track.mockImplementation(() => { throw new Error('Analytics unavailable') })
+    api.createRider.mockResolvedValue({ ...details, id: 17 })
+    const { result } = renderHook(() => useRiders(false))
+    let saved
+    await act(async () => { saved = await result.current.save(details, null) })
+    expect(saved).toBe(true)
+    expect(result.current.owns({ id: 17 })).toBe(true)
   })
 })

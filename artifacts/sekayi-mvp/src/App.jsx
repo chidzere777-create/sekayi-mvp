@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import './App.css'
 import { cartItemsFromResponse, marketplaceApi, productImageSrc } from './api.js'
 import useRiders from './useRiders.js'
+import { trackEvent } from './analytics.js'
 import Modal from './components/market/Modal.jsx'
 import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './components/market/ProductCard.jsx'
 import {
@@ -376,6 +377,11 @@ function App() {
       .finally(() => { if (requestId === detailRequestRef.current) setDetailLoading(false) })
   }, [])
 
+  const viewProduct = (product) => {
+    trackEvent('product_viewed', { category: product.category })
+    openProduct(product)
+  }
+
   const closeProduct = useCallback(() => {
     detailRequestRef.current += 1
     setSelectedProduct(null)
@@ -408,6 +414,7 @@ function App() {
       return
     }
     window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
+    trackEvent('rider_contact_clicked')
   }
   const newRider = () => {
     setRegisteringRider(true)
@@ -526,6 +533,7 @@ function App() {
       } else {
         const created = await marketplaceApi.createProduct({ ...productData, sellerId: Number(seller.id) })
         setSellerProducts((items) => [...items, created])
+        trackEvent('product_published', { category: f.category, image_count: images.length })
         alert('Product published successfully!')
       }
       closeProductForm()
@@ -545,6 +553,7 @@ function App() {
     try {
       const nextCart = await marketplaceApi.addCartItem(buyer.id, { productId: Number(selectedProduct.id), quantity: 1 })
       setCart(cartItemsFromResponse(nextCart))
+      trackEvent('cart_item_added', { category: selectedProduct.category })
       alert('Product added to cart!')
     } catch (error) {
       alert(error.message)
@@ -556,6 +565,7 @@ function App() {
     const digits = whatsappDigits(String(selectedProduct.seller?.whatsapp || '').replace(/^\+/, ''))
     if (!digits) return alert('This seller has no valid WhatsApp number.')
     window.open(`https://wa.me/${digits}?text=${encodeURIComponent(message)}`, '_blank')
+    trackEvent('seller_contact_clicked', { category: selectedProduct.category })
   }
 
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
@@ -572,6 +582,7 @@ function App() {
     setPage(0)
   }
   const pickCategory = (key) => {
+    trackEvent('category_selected', { category: key })
     if (category !== key || !browsing) setCatLoading(true)
     setViewAll(true)
     setCategory(key)
@@ -757,7 +768,7 @@ function App() {
             popularLoading ? <CardSkeletons count={6} /> :
             popularError ? <StateBox title="Could not load products" text={popularError} action="Try again" onAction={refreshCatalogue} /> :
             popular.length === 0 ? <StateBox title="No products yet" text="Sellers will list products here soon." /> :
-            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={openProduct} />)}</div>
+            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} />)}</div>
           ) : showCatLoading ? <CardSkeletons count={6} /> :
             catError ? <StateBox title="Could not load products" text={catError} action="Try again" onAction={refreshCatalogue} /> :
             catItems.length === 0 ? (
@@ -771,7 +782,7 @@ function App() {
             ) : (
               <>
                 <p className="result-count">{catTotal} product{catTotal === 1 ? '' : 's'}</p>
-                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={openProduct} />)}</div>
+                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} />)}</div>
                 {totalPages > 1 && (
                   <div className="pager">
                     <button type="button" className="btn" disabled={page === 0} onClick={() => { setPage((n) => n - 1); window.scrollTo({ top: 0 }) }}><ChevronLeft size={16} /> Previous</button>
@@ -851,6 +862,7 @@ function App() {
               setSellerBusy(true)
               try {
                 const created = await marketplaceApi.createSeller(body)
+                trackEvent('seller_registered')
                 localStorage.setItem('sekayiSeller', JSON.stringify(created))
                 setSeller(created)
                 alert('Seller registration successful!')
@@ -1052,7 +1064,7 @@ function App() {
               })}
               <div className="cart-total"><span>Total</span><strong>${cartTotal.toFixed(2)}</strong></div>
               <div className="btn-row stack">
-                <button type="button" className="btn block" onClick={() => setShowRiderList(true)}><Bike size={18} /> Find a Rider</button>
+                <button type="button" className="btn block" onClick={() => { trackEvent('rider_directory_opened', { source: 'cart' }); setShowRiderList(true) }}><Bike size={18} /> Find a Rider</button>
                 <button
                   type="button"
                   className="btn primary block"
@@ -1066,6 +1078,7 @@ function App() {
                     setOrderBusy(true)
                     try {
                       const order = await marketplaceApi.createOrder(buyer.id, buyer.location)
+                      trackEvent('order_placed', { item_count: cartCount })
                       setCart([])
                       alert(`Order #${order.id} placed successfully!`)
                     } catch (error) {
@@ -1101,6 +1114,7 @@ function App() {
                   setBuyerBusy(true)
                   try {
                     const newBuyer = await marketplaceApi.createBuyer(body)
+                    trackEvent('buyer_registered')
                     if (!isValidBuyerId(newBuyer?.id)) throw new Error('Buyer registration returned an invalid account ID.')
                     setBuyer(newBuyer)
                     setBuyerSessionError(false)

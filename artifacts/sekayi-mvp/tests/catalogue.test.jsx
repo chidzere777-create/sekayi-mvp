@@ -60,6 +60,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  delete window.umami
   vi.unstubAllGlobals()
 })
 
@@ -70,6 +71,19 @@ async function loaded(expected) {
 }
 
 describe('catalogue rendered by the real App and API client', () => {
+  it('tracks deliberate product views and category choices without tracking search text or fetches', async () => {
+    window.umami = { track: vi.fn() }
+    const user = userEvent.setup()
+    render(<App />)
+    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    expect(window.umami.track).not.toHaveBeenCalled()
+    await user.click(screen.getByTestId('product-card-87'))
+    await screen.findByRole('dialog', { name: 'Product', exact: true })
+    expect(window.umami.track).toHaveBeenCalledExactlyOnceWith('product_viewed', { category: products.find((p) => p.id === 87).category })
+    await user.click(within(screen.getByRole('dialog', { name: 'Product', exact: true })).getByRole('button', { name: 'Close', exact: true }))
+    await user.click(screen.getByRole('button', { name: 'Electronics', exact: true }))
+    expect(window.umami.track).toHaveBeenCalledWith('category_selected', { category: 'Electronics' })
+  })
   it('requests and renders exactly 20 homepage selections, not the entire inventory', async () => {
     render(<App />)
     await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
