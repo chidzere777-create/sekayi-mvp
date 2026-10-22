@@ -1,0 +1,30 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "OT7SH3jHQdZPkxj_w0Kbh"
+uri = "file://.local/outputs/sekayi-weekly-events.chart.html"
+type = "text"
+title = "Product publishing led recorded activity"
+description = "Custom event counts for the rolling seven-day window ending 22 October 2026. Collection first appears on 19 October."
+logical_id = "09689628-9391-4be8-921e-0bb6f5dfa1b8"
+content_hash = "sha256:2fe0f7acd4fbff0af06cb122ac53c0611f910cb4f59750d79b112c7bacd158fe"
+size = 3558
+mtime_ms = 1792669768005
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/09689628-9391-4be8-921e-0bb6f5dfa1b8/d625f834-d6ff-4eda-ab41-bb8e46678e57"
+storage_version_token = "1792669768539649"
+content_type = "text/html;profile=replit-chart"
+
+[[outputs]]
+id = "bf25bW2XAF-C24cmC2nwc"
+uri = "file://.local/outputs/sekayi-weekly-buyer-journey.chart.html"
+type = "text"
+title = "One tracked visitor progressed from product view to order"
+description = "Ordered product-view, cart-addition and order-placement events within 30 minutes, grouped by approximate analytics visitor."
+logical_id = "a375727d-e1c9-4af2-a79e-fc4365180d12"
+content_hash = "sha256:8990f68b4ff24b0bc75c7da95cfb049190f8d8614964ba16ebc17da7a981dcab"
+size = 2881
+mtime_ms = 1792669769805
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/a375727d-e1c9-4af2-a79e-fc4365180d12/0d43fa14-8233-409a-8355-6a624b80de6f"
+storage_version_token = "1792669770118148"
+content_type = "text/html;profile=replit-chart"
