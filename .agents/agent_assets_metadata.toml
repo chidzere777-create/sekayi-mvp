@@ -28,3 +28,31 @@ mtime_ms = 1792669769805
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/a375727d-e1c9-4af2-a79e-fc4365180d12/0d43fa14-8233-409a-8355-6a624b80de6f"
 storage_version_token = "1792669770118148"
 content_type = "text/html;profile=replit-chart"
+
+[[outputs]]
+id = "TGym1j_DDhowBVBcg8eEV"
+uri = "file://.local/outputs/sekayi-current-week-events.chart.html"
+type = "text"
+title = "Product publishing drove most recorded events"
+description = "Sekayi MVP custom event counts across the latest seven days, including configured events with no recorded activity."
+logical_id = "f1c95dd1-a34b-4200-b928-a85c77feeb53"
+content_hash = "sha256:e993738958ad8f231080ce8ecf44e624b21f52988f654229c14b86b713550f0a"
+size = 3385
+mtime_ms = 1793302148012
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/f1c95dd1-a34b-4200-b928-a85c77feeb53/634f3052-9166-43f6-b8a8-bab51fbc94b6"
+storage_version_token = "1793302148536459"
+content_type = "text/html;profile=replit-chart"
+
+[[outputs]]
+id = "ZJ8aykMn0pcbgf-8v40tn"
+uri = "file://.local/outputs/sekayi-current-week-funnel.chart.html"
+type = "text"
+title = "Two tracked visitors reached cart and order"
+description = "Approximate-session product-view to order funnel from the last seven days; order placement is not proof of payment."
+logical_id = "025c1326-a942-43e9-a389-52b3f8719c49"
+content_hash = "sha256:d32384a9668542c8a52edc5d05ff36b78e0ab745294a0f4ecb0f91bbf43943bc"
+size = 2895
+mtime_ms = 1793302162256
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/025c1326-a942-43e9-a389-52b3f8719c49/c7dcbc95-d5c8-4958-84de-8b15874758a0"
+storage_version_token = "1793302162506048"
+content_type = "text/html;profile=replit-chart"
