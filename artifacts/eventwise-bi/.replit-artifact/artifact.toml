@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/eventwise-bi/"
+title = "Orivanta"
+description = "Orivanta is a browser-based predictive business intelligence workspace for analyzing business metrics alongside historical events with local forecasts."
+version = "1.0.0"
+id = "artifacts/eventwise-bi"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/eventwise-bi/" ]
+localPort = 22578
+
+[services.development]
+run = "pnpm --filter @workspace/eventwise-bi run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/eventwise-bi", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/eventwise-bi/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22578"
+BASE_PATH = "/eventwise-bi/"
