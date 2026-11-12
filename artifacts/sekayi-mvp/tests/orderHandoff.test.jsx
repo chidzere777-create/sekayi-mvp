@@ -1,14 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { buildOrderHandoffs } from '../src/orderHandoff.js'
+import { buildOrderHandoffs, normalizeWhatsapp } from '../src/orderHandoff.js'
 
 describe('order WhatsApp handoffs', () => {
+  it.each([
+    ['0771234567', '263771234567'],
+    ['263771234567', '263771234567'],
+    ['+263771234567', '263771234567'],
+    ['00263771234567', '263771234567'],
+    ['771234567', '263771234567'],
+  ])('normalizes Zimbabwe mobile number %s for WhatsApp', (input, expected) => {
+    expect(normalizeWhatsapp(input)).toBe(expected)
+  })
+
+  it.each(['', '077123', '00263001234567', '263771234567890123', 'abc'])(
+    'rejects invalid or missing WhatsApp number %s',
+    (input) => {
+      expect(normalizeWhatsapp(input)).toBe('')
+    },
+  )
+
   it('groups an order by seller and builds reviewable enquiry messages', () => {
     const handoffs = buildOrderHandoffs({
       id: 41,
       items: [
         { sellerId: 3, sellerName: 'Harare Market', sellerWhatsapp: '0771234567', productName: 'Apples', quantity: 2 },
         { sellerId: 3, sellerName: 'Harare Market', sellerWhatsapp: '0771234567', productName: 'Bread', quantity: 1 },
-        { sellerId: 8, sellerName: 'Second Shop', sellerWhatsapp: '+263 77 987 6543', productName: 'Mug', quantity: 3 },
+        { sellerId: 8, sellerName: 'Second Shop', sellerWhatsapp: '00263 77 987 6543', productName: 'Mug', quantity: 3 },
       ],
     }, { name: 'Tariro Buyer' })
 

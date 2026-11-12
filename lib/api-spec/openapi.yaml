@@ -518,14 +518,20 @@ paths:
       parameters:
         - $ref: "#/components/parameters/BuyerId"
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/OrderInput"
       responses:
+        "200":
+          description: Existing order returned for a repeated checkout attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
         "201":
-          description: Order created
+          description: New order created
           content:
             application/json:
               schema:
@@ -947,6 +953,9 @@ components:
         updatedAt:
           type: string
           format: date-time
+        replayed:
+          type: boolean
+          description: True when this response recovers an existing checkout attempt.
       required: [id, buyerId, status, total, deliveryLocation, items, createdAt, updatedAt]
     OrderItem:
       type: object
@@ -975,8 +984,12 @@ components:
     OrderInput:
       type: object
       properties:
+        checkoutAttemptId:
+          type: string
+          format: uuid
         deliveryLocation:
           type: string
+      required: [checkoutAttemptId]
     OrderStatusInput:
       type: object
       properties:

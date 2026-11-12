@@ -249,7 +249,8 @@ export const ListSellerOrdersResponseItem = zod.object({
   "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "replayed": zod.boolean().optional().describe('True when this response recovers an existing checkout attempt.')
 })
 export const ListSellerOrdersResponse = zod.array(ListSellerOrdersResponseItem)
 
@@ -880,7 +881,8 @@ export const ListBuyerOrdersResponseItem = zod.object({
   "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "replayed": zod.boolean().optional().describe('True when this response recovers an existing checkout attempt.')
 })
 export const ListBuyerOrdersResponse = zod.array(ListBuyerOrdersResponseItem)
 
@@ -896,6 +898,7 @@ export const CreateOrderParams = zod.object({
 })
 
 export const CreateOrderBody = zod.object({
+  "checkoutAttemptId": zod.string().uuid(),
   "deliveryLocation": zod.string().optional()
 })
 
@@ -917,7 +920,8 @@ export const CreateOrderResponse = zod.object({
   "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "replayed": zod.boolean().optional().describe('True when this response recovers an existing checkout attempt.')
 })
 
 
@@ -949,7 +953,8 @@ export const GetOrderResponse = zod.object({
   "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "replayed": zod.boolean().optional().describe('True when this response recovers an existing checkout attempt.')
 })
 
 
@@ -985,7 +990,8 @@ export const UpdateOrderStatusResponse = zod.object({
   "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "replayed": zod.boolean().optional().describe('True when this response recovers an existing checkout attempt.')
 })
 
 

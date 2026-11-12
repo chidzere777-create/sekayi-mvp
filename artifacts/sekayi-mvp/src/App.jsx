@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './App.css'
 import { cartItemsFromResponse, marketplaceApi, productImageSrc } from './api.js'
+import {
+  clearCheckoutAttempt,
+  getOrCreateCheckoutAttempt,
+  shouldClearCartAfterOrder,
+} from './checkoutAttempt.js'
 import { buildOrderHandoffs } from './orderHandoff.js'
 import useRiders from './useRiders.js'
 import { trackEvent } from './analytics.js'
@@ -135,6 +140,7 @@ function App() {
   const [editingBuyer, setEditingBuyer] = useState(false)
   const [buyerForm, setBuyerForm] = useState(EMPTY_PERSON)
   const [cart, setCart] = useState([])
+  const [cartId, setCartId] = useState(null)
   const [orderHandoff, setOrderHandoff] = useState(null)
   const [seller, setSeller] = useState(() => readStoredJson('sekayiSeller', null))
   const [sellerOrderCount, setSellerOrderCount] = useState(0)
@@ -156,6 +162,10 @@ function App() {
   const searchRef = useRef('')
   const detailRequestRef = useRef(0)
   const orderInFlightRef = useRef(false)
+  const cartRef = useRef(cart)
+  const cartIdRef = useRef(cartId)
+  cartRef.current = cart
+  cartIdRef.current = cartId
   searchRef.current = search.trim()
   const browsing = viewAll || category !== 'All' || search.trim() !== ''
 
@@ -222,16 +232,21 @@ function App() {
   useEffect(() => {
     if (!buyer?.id) {
       setCart([])
+      setCartId(null)
       return
     }
     marketplaceApi
       .getCart(buyer.id)
-      .then((nextCart) => setCart(cartItemsFromResponse(nextCart)))
+      .then((nextCart) => {
+        setCart(cartItemsFromResponse(nextCart))
+        setCartId(nextCart.id)
+      })
       .catch((error) => {
         if (error.status === 404) {
           localStorage.removeItem('sekayiBuyer')
           setBuyer(null)
           setCart([])
+          setCartId(null)
           return
         }
         setApiError(error.message)
@@ -548,6 +563,7 @@ function App() {
   }
 
   const addToCart = async () => {
+    if (orderBusy) return
     if (!buyer?.id) {
       alert('Please create a buyer account before adding items to your cart.')
       setShowAccount(true)
@@ -556,6 +572,7 @@ function App() {
     try {
       const nextCart = await marketplaceApi.addCartItem(buyer.id, { productId: Number(selectedProduct.id), quantity: 1 })
       setCart(cartItemsFromResponse(nextCart))
+      setCartId(nextCart.id)
       trackEvent('cart_item_added', { category: selectedProduct.category })
       alert('Product added to cart!')
     } catch (error) {
@@ -583,6 +600,11 @@ function App() {
     setOrderBusy(true)
     let handoffWindow = null
     try {
+      const checkoutAttempt = getOrCreateCheckoutAttempt(
+        buyer.id,
+        cartIdRef.current,
+        cartRef.current,
+      )
       handoffWindow = window.open('about:blank', '_blank')
       if (handoffWindow) {
         handoffWindow.opener = null
@@ -590,11 +612,22 @@ function App() {
         handoffWindow.document.body.textContent = 'Your enquiry is being saved. WhatsApp will open only after it is saved.'
       }
 
-      const order = await marketplaceApi.createOrder(buyer.id, buyer.location)
+      const order = await marketplaceApi.createOrder(
+        buyer.id,
+        buyer.location,
+        checkoutAttempt.id,
+      )
       const handoffs = buildOrderHandoffs(order, buyer)
       const firstAvailableHandoff = handoffs.find((handoff) => handoff.url)
+      const clearCurrentCart = shouldClearCartAfterOrder(
+        order,
+        cartIdRef.current,
+        cartRef.current,
+        checkoutAttempt,
+      )
+      const cartPreserved = cartRef.current.length > 0 && !clearCurrentCart
 
-      setCart([])
+      if (clearCurrentCart) setCart([])
       setShowCart(false)
       if (firstAvailableHandoff && handoffWindow && !handoffWindow.closed) {
         try {
@@ -606,11 +639,21 @@ function App() {
         handoffWindow?.close()
       }
 
-      trackEvent('order_placed', { item_count: cartCount })
-      setOrderHandoff({ id: order.id, handoffs })
+      if (!order.replayed) {
+        trackEvent('order_placed', { item_count: cartCount })
+      }
+      setOrderHandoff({
+        id: order.id,
+        handoffs,
+        recovered: Boolean(order.replayed),
+        cartPreserved,
+      })
+      clearCheckoutAttempt(buyer.id, checkoutAttempt.id)
     } catch (error) {
       if (handoffWindow && !handoffWindow.closed) handoffWindow.close()
-      alert(error.message || 'We could not save your enquiry. Your cart has been kept.')
+      alert(
+        "We couldn't confirm this checkout. Your cart has been kept; retrying is safe and will recover any enquiry already saved.",
+      )
     } finally {
       orderInFlightRef.current = false
       setOrderBusy(false)
@@ -891,7 +934,7 @@ function App() {
             </div>
           )}
           <div className="btn-row stack">
-            <button type="button" className="btn primary block" onClick={addToCart}><ShoppingCart size={18} /> Add to Cart</button>
+                <button type="button" className="btn primary block" disabled={orderBusy} onClick={addToCart}><ShoppingCart size={18} /> Add to Cart</button>
             <button type="button" className="btn block" onClick={contactSeller}><MessageCircle size={18} /> Contact Seller</button>
           </div>
         </Modal>
@@ -1089,8 +1132,11 @@ function App() {
             <>
               {cart.map((item) => {
                 const change = async (fn) => {
+                  if (orderBusy) return
                   try {
-                    setCart(cartItemsFromResponse(await fn()))
+                    const nextCart = await fn()
+                    setCart(cartItemsFromResponse(nextCart))
+                    setCartId(nextCart.id)
                   } catch (error) {
                     alert(error.message)
                   }
@@ -1102,10 +1148,10 @@ function App() {
                       <h4 title={item.name}>{item.name}</h4>
                       <p className="muted">{money(item.price)}</p>
                       <div className="quantity-controls">
-                        <button type="button" aria-label="Decrease quantity" onClick={() => change(() => marketplaceApi.updateCartItem(buyer.id, item.id, Math.max(1, item.quantity - 1)))}>−</button>
+                        <button type="button" aria-label="Decrease quantity" disabled={orderBusy} onClick={() => change(() => marketplaceApi.updateCartItem(buyer.id, item.id, Math.max(1, item.quantity - 1)))}>−</button>
                         <span>{item.quantity}</span>
-                        <button type="button" aria-label="Increase quantity" onClick={() => change(() => marketplaceApi.updateCartItem(buyer.id, item.id, item.quantity + 1))}>+</button>
-                        <button type="button" className="link-btn danger-text" onClick={() => change(() => marketplaceApi.removeCartItem(buyer.id, item.id))}>Remove</button>
+                        <button type="button" aria-label="Increase quantity" disabled={orderBusy} onClick={() => change(() => marketplaceApi.updateCartItem(buyer.id, item.id, item.quantity + 1))}>+</button>
+                        <button type="button" className="link-btn danger-text" disabled={orderBusy} onClick={() => change(() => marketplaceApi.removeCartItem(buyer.id, item.id))}>Remove</button>
                       </div>
                     </div>
                   </div>
@@ -1129,9 +1175,16 @@ function App() {
       {orderHandoff && (
         <Modal title={`Enquiry #${orderHandoff.id} saved`} onClose={() => setOrderHandoff(null)}>
           <p>
-            Your enquiry is saved in Sekayi. WhatsApp does not send messages automatically:
-            review each message and press Send yourself.
+            {orderHandoff.recovered
+              ? 'We recovered the enquiry saved by your previous checkout attempt.'
+              : 'Your enquiry is saved in Sekayi.'}{' '}
+            WhatsApp does not send messages automatically: review each message and press Send yourself.
           </p>
+          {orderHandoff.cartPreserved && (
+            <p className="muted" role="status">
+              Your current cart was kept because it differs from this saved enquiry.
+            </p>
+          )}
           {orderHandoff.handoffs.length === 0 ? (
             <p className="muted" role="status">
               The enquiry is saved, but seller contact details were unavailable for WhatsApp.
@@ -1248,6 +1301,7 @@ function App() {
                       localStorage.removeItem('sekayiBuyer')
                       setBuyer(null)
                       setCart([])
+                      setCartId(null)
                       setBuyerForm(EMPTY_PERSON)
                       setEditingBuyer(false)
                       setShowAccount(false)

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   integer,
   jsonb,
@@ -6,6 +7,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
   unique,
 } from "drizzle-orm/pg-core";
 
@@ -80,12 +82,17 @@ export const orders = pgTable("orders", {
   buyerId: integer("buyer_id")
     .notNull()
     .references(() => buyers.id),
+  checkoutAttemptId: text("checkout_attempt_id"),
   status: text("status").notNull().default("pending"),
   total: numeric("total", { precision: 10, scale: 2 }).notNull(),
   deliveryLocation: text("delivery_location").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => ({
+  buyerCheckoutAttemptUnique: uniqueIndex("orders_buyer_checkout_attempt_unique")
+    .on(table.buyerId, table.checkoutAttemptId)
+    .where(sql`${table.checkoutAttemptId} IS NOT NULL`),
+}));
 
 export const orderItems = pgTable("order_items", {
   id: serial("id").primaryKey(),

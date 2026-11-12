@@ -1,7 +1,15 @@
-const normalizeWhatsapp = (value) => {
-  const digits = String(value || '').replace(/\D/g, '')
-  const normalized = digits.startsWith('0') ? `263${digits.slice(1)}` : digits
-  return /^[1-9]\d{7,14}$/.test(normalized) ? normalized : ''
+export const normalizeWhatsapp = (value) => {
+  let digits = String(value || '').trim().replace(/\D/g, '')
+  if (digits.startsWith('00')) digits = digits.slice(2)
+
+  let normalized = digits
+  if (/^0?7\d{8}$/.test(digits)) {
+    normalized = `263${digits.replace(/^0/, '')}`
+  }
+
+  if (!/^[1-9]\d{7,14}$/.test(normalized)) return ''
+  if (normalized.startsWith('263') && !/^2637\d{8}$/.test(normalized)) return ''
+  return normalized
 }
 
 export function buildOrderHandoffs(order, buyer) {

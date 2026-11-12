@@ -17,6 +17,8 @@ import router from '../src/routes/marketplace'
 import { CreateProductBody, UpdateProductBody, ListProductsQueryParams } from '@workspace/api-zod'
 
 let state: any
+const firstCheckoutAttemptId = '4b27ca7d-d1e4-4d73-9e12-278d92a10b0b'
+const retryCheckoutAttemptId = '99176b4a-419b-4ef3-839c-8c06dce808f3'
 const app = express()
 app.use(express.json({ limit: '10mb' }))
 app.use((req: any, _res, next) => { req.log = { error: vi.fn() }; next() })
@@ -179,12 +181,16 @@ describe('order persistence through the real create route with isolated fixtures
   })
 
   it('saves one pending order with seller-specific quantities and contacts, then checks out the cart', async () => {
-    const result = await request('POST', '/buyers/1/orders', { deliveryLocation: 'Harare CBD' })
+    const result = await request('POST', '/buyers/1/orders', {
+      deliveryLocation: 'Harare CBD',
+      checkoutAttemptId: firstCheckoutAttemptId,
+    })
 
     expect(result.status).toBe(201)
     expect(result.body).toMatchObject({
       id: 1,
       buyerId: 1,
+      replayed: false,
       status: 'pending',
       total: 75,
       deliveryLocation: 'Harare CBD',
@@ -194,6 +200,7 @@ describe('order persistence through the real create route with isolated fixtures
       ],
     })
     expect(state.orders).toHaveLength(1)
+    expect(state.orders[0].checkoutAttemptId).toBe(firstCheckoutAttemptId)
     expect(state.orderItems.map(({ productId, sellerId, quantity }) => ({ productId, sellerId, quantity })))
       .toEqual([
         { productId: 1, sellerId: 1, quantity: 2 },
@@ -201,12 +208,15 @@ describe('order persistence through the real create route with isolated fixtures
       ])
     expect(state.carts[0].status).toBe('checked_out')
     expect(state.locks).toContainEqual({ table: 'carts', mode: 'update' })
+    expect(state.locks).toContainEqual({ table: 'buyers', mode: 'update' })
   })
 
   it('rejects an empty cart without creating an order or checking out the cart', async () => {
     state.cartItems = []
 
-    const result = await request('POST', '/buyers/1/orders')
+    const result = await request('POST', '/buyers/1/orders', {
+      checkoutAttemptId: firstCheckoutAttemptId,
+    })
 
     expect(result.status).toBe(400)
     expect(result.body.error).toMatch(/empty cart/i)
@@ -218,7 +228,9 @@ describe('order persistence through the real create route with isolated fixtures
   it('rolls back the order and keeps the cart open if item persistence fails', async () => {
     state.failOnInsertTable = 'orderItems'
 
-    const result = await request('POST', '/buyers/1/orders')
+    const result = await request('POST', '/buyers/1/orders', {
+      checkoutAttemptId: firstCheckoutAttemptId,
+    })
 
     expect(result.status).toBe(500)
     expect(state.orders).toEqual([])
@@ -226,18 +238,68 @@ describe('order persistence through the real create route with isolated fixtures
     expect(state.carts[0].status).toBe('open')
   })
 
-  it('does not create a second order when the checked-out cart is submitted again', async () => {
-    const first = await request('POST', '/buyers/1/orders')
-    const retry = await request('POST', '/buyers/1/orders')
+  it('returns the original saved order for a repeated checkout attempt', async () => {
+    const body = { checkoutAttemptId: firstCheckoutAttemptId }
+    const first = await request('POST', '/buyers/1/orders', body)
+    const retry = await request('POST', '/buyers/1/orders', body)
 
     expect(first.status).toBe(201)
-    expect(retry.status).toBe(404)
+    expect(retry.status).toBe(200)
+    expect(retry.body).toMatchObject({
+      id: first.body.id,
+      buyerId: first.body.buyerId,
+      replayed: true,
+      items: first.body.items,
+    })
     expect(state.orders).toHaveLength(1)
     expect(state.orderItems).toHaveLength(2)
   })
 
+  it('serializes concurrent requests with the same checkout attempt', async () => {
+    const body = { checkoutAttemptId: retryCheckoutAttemptId }
+    const [first, second] = await Promise.all([
+      request('POST', '/buyers/1/orders', body),
+      request('POST', '/buyers/1/orders', body),
+    ])
+
+    expect([first.status, second.status].sort()).toEqual([200, 201])
+    expect(first.body.id).toBe(second.body.id)
+    expect(state.orders).toHaveLength(1)
+    expect(state.orderItems).toHaveLength(2)
+  })
+
+  it('allows a genuinely new checkout after the previous cart was checked out', async () => {
+    const first = await request('POST', '/buyers/1/orders', {
+      checkoutAttemptId: firstCheckoutAttemptId,
+    })
+    state.carts.push({ id: 2, buyerId: 1, status: 'open' })
+    state.cartItems.push({ id: 3, cartId: 2, productId: 2, quantity: 1 })
+
+    const next = await request('POST', '/buyers/1/orders', {
+      checkoutAttemptId: retryCheckoutAttemptId,
+    })
+
+    expect(first.status).toBe(201)
+    expect(next.status, JSON.stringify(next.body)).toBe(201)
+    expect(next.body.id).not.toBe(first.body.id)
+    expect(next.body.replayed).toBe(false)
+    expect(state.orders).toHaveLength(2)
+    expect(state.orders.map((order: any) => order.checkoutAttemptId))
+      .toEqual([firstCheckoutAttemptId, retryCheckoutAttemptId])
+  })
+
+  it('requires a valid checkout attempt identifier', async () => {
+    const result = await request('POST', '/buyers/1/orders')
+
+    expect(result.status).toBe(400)
+    expect(state.orders).toEqual([])
+    expect(state.carts[0].status).toBe('open')
+  })
+
   it('rejects unknown buyers without changing any order or cart data', async () => {
-    const result = await request('POST', '/buyers/99/orders')
+    const result = await request('POST', '/buyers/99/orders', {
+      checkoutAttemptId: firstCheckoutAttemptId,
+    })
 
     expect(result.status).toBe(404)
     expect(state.orders).toEqual([])

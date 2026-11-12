@@ -2276,7 +2276,7 @@ export const getCreateOrderUrl = (buyerId: number,) => {
  * @summary Create an order from the buyer's open cart
  */
 export const createOrder = async (buyerId: number,
-    orderInput?: OrderInput, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
+    orderInput: OrderInput, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -2335,9 +2335,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateOrderMutationResult = NonNullable<Awaited<ReturnType<typeof createOrder>>>
-    export type CreateOrderMutationBody = BodyType<OrderInput> | undefined
+    export type CreateOrderMutationBody = BodyType<OrderInput>
     export type CreateOrderMutationError = ErrorType<unknown>
-    export type CreateOrderMutationVariables = {buyerId: number;data?: BodyType<OrderInput>}
+    export type CreateOrderMutationVariables = {buyerId: number;data: BodyType<OrderInput>}
 
     /**
  * @summary Create an order from the buyer's open cart

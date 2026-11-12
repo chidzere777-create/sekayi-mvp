@@ -5,7 +5,7 @@ export const table = (name: string) => Object.assign(
   { tableName: name },
   Object.fromEntries(['id', 'name', 'details', 'price', 'category', 'description', 'location', 'sellerId',
     'image', 'images', 'createdAt', 'updatedAt', 'whatsapp', 'buyerId', 'status', 'total',
-    'deliveryLocation', 'cartId', 'productId', 'orderId', 'quantity', 'unitPrice']
+    'deliveryLocation', 'checkoutAttemptId', 'cartId', 'productId', 'orderId', 'quantity', 'unitPrice']
     .map((key) => [key, { table: name, key }])),
 )
 export const schema: any = Object.fromEntries(
@@ -43,6 +43,7 @@ export function memoryDb() {
     products: [], sellers: [], buyers: [], carts: [], cartItems: [], orders: [], orderItems: [],
     writes: [], selections: [], locks: [], failOnInsertTable: null,
   }
+  let transactionTail = Promise.resolve()
   class Query implements PromiseLike<any[]> {
     source: any
     condition: any
@@ -118,12 +119,19 @@ export function memoryDb() {
     insert(source: any) { return new Query(undefined, 'insert').from(source) },
     update(source: any) { return new Query(undefined, 'update').from(source) },
     async transaction(callback: (transaction: any) => Promise<any>) {
+      const previous = transactionTail
+      let release: () => void = () => {}
+      const turn = new Promise<void>((resolve) => { release = resolve })
+      transactionTail = previous.then(() => turn)
+      await previous
       const snapshot = structuredClone(state)
       try {
         return await callback(db)
       } catch (error) {
         for (const [key, value] of Object.entries(snapshot)) state[key] = value
         throw error
+      } finally {
+        release()
       }
     },
   }

@@ -83,8 +83,8 @@ export const marketplaceApi = {
     ),
   removeCartItem: (buyerId, productId) =>
     request(`/buyers/${buyerId}/cart/items/${productId}`, { method: 'DELETE' }),
-  createOrder: (buyerId, deliveryLocation) =>
-    request(`/buyers/${buyerId}/orders`, json('POST', { deliveryLocation })),
+  createOrder: (buyerId, deliveryLocation, checkoutAttemptId) =>
+    request(`/buyers/${buyerId}/orders`, json('POST', { deliveryLocation, checkoutAttemptId })),
   getSellerOrderCount: (sellerId) =>
     request(`/sellers/${sellerId}/orders/count`),
 }

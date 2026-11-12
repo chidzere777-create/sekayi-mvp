@@ -673,8 +673,26 @@ router.post("/buyers/:buyerId/orders", async (req, res) => {
         .select()
         .from(buyers)
         .where(eq(buyers.id, buyerId))
-        .limit(1);
+        .limit(1)
+        .for("update");
       if (!buyer) notFound("Buyer not found");
+
+      const [existingOrder] = await tx
+        .select()
+        .from(orders)
+        .where(
+          and(
+            eq(orders.buyerId, buyerId),
+            eq(orders.checkoutAttemptId, input.checkoutAttemptId),
+          ),
+        )
+        .limit(1);
+      if (existingOrder) {
+        return CreateOrderResponse.parse({
+          ...(await serializeOrder(existingOrder, tx)),
+          replayed: true,
+        });
+      }
 
       const [cart] = await tx
         .select()
@@ -703,6 +721,7 @@ router.post("/buyers/:buyerId/orders", async (req, res) => {
         .insert(orders)
         .values({
           buyerId,
+          checkoutAttemptId: input.checkoutAttemptId,
           status: "pending",
           total: total.toFixed(2),
           deliveryLocation,
@@ -722,10 +741,13 @@ router.post("/buyers/:buyerId/orders", async (req, res) => {
         .update(carts)
         .set({ status: "checked_out", updatedAt: new Date() })
         .where(eq(carts.id, cart.id));
-      return CreateOrderResponse.parse(await serializeOrder(created, tx));
+      return CreateOrderResponse.parse({
+        ...(await serializeOrder(created, tx)),
+        replayed: false,
+      });
     });
 
-    res.status(201).json(order);
+    res.status(order.replayed ? 200 : 201).json(order);
   } catch (error) {
     sendError(req, res, error, "Unable to create order");
   }

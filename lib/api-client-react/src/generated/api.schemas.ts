@@ -241,9 +241,12 @@ export interface Order {
   items: OrderItem[];
   createdAt: string;
   updatedAt: string;
+  /** True when this response recovers an existing checkout attempt. */
+  replayed?: boolean;
 }
 
 export interface OrderInput {
+  checkoutAttemptId: string;
   deliveryLocation?: string;
 }
 

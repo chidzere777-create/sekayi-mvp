@@ -12,6 +12,8 @@ let order
 let requests
 let orderError
 let orderResponsePromise
+let loseFirstOrderResponse
+let persistedOrders
 let popup
 
 const respond = (body, status = 200, headers = {}) =>
@@ -61,6 +63,8 @@ beforeEach(() => {
   requests = []
   orderError = false
   orderResponsePromise = null
+  loseFirstOrderResponse = false
+  persistedOrders = new Map()
   popup = {
     closed: false,
     opener: {},
@@ -93,7 +97,18 @@ beforeEach(() => {
     }
     if (path === `/buyers/${buyer.id}/orders` && method === 'POST') {
       if (orderResponsePromise) return orderResponsePromise
-      return orderError ? respond({ error: 'Unable to create order' }, 500) : respond(order, 201)
+      if (orderError) return respond({ error: 'Unable to create order' }, 500)
+      const body = JSON.parse(options.body)
+      const saved = persistedOrders.get(body.checkoutAttemptId)
+      if (!saved) persistedOrders.set(body.checkoutAttemptId, { ...order })
+      if (!saved && loseFirstOrderResponse) {
+        loseFirstOrderResponse = false
+        return Promise.reject(new TypeError('Network connection was interrupted'))
+      }
+      return respond(
+        { ...persistedOrders.get(body.checkoutAttemptId), replayed: Boolean(saved) },
+        saved ? 200 : 201,
+      )
     }
     throw new Error(`Unexpected isolated request: ${method} ${path}`)
   }))
@@ -129,8 +144,13 @@ describe('buyer place-order handoff', () => {
     expect(message).toContain('Sekayi customer enquiry #321')
     expect(message).toContain('not a confirmed or completed sale')
     expect(popup.location.replace).toHaveBeenCalledWith(whatsappLink.getAttribute('href'))
-    expect(requests.find((request) => request.path.endsWith('/orders')).body)
-      .toBe(JSON.stringify({ deliveryLocation: buyer.location }))
+    const requestBody = JSON.parse(requests.find((request) => request.path.endsWith('/orders')).body)
+    expect(requestBody).toMatchObject({ deliveryLocation: buyer.location })
+    expect(requestBody.checkoutAttemptId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    )
+    expect(localStorage.getItem(`sekayiCheckoutAttempt:${buyer.id}`)).toBeNull()
+    expect(persistedOrders.size).toBe(1)
 
     await user.click(within(savedDialog).getByRole('button', { name: 'Close' }))
     await user.click(screen.getByRole('button', { name: /Cart/ }))
@@ -145,7 +165,9 @@ describe('buyer place-order handoff', () => {
 
     await user.click(within(cartDialog).getByRole('button', { name: 'Place Order' }))
 
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Unable to create order'))
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(expect.stringContaining("We couldn't confirm this checkout")),
+    )
     expect(within(cartDialog).getByText('Synthetic Test Apples')).toBeTruthy()
     expect(within(cartDialog).getByRole('button', { name: 'Place Order' }).disabled).toBe(false)
     expect(screen.queryByRole('dialog', { name: /Enquiry #/ })).toBeNull()
@@ -170,6 +192,54 @@ describe('buyer place-order handoff', () => {
     await user.click(screen.getByRole('button', { name: /Cart/ }))
     const emptyCart = await screen.findByRole('dialog', { name: 'My Cart' })
     expect(within(emptyCart).getByText('Your cart is empty')).toBeTruthy()
+  })
+
+  it('recovers the same enquiry after its first response is lost', async () => {
+    loseFirstOrderResponse = true
+    const user = userEvent.setup()
+    const cartDialog = await showCart(user)
+
+    await user.click(within(cartDialog).getByRole('button', { name: 'Place Order' }))
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(expect.stringContaining("We couldn't confirm this checkout")),
+    )
+    const attemptKey = `sekayiCheckoutAttempt:${buyer.id}`
+    const storedAttempt = JSON.parse(localStorage.getItem(attemptKey))
+    expect(persistedOrders.size).toBe(1)
+    expect(within(cartDialog).getByText('Synthetic Test Apples')).toBeTruthy()
+
+    await user.click(within(cartDialog).getByRole('button', { name: 'Place Order' }))
+    const recoveredDialog = await screen.findByRole('dialog', { name: 'Enquiry #321 saved' })
+
+    expect(within(recoveredDialog).getByText(/recovered the enquiry saved by your previous checkout attempt/i)).toBeTruthy()
+    expect(requests.filter((request) => request.path.endsWith('/orders') && request.method === 'POST'))
+      .toHaveLength(2)
+    expect(requests
+      .filter((request) => request.path.endsWith('/orders'))
+      .map((request) => JSON.parse(request.body).checkoutAttemptId))
+      .toEqual([storedAttempt.id, storedAttempt.id])
+    expect(persistedOrders.size).toBe(1)
+    expect(localStorage.getItem(attemptKey)).toBeNull()
+
+    await user.click(within(recoveredDialog).getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: /Cart/ }))
+    const emptyCart = await screen.findByRole('dialog', { name: 'My Cart' })
+    expect(within(emptyCart).getByText('Your cart is empty')).toBeTruthy()
+  })
+
+  it('keeps the saved enquiry and manual link when WhatsApp navigation throws', async () => {
+    popup.location.replace.mockImplementation(() => {
+      throw new Error('WhatsApp navigation blocked')
+    })
+    const user = userEvent.setup()
+    const cartDialog = await showCart(user)
+
+    await user.click(within(cartDialog).getByRole('button', { name: 'Place Order' }))
+
+    const savedDialog = await screen.findByRole('dialog', { name: 'Enquiry #321 saved' })
+    expect(persistedOrders.size).toBe(1)
+    expect(within(savedDialog).getByRole('link', { name: 'Open WhatsApp with Fixture Shop' })).toBeTruthy()
+    expect(popup.close).toHaveBeenCalledOnce()
   })
 
   it('sends only one order request for a rapid repeated click', async () => {

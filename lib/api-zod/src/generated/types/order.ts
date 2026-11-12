@@ -17,4 +17,6 @@ export interface Order {
   items: OrderItem[];
   createdAt: Date;
   updatedAt: Date;
+  /** True when this response recovers an existing checkout attempt. */
+  replayed?: boolean;
 }

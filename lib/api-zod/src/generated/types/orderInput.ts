@@ -7,5 +7,6 @@
  */
 
 export interface OrderInput {
+  checkoutAttemptId: string;
   deliveryLocation?: string;
 }
