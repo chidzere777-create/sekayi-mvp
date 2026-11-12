@@ -8,3 +8,4 @@
 - [Manual artifact builds](manual-artifact-builds.md) — Shell builds do not receive managed per-artifact build settings automatically.
 - [Analytics privacy](analytics-privacy.md) — Measure marketplace outcomes without sending contact details, identity, search text or device-management credentials.
 - [Order enquiry semantics](order-enquiry-semantics.md) — A saved pending order is only an enquiry; WhatsApp sending, seller acceptance and completed sales are separate events.
+- [Safe checkout indexes](safe-checkout-indexes.md) — For nullable checkout keys, use a partial unique index so legacy rows stay untouched and Drizzle does not suggest truncation.

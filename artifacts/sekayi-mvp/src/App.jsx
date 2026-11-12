@@ -7,7 +7,7 @@ import {
   getOrCreateCheckoutAttempt,
   shouldClearCartAfterOrder,
 } from './checkoutAttempt.js'
-import { buildOrderHandoffs } from './orderHandoff.js'
+import { buildOrderHandoffs, normalizeWhatsapp } from './orderHandoff.js'
 import useRiders from './useRiders.js'
 import { trackEvent } from './analytics.js'
 import Modal from './components/market/Modal.jsx'
@@ -582,7 +582,7 @@ function App() {
 
   const contactSeller = () => {
     const message = `Hello, I found your ${selectedProduct.name} on Sekayi. Is it still available?`
-    const digits = whatsappDigits(String(selectedProduct.seller?.whatsapp || '').replace(/^\+/, ''))
+    const digits = normalizeWhatsapp(selectedProduct.seller?.whatsapp)
     if (!digits) return alert('This seller has no valid WhatsApp number.')
     window.open(`https://wa.me/${digits}?text=${encodeURIComponent(message)}`, '_blank')
     trackEvent('seller_contact_clicked', { category: selectedProduct.category })
