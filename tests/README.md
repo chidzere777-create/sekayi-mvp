@@ -119,14 +119,21 @@ pnpm run test:marketplace:postgres
 If the database already exists, use a freshly created differently named test
 database rather than resetting it. Do not use `push-force`, truncate, seed over,
 copy production inventory, or run schema commands against an existing app
-database. The suite itself never creates or changes schema. Missing tables,
-connection failures and cleanup failures fail the run explicitly.
+database. The suite does not push or reset schema. Its rollback test temporarily
+adds and removes one test-specific CHECK constraint on the disposable database.
+Missing tables, connection failures and cleanup failures fail the run explicitly.
 
 ### What this suite verifies
 
 - Real PostgreSQL execution of Drizzle `ILIKE`, category/seller filters, joined
   seller-name search, date ordering with ID tie-breaking, random popular
   selection, limit/offset, numeric prices, and full filtered `X-Total-Count`.
+- Simultaneous same-buyer/same-attempt checkouts through separate PostgreSQL
+  connections: one order and one set of items, with the other request replaying
+  the saved order. A direct duplicate insert is rejected by the real unique index.
+- Different attempt IDs create separate orders from separate carts; an injected
+  PostgreSQL item-insert failure rolls back the order and leaves its cart open.
+- Existing test orders with a null checkout-attempt key remain unchanged.
 - Every page of 87 test products, including offsets 60/80, 67 filtered matches,
   mismatched filters, out-of-range pages, and seller isolation.
 - Lightweight listing responses remove base64/gallery contents while detail
@@ -146,18 +153,20 @@ connection failures and cleanup failures fail the run explicitly.
 ### Isolation and cleanup
 
 The real Express router is dispatched in-process; no running API server,
-browser, `PORT`, or `BASE_PATH` is needed. The only test binding substitutes a
-single real Drizzle transaction connection for the router's shared pool.
-Drizzle, PostgreSQL, the schema and generated validators are **not mocked**.
+browser, `PORT`, or `BASE_PATH` is needed. The catalogue suite binds the router
+to a rollback-only transaction connection. The checkout suite binds it to the
+real Drizzle pool so concurrent requests acquire separate PostgreSQL
+connections. Drizzle, PostgreSQL, the schema and generated validators are
+**not mocked**.
 
 All records have unique test-created sellers. Assertions and writes use only
 those sellers/products; missing-ID checks first delete a newly created test
-product, never guess an ID that might belong to someone else. All fixtures and
-route writes share one rollback-only PostgreSQL transaction. The `afterAll`
-hook rolls back on success or failure, releases the connection, independently
-checks that no test seller/product remains, and closes the pool. PostgreSQL also
-rolls back if the connection/process dies; transaction idle and statement
-timeouts limit abandoned work. No delete-all/reset cleanup is used.
+product, never guess an ID that might belong to someone else. Catalogue writes
+share a rollback-only PostgreSQL transaction. Checkout fixtures commit so
+independent requests can contend on real row locks; cleanup deletes only
+records keyed by IDs created by each test and verifies the test buyers, orders
+and carts are gone. The pool is closed after cleanup. No delete-all/reset
+cleanup is used.
 
 These are transactional persistence checks, not committed-write, browser upload,
 or production-data tests. PostgreSQL sequence counters can advance even after
@@ -165,5 +174,6 @@ rollback; this is another reason the target must be disposable and separate.
 
 Files: `vitest.postgres.config.mjs`,
 `artifacts/api-server/tests/marketplace.postgres.ts`,
+`artifacts/api-server/tests/checkout.postgres.ts`,
 `artifacts/api-server/tests/support/express-request.ts`, and
 `tests/support/postgres-target.mjs`.

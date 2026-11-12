@@ -7,7 +7,10 @@ process.env.DATABASE_URL = postgresTestTarget(process.env)
 
 export default defineConfig({
   test: {
-    include: ['artifacts/api-server/tests/marketplace.postgres.ts'],
+    include: [
+      'artifacts/api-server/tests/marketplace.postgres.ts',
+      'artifacts/api-server/tests/checkout.postgres.ts',
+    ],
     fileParallelism: false,
     testTimeout: 10000,
     hookTimeout: 30000,
