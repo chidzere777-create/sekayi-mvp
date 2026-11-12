@@ -229,6 +229,7 @@ export interface OrderItem {
   subtotal: number;
   productName: string;
   sellerName: string;
+  sellerWhatsapp: string;
 }
 
 export interface Order {

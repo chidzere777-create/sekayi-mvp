@@ -157,3 +157,90 @@ describe('photo persistence through the real create/update routes', () => {
     expect(() => ListProductsQueryParams.parse({ offset: '-1' })).toThrow()
   })
 })
+
+describe('order persistence through the real create route with isolated fixtures', () => {
+  beforeEach(() => {
+    state.buyers = [{ id: 1, name: 'Test Buyer', whatsapp: '0771111111', location: 'Harare' }]
+    state.sellers = [
+      { ...seller, whatsapp: '0771234567' },
+      { ...seller, id: 2, name: 'Second Shop', whatsapp: '' },
+    ]
+    state.products = makeProducts().slice(0, 2).map((product, index) => ({
+      ...product,
+      sellerId: index + 1,
+    }))
+    state.carts = [{ id: 1, buyerId: 1, status: 'open' }]
+    state.cartItems = [
+      { id: 1, cartId: 1, productId: 1, quantity: 2 },
+      { id: 2, cartId: 1, productId: 2, quantity: 1 },
+    ]
+    state.orders = []
+    state.orderItems = []
+  })
+
+  it('saves one pending order with seller-specific quantities and contacts, then checks out the cart', async () => {
+    const result = await request('POST', '/buyers/1/orders', { deliveryLocation: 'Harare CBD' })
+
+    expect(result.status).toBe(201)
+    expect(result.body).toMatchObject({
+      id: 1,
+      buyerId: 1,
+      status: 'pending',
+      total: 75,
+      deliveryLocation: 'Harare CBD',
+      items: [
+        { productId: 1, sellerId: 1, quantity: 2, sellerName: 'Fixture Shop', sellerWhatsapp: '0771234567' },
+        { productId: 2, sellerId: 2, quantity: 1, sellerName: 'Second Shop', sellerWhatsapp: '' },
+      ],
+    })
+    expect(state.orders).toHaveLength(1)
+    expect(state.orderItems.map(({ productId, sellerId, quantity }) => ({ productId, sellerId, quantity })))
+      .toEqual([
+        { productId: 1, sellerId: 1, quantity: 2 },
+        { productId: 2, sellerId: 2, quantity: 1 },
+      ])
+    expect(state.carts[0].status).toBe('checked_out')
+    expect(state.locks).toContainEqual({ table: 'carts', mode: 'update' })
+  })
+
+  it('rejects an empty cart without creating an order or checking out the cart', async () => {
+    state.cartItems = []
+
+    const result = await request('POST', '/buyers/1/orders')
+
+    expect(result.status).toBe(400)
+    expect(result.body.error).toMatch(/empty cart/i)
+    expect(state.orders).toEqual([])
+    expect(state.orderItems).toEqual([])
+    expect(state.carts[0].status).toBe('open')
+  })
+
+  it('rolls back the order and keeps the cart open if item persistence fails', async () => {
+    state.failOnInsertTable = 'orderItems'
+
+    const result = await request('POST', '/buyers/1/orders')
+
+    expect(result.status).toBe(500)
+    expect(state.orders).toEqual([])
+    expect(state.orderItems).toEqual([])
+    expect(state.carts[0].status).toBe('open')
+  })
+
+  it('does not create a second order when the checked-out cart is submitted again', async () => {
+    const first = await request('POST', '/buyers/1/orders')
+    const retry = await request('POST', '/buyers/1/orders')
+
+    expect(first.status).toBe(201)
+    expect(retry.status).toBe(404)
+    expect(state.orders).toHaveLength(1)
+    expect(state.orderItems).toHaveLength(2)
+  })
+
+  it('rejects unknown buyers without changing any order or cart data', async () => {
+    const result = await request('POST', '/buyers/99/orders')
+
+    expect(result.status).toBe(404)
+    expect(state.orders).toEqual([])
+    expect(state.carts[0].status).toBe('open')
+  })
+})

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './App.css'
 import { cartItemsFromResponse, marketplaceApi, productImageSrc } from './api.js'
+import { buildOrderHandoffs } from './orderHandoff.js'
 import useRiders from './useRiders.js'
 import { trackEvent } from './analytics.js'
 import Modal from './components/market/Modal.jsx'
@@ -134,6 +135,7 @@ function App() {
   const [editingBuyer, setEditingBuyer] = useState(false)
   const [buyerForm, setBuyerForm] = useState(EMPTY_PERSON)
   const [cart, setCart] = useState([])
+  const [orderHandoff, setOrderHandoff] = useState(null)
   const [seller, setSeller] = useState(() => readStoredJson('sekayiSeller', null))
   const [sellerOrderCount, setSellerOrderCount] = useState(0)
   const [sellerProducts, setSellerProducts] = useState([])
@@ -153,6 +155,7 @@ function App() {
 
   const searchRef = useRef('')
   const detailRequestRef = useRef(0)
+  const orderInFlightRef = useRef(false)
   searchRef.current = search.trim()
   const browsing = viewAll || category !== 'All' || search.trim() !== ''
 
@@ -566,6 +569,52 @@ function App() {
     if (!digits) return alert('This seller has no valid WhatsApp number.')
     window.open(`https://wa.me/${digits}?text=${encodeURIComponent(message)}`, '_blank')
     trackEvent('seller_contact_clicked', { category: selectedProduct.category })
+  }
+
+  const placeOrder = async () => {
+    if (!buyer?.id) {
+      alert('Please create a buyer account before placing an order.')
+      setShowAccount(true)
+      return
+    }
+    if (orderInFlightRef.current) return
+
+    orderInFlightRef.current = true
+    setOrderBusy(true)
+    let handoffWindow = null
+    try {
+      handoffWindow = window.open('about:blank', '_blank')
+      if (handoffWindow) {
+        handoffWindow.opener = null
+        handoffWindow.document.title = 'Saving your Sekayi enquiry'
+        handoffWindow.document.body.textContent = 'Your enquiry is being saved. WhatsApp will open only after it is saved.'
+      }
+
+      const order = await marketplaceApi.createOrder(buyer.id, buyer.location)
+      const handoffs = buildOrderHandoffs(order, buyer)
+      const firstAvailableHandoff = handoffs.find((handoff) => handoff.url)
+
+      setCart([])
+      setShowCart(false)
+      if (firstAvailableHandoff && handoffWindow && !handoffWindow.closed) {
+        try {
+          handoffWindow.location.replace(firstAvailableHandoff.url)
+        } catch {
+          handoffWindow.close()
+        }
+      } else {
+        handoffWindow?.close()
+      }
+
+      trackEvent('order_placed', { item_count: cartCount })
+      setOrderHandoff({ id: order.id, handoffs })
+    } catch (error) {
+      if (handoffWindow && !handoffWindow.closed) handoffWindow.close()
+      alert(error.message || 'We could not save your enquiry. Your cart has been kept.')
+    } finally {
+      orderInFlightRef.current = false
+      setOrderBusy(false)
+    }
   }
 
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
@@ -1069,27 +1118,48 @@ function App() {
                   type="button"
                   className="btn primary block"
                   disabled={orderBusy}
-                  onClick={async () => {
-                    if (!buyer?.id) {
-                      alert('Please create a buyer account before placing an order.')
-                      setShowAccount(true)
-                      return
-                    }
-                    setOrderBusy(true)
-                    try {
-                      const order = await marketplaceApi.createOrder(buyer.id, buyer.location)
-                      trackEvent('order_placed', { item_count: cartCount })
-                      setCart([])
-                      alert(`Order #${order.id} placed successfully!`)
-                    } catch (error) {
-                      alert(error.message)
-                    } finally {
-                      setOrderBusy(false)
-                    }
-                  }}
+                  onClick={placeOrder}
                 >{orderBusy ? 'Placing order…' : 'Place Order'}</button>
               </div>
             </>
+          )}
+        </Modal>
+      )}
+
+      {orderHandoff && (
+        <Modal title={`Enquiry #${orderHandoff.id} saved`} onClose={() => setOrderHandoff(null)}>
+          <p>
+            Your enquiry is saved in Sekayi. WhatsApp does not send messages automatically:
+            review each message and press Send yourself.
+          </p>
+          {orderHandoff.handoffs.length === 0 ? (
+            <p className="muted" role="status">
+              The enquiry is saved, but seller contact details were unavailable for WhatsApp.
+            </p>
+          ) : (
+            <div className="btn-row stack">
+              {orderHandoff.handoffs.map((handoff) => (
+                <div key={handoff.sellerId}>
+                  <p className="muted">
+                    {handoff.sellerName} · {handoff.productCount} {handoff.productCount === 1 ? 'product' : 'products'}
+                  </p>
+                  {handoff.url ? (
+                    <a
+                      className="btn block"
+                      href={handoff.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open WhatsApp with {handoff.sellerName}
+                    </a>
+                  ) : (
+                    <p className="muted" role="status">
+                      This enquiry is saved, but {handoff.sellerName} has no valid WhatsApp number listed.
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </Modal>
       )}

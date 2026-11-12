@@ -7,6 +7,7 @@ import {
   CreateCartParams,
   CreateOrderBody,
   CreateOrderParams,
+  CreateOrderResponse,
   CreateProductBody,
   CreateSellerBody,
   DeleteBuyerParams,
@@ -56,6 +57,7 @@ const ORDER_STATUSES = [
 ] as const;
 
 class NotFoundError extends Error {}
+class BadRequestError extends Error {}
 
 const notFound = (message: string): never => {
   throw new NotFoundError(message);
@@ -79,6 +81,10 @@ const sendError = (req: any, res: any, error: unknown, message: string) => {
   }
   if (error instanceof NotFoundError) {
     res.status(404).json({ error: error.message });
+    return;
+  }
+  if (error instanceof BadRequestError) {
+    res.status(400).json({ error: error.message });
     return;
   }
 
@@ -196,8 +202,11 @@ const serializeCart = async (cart: typeof carts.$inferSelect) => {
   };
 };
 
-const serializeOrder = async (order: typeof orders.$inferSelect) => {
-  const rows = await db
+const serializeOrder = async (
+  order: typeof orders.$inferSelect,
+  database: Pick<typeof db, "select"> = db,
+) => {
+  const rows = await database
     .select({ item: orderItems, product: products, seller: sellers })
     .from(orderItems)
     .innerJoin(products, eq(orderItems.productId, products.id))
@@ -221,6 +230,7 @@ const serializeOrder = async (order: typeof orders.$inferSelect) => {
         subtotal: unitPrice * item.quantity,
         productName: product.name,
         sellerName: seller.name,
+        sellerWhatsapp: seller.whatsapp,
       };
     }),
     createdAt: order.createdAt,
@@ -648,7 +658,7 @@ router.get("/buyers/:buyerId/orders", async (req, res) => {
       .from(orders)
       .where(eq(orders.buyerId, buyerId))
       .orderBy(desc(orders.createdAt));
-    res.json(await Promise.all(rows.map(serializeOrder)));
+    res.json(await Promise.all(rows.map((order) => serializeOrder(order))));
   } catch (error) {
     sendError(req, res, error, "Unable to list buyer orders");
   }
@@ -658,26 +668,37 @@ router.post("/buyers/:buyerId/orders", async (req, res) => {
   try {
     const { buyerId } = CreateOrderParams.parse(req.params);
     const input = CreateOrderBody.parse(req.body ?? {});
-    const cart = await getOpenCart(buyerId);
-    const rows = await db
-      .select({ item: cartItems, product: products })
-      .from(cartItems)
-      .innerJoin(products, eq(cartItems.productId, products.id))
-      .where(eq(cartItems.cartId, cart.id));
-    if (rows.length === 0) {
-      res.status(400).json({ error: "Cannot create an order from an empty cart" });
-      return;
-    }
-
-    const [buyer] = await db.select().from(buyers).where(eq(buyers.id, buyerId)).limit(1);
-    if (!buyer) notFound("Buyer not found");
-    const deliveryLocation = input.deliveryLocation || buyer.location;
-    const total = rows.reduce(
-      (sum, { item, product }) => sum + numberValue(product.price) * item.quantity,
-      0,
-    );
-
     const order = await db.transaction(async (tx) => {
+      const [buyer] = await tx
+        .select()
+        .from(buyers)
+        .where(eq(buyers.id, buyerId))
+        .limit(1);
+      if (!buyer) notFound("Buyer not found");
+
+      const [cart] = await tx
+        .select()
+        .from(carts)
+        .where(and(eq(carts.buyerId, buyerId), eq(carts.status, "open")))
+        .limit(1)
+        .for("update");
+      if (!cart) notFound("Open cart not found");
+
+      const rows = await tx
+        .select({ item: cartItems, product: products, seller: sellers })
+        .from(cartItems)
+        .innerJoin(products, eq(cartItems.productId, products.id))
+        .innerJoin(sellers, eq(products.sellerId, sellers.id))
+        .where(eq(cartItems.cartId, cart.id));
+      if (rows.length === 0) {
+        throw new BadRequestError("Cannot create an order from an empty cart");
+      }
+
+      const deliveryLocation = input.deliveryLocation || buyer.location;
+      const total = rows.reduce(
+        (sum, { item, product }) => sum + numberValue(product.price) * item.quantity,
+        0,
+      );
       const [created] = await tx
         .insert(orders)
         .values({
@@ -701,10 +722,10 @@ router.post("/buyers/:buyerId/orders", async (req, res) => {
         .update(carts)
         .set({ status: "checked_out", updatedAt: new Date() })
         .where(eq(carts.id, cart.id));
-      return created;
+      return CreateOrderResponse.parse(await serializeOrder(created, tx));
     });
 
-    res.status(201).json(await serializeOrder(order));
+    res.status(201).json(order);
   } catch (error) {
     sendError(req, res, error, "Unable to create order");
   }

@@ -245,7 +245,8 @@ export const ListSellerOrdersResponseItem = zod.object({
   "unitPrice": zod.number(),
   "subtotal": zod.number(),
   "productName": zod.string(),
-  "sellerName": zod.string()
+  "sellerName": zod.string(),
+  "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -875,7 +876,8 @@ export const ListBuyerOrdersResponseItem = zod.object({
   "unitPrice": zod.number(),
   "subtotal": zod.number(),
   "productName": zod.string(),
-  "sellerName": zod.string()
+  "sellerName": zod.string(),
+  "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -911,7 +913,8 @@ export const CreateOrderResponse = zod.object({
   "unitPrice": zod.number(),
   "subtotal": zod.number(),
   "productName": zod.string(),
-  "sellerName": zod.string()
+  "sellerName": zod.string(),
+  "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -942,7 +945,8 @@ export const GetOrderResponse = zod.object({
   "unitPrice": zod.number(),
   "subtotal": zod.number(),
   "productName": zod.string(),
-  "sellerName": zod.string()
+  "sellerName": zod.string(),
+  "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
@@ -977,7 +981,8 @@ export const UpdateOrderStatusResponse = zod.object({
   "unitPrice": zod.number(),
   "subtotal": zod.number(),
   "productName": zod.string(),
-  "sellerName": zod.string()
+  "sellerName": zod.string(),
+  "sellerWhatsapp": zod.string()
 })),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()

@@ -969,7 +969,9 @@ components:
           type: string
         sellerName:
           type: string
-      required: [id, productId, sellerId, quantity, unitPrice, subtotal, productName, sellerName]
+        sellerWhatsapp:
+          type: string
+      required: [id, productId, sellerId, quantity, unitPrice, subtotal, productName, sellerName, sellerWhatsapp]
     OrderInput:
       type: object
       properties:

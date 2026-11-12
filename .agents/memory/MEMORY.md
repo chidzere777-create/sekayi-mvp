@@ -7,3 +7,4 @@
 - [Rider directory ownership](rider-directory-ownership.md) — Shared visibility does not grant editing rights; preserve old device records until explicitly published.
 - [Manual artifact builds](manual-artifact-builds.md) — Shell builds do not receive managed per-artifact build settings automatically.
 - [Analytics privacy](analytics-privacy.md) — Measure marketplace outcomes without sending contact details, identity, search text or device-management credentials.
+- [Order enquiry semantics](order-enquiry-semantics.md) — A saved pending order is only an enquiry; WhatsApp sending, seller acceptance and completed sales are separate events.

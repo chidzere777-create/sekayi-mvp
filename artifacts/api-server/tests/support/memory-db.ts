@@ -4,7 +4,9 @@
 export const table = (name: string) => Object.assign(
   { tableName: name },
   Object.fromEntries(['id', 'name', 'details', 'price', 'category', 'description', 'location', 'sellerId',
-    'image', 'images', 'createdAt', 'updatedAt', 'whatsapp'].map((key) => [key, { table: name, key }])),
+    'image', 'images', 'createdAt', 'updatedAt', 'whatsapp', 'buyerId', 'status', 'total',
+    'deliveryLocation', 'cartId', 'productId', 'orderId', 'quantity', 'unitPrice']
+    .map((key) => [key, { table: name, key }])),
 )
 export const schema: any = Object.fromEntries(
   ['products', 'sellers', 'buyers', 'cartItems', 'carts', 'orderItems', 'orders'].map((name) => [name, table(name)]),
@@ -37,7 +39,10 @@ const project = (selection: any, row: any): any => {
 }
 
 export function memoryDb() {
-  const state: any = { products: [], sellers: [], writes: [], selections: [] }
+  const state: any = {
+    products: [], sellers: [], buyers: [], carts: [], cartItems: [], orders: [], orderItems: [],
+    writes: [], selections: [], locks: [], failOnInsertTable: null,
+  }
   class Query implements PromiseLike<any[]> {
     source: any
     condition: any
@@ -45,6 +50,7 @@ export function memoryDb() {
     maximum?: number
     start = 0
     joins: any[] = []
+    lockMode?: string
     constructor(public selection?: any, public operation = 'select', public changes?: any) {}
     from(source: any) { this.source = source; return this }
     innerJoin(source: any, on: any) { this.joins.push({ source, on }); return this }
@@ -52,18 +58,30 @@ export function memoryDb() {
     orderBy(...orders: any[]) { this.orders = orders; return this }
     limit(n: number) { this.maximum = n; return this }
     offset(n: number) { this.start = n; return this }
+    for(lock: string) { this.lockMode = lock; return this }
     $dynamic() { return this }
     set(changes: any) { this.changes = changes; return this }
     values(changes: any) { this.changes = changes; return this }
     returning() { return this }
     async execute() {
       if (this.operation === 'insert') {
-        const row = { id: Math.max(0, ...state.products.map((p: any) => p.id)) + 1,
-          createdAt: new Date(), updatedAt: new Date(), ...this.changes }
-        state.products.push(row)
-        state.writes.push({ ...this.changes })
-        return [row]
+        const target = this.source.tableName
+        if (state.failOnInsertTable === target) throw new Error(`Synthetic ${target} insert failure`)
+        const changes = Array.isArray(this.changes) ? this.changes : [this.changes]
+        const rows = changes.map((entry: any) => {
+          const row = {
+            id: Math.max(0, ...(state[target] || []).map((record: any) => record.id)) + 1,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            ...entry,
+          }
+          state[target].push(row)
+          state.writes.push({ ...entry })
+          return { ...row }
+        })
+        return rows
       }
+      if (this.lockMode) state.locks.push({ table: this.source.tableName, mode: this.lockMode })
       let rows = (state[this.source.tableName] || []).map((record: any) => ({ [this.source.tableName]: record }))
       for (const { source, on } of this.joins) {
         rows = rows.flatMap((row: any) => (state[source.tableName] || [])
@@ -95,12 +113,19 @@ export function memoryDb() {
       rejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null,
     ): PromiseLike<TResult1 | TResult2> { return this.execute().then(fulfilled, rejected) }
   }
-  return {
-    state,
-    db: {
-      select(selection?: any) { state.selections.push(selection); return new Query(selection) },
-      insert(source: any) { return new Query(undefined, 'insert').from(source) },
-      update(source: any) { return new Query(undefined, 'update').from(source) },
+  const db: any = {
+    select(selection?: any) { state.selections.push(selection); return new Query(selection) },
+    insert(source: any) { return new Query(undefined, 'insert').from(source) },
+    update(source: any) { return new Query(undefined, 'update').from(source) },
+    async transaction(callback: (transaction: any) => Promise<any>) {
+      const snapshot = structuredClone(state)
+      try {
+        return await callback(db)
+      } catch (error) {
+        for (const [key, value] of Object.entries(snapshot)) state[key] = value
+        throw error
+      }
     },
   }
+  return { state, db }
 }
