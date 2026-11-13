@@ -71,6 +71,24 @@ async function loaded(expected) {
 }
 
 describe('catalogue rendered by the real App and API client', () => {
+  it('shows the About Sekayi footer after the homepage with working support links', () => {
+    render(<App />)
+    const main = screen.getByRole('main')
+    const footer = screen.getByRole('contentinfo', { name: 'About Sekayi' })
+    const navigation = screen.getByRole('navigation', { name: 'Primary' })
+
+    expect(main.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(footer.compareDocumentPosition(navigation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(footer.textContent).toContain('Zimbabwean online marketplace connecting buyers, sellers and delivery riders')
+    expect(footer.textContent).toContain('make it easier for local businesses and individuals to reach customers online')
+    expect(footer.textContent).toContain('Discover and contact local sellers')
+    expect(footer.textContent).toContain('List products and reach more potential customers')
+    expect(footer.textContent).toContain('Connect with customers and support local deliveries')
+    expect(screen.getByRole('link', { name: '+263 779 701 742' }).getAttribute('href')).toBe('tel:+263779701742')
+    expect(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toBe('https://wa.me/263779701742')
+    expect(screen.getByRole('link', { name: 'chidzere777@gmail.com' }).getAttribute('href')).toBe('mailto:chidzere777@gmail.com')
+  })
+
   it('tracks deliberate product views and category choices without tracking search text or fetches', async () => {
     window.umami = { track: vi.fn() }
     const user = userEvent.setup()

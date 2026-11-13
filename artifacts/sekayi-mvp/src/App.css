@@ -68,6 +68,17 @@ main { max-width: 1100px; margin: 0 auto; }
 .side-menu-header h2 { font-size: 20px; }
 .menu-item { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; border: 0; background: transparent; font-size: 15px; font-weight: 600; text-align: left; color: var(--ink); }
 .menu-item:hover { background: var(--surface-2); }
+.about-footer { margin-top: 8px; padding: 28px 16px 18px; background: var(--surface-2); border-top: 1px solid var(--border); }
+.about-footer-inner { width: 100%; max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.about-footer h2 { font-size: 24px; margin-bottom: 8px; }
+.about-footer h3 { font-size: 15px; margin-bottom: 6px; }
+.about-footer p { color: var(--muted); font-size: 14px; line-height: 1.55; }
+.about-footer-intro, .about-footer-support { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.about-footer-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.about-footer a { color: var(--primary); overflow-wrap: anywhere; text-underline-offset: 3px; }
+.about-footer a:hover { text-decoration-thickness: 2px; }
+.about-footer-support { gap: 9px; }
+.about-footer-bottom { border-top: 1px solid var(--border); padding-top: 14px; font-size: 12px !important; }
 .modal-overlay { display: grid; grid-template-columns: minmax(0, 1fr); place-items: end center; padding: 0; }
 .modal-panel { width: 100%; min-width: 0; max-width: 460px; max-height: 92dvh; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); border-radius: 22px 22px 0 0; border: 1px solid var(--border); }
 .modal-panel.wide { max-width: 620px; }
@@ -113,6 +124,10 @@ main { max-width: 1100px; margin: 0 auto; }
   .categories, .popular { padding-left: 40px; padding-right: 40px; }
   .category-grid { grid-template-columns: repeat(7, 1fr); }
   .products { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .about-footer { padding: 34px 40px 22px; }
+  .about-footer-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(180px, .8fr); gap: 28px; align-items: start; }
+  .about-footer-groups { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .about-footer-bottom { grid-column: 1 / -1; }
   .modal-overlay { place-items: center; padding: 20px; }
   .modal-panel { border-radius: 22px; }
   .header { padding: 10px 40px; }

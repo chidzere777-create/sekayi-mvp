@@ -887,6 +887,40 @@ function App() {
         </section>
       </main>
 
+      <footer className="about-footer" aria-labelledby="about-sekayi-title">
+        <div className="about-footer-inner">
+          <section className="about-footer-intro">
+            <h2 id="about-sekayi-title">About Sekayi</h2>
+            <p>Sekayi is a Zimbabwean online marketplace connecting buyers, sellers and delivery riders.</p>
+            <p>Our mission is to make it easier for local businesses and individuals to reach customers online.</p>
+          </section>
+
+          <div className="about-footer-groups">
+            <section>
+              <h3>For Buyers</h3>
+              <p>Discover and contact local sellers.</p>
+            </section>
+            <section>
+              <h3>For Sellers</h3>
+              <p>List products and reach more potential customers.</p>
+            </section>
+            <section>
+              <h3>For Riders</h3>
+              <p>Connect with customers and support local deliveries.</p>
+            </section>
+          </div>
+
+          <section className="about-footer-support" aria-labelledby="customer-support-title">
+            <h3 id="customer-support-title">Customer Support</h3>
+            <a href="tel:+263779701742">+263 779 701 742</a>
+            <a href="https://wa.me/263779701742" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a href="mailto:chidzere777@gmail.com">chidzere777@gmail.com</a>
+          </section>
+
+          <p className="about-footer-bottom">© {new Date().getFullYear()} Sekayi</p>
+        </div>
+      </footer>
+
       <nav className="bottom-nav" aria-label="Primary">
         <button type="button" className="nav-item active" onClick={goHome}><Home size={20} /><span>Home</span></button>
         <button type="button" className="nav-item" onClick={() => setShowSellerForm(true)}><Store size={20} /><span>Sell</span></button>
