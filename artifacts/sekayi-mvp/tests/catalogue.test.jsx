@@ -39,6 +39,7 @@ beforeEach(() => {
     }
     if (path === '/sellers/1') return respond(seller)
     if (path === '/sellers/1/orders/count') return respond({ count: 0 })
+    if (path === '/riders' && method === 'GET') return respond([])
     if (/^\/products\/\d+$/.test(path)) {
       const id = Number(path.split('/').pop())
       const p = products.find((p) => p.id === id)
@@ -87,6 +88,37 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(screen.getByRole('link', { name: '+263 779 701 742' }).getAttribute('href')).toBe('tel:+263779701742')
     expect(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toBe('https://wa.me/263779701742')
     expect(screen.getByRole('link', { name: 'chidzere777@gmail.com' }).getAttribute('href')).toBe('mailto:chidzere777@gmail.com')
+  })
+
+  it('provides clear desktop navigation to the existing marketplace destinations', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const desktopNav = screen.getByRole('navigation', { name: 'Desktop primary' })
+    const desktopButtons = within(desktopNav).getAllByRole('button')
+
+    expect(desktopButtons.map((button) => button.textContent.replace(/\s+/g, ' ').trim()))
+      .toEqual(['Home', 'Sell', 'Rider', 'Cart', 'Account'])
+    expect(within(desktopNav).queryByRole('button', { name: 'Dashboard' })).toBeNull()
+    expect(within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('button')
+      .map((button) => button.textContent.replace(/\s+/g, ' ').trim()))
+      .toEqual(['Home', 'Sell', 'Rider', 'Cart', 'Account', 'Dashboard'])
+
+    await user.click(within(desktopNav).getByRole('button', { name: 'Home' }))
+    await user.click(within(desktopNav).getByRole('button', { name: 'Sell' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Sell on Sekayi' })
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    await user.click(within(desktopNav).getByRole('button', { name: 'Rider' }))
+    dialog = await screen.findByRole('dialog', { name: 'Rider Registration' })
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    await user.click(within(desktopNav).getByRole('button', { name: 'Cart' }))
+    dialog = await screen.findByRole('dialog', { name: 'My Cart' })
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    await user.click(within(desktopNav).getByRole('button', { name: 'Account' }))
+    dialog = await screen.findByRole('dialog', { name: 'My Account' })
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
   })
 
   it('tracks deliberate product views and category choices without tracking search text or fetches', async () => {
@@ -162,7 +194,8 @@ describe('catalogue rendered by the real App and API client', () => {
 async function dashboard(user) {
   localStorage.setItem('sekayiSeller', JSON.stringify(seller))
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Dashboard', exact: true }))
+  await user.click(within(screen.getByRole('navigation', { name: 'Desktop primary' }))
+    .getByRole('button', { name: 'Dashboard', exact: true }))
   const dialog = await screen.findByRole('dialog', { name: 'Seller Dashboard' })
   await waitFor(() => expect(within(dialog).getAllByRole('button', { name: /^Edit$/ })).toHaveLength(87))
   return dialog

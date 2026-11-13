@@ -123,7 +123,11 @@ async function showCart(user) {
   render(<App />)
   await screen.findByTestId(`product-card-${product.id}`)
   await waitFor(() => expect(requests.some((request) => request.path === `/buyers/${buyer.id}/cart`)).toBe(true))
-  await user.click(screen.getByRole('button', { name: /Cart/ }))
+  await waitFor(() =>
+    expect(within(screen.getByRole('navigation', { name: 'Desktop primary' }))
+      .getByRole('button', { name: 'Cart, 2 items' })).toBeTruthy(),
+  )
+  await user.click(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name: /Cart/ }))
   return screen.findByRole('dialog', { name: 'My Cart' })
 }
 
@@ -153,7 +157,7 @@ describe('buyer place-order handoff', () => {
     expect(persistedOrders.size).toBe(1)
 
     await user.click(within(savedDialog).getByRole('button', { name: 'Close' }))
-    await user.click(screen.getByRole('button', { name: /Cart/ }))
+    await user.click(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name: /Cart/ }))
     const emptyCart = await screen.findByRole('dialog', { name: 'My Cart' })
     expect(within(emptyCart).getByText('Your cart is empty')).toBeTruthy()
   })
@@ -189,7 +193,7 @@ describe('buyer place-order handoff', () => {
     expect(requests.some((request) => request.path.endsWith('/orders') && request.method === 'POST')).toBe(true)
 
     await user.click(within(savedDialog).getByRole('button', { name: 'Close' }))
-    await user.click(screen.getByRole('button', { name: /Cart/ }))
+    await user.click(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name: /Cart/ }))
     const emptyCart = await screen.findByRole('dialog', { name: 'My Cart' })
     expect(within(emptyCart).getByText('Your cart is empty')).toBeTruthy()
   })
@@ -222,7 +226,7 @@ describe('buyer place-order handoff', () => {
     expect(localStorage.getItem(attemptKey)).toBeNull()
 
     await user.click(within(recoveredDialog).getByRole('button', { name: 'Close' }))
-    await user.click(screen.getByRole('button', { name: /Cart/ }))
+    await user.click(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name: /Cart/ }))
     const emptyCart = await screen.findByRole('dialog', { name: 'My Cart' })
     expect(within(emptyCart).getByText('Your cart is empty')).toBeTruthy()
   })

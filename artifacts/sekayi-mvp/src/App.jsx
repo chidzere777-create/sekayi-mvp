@@ -785,6 +785,24 @@ function App() {
             <Menu size={22} />
           </button>
         </div>
+        <nav className="desktop-nav" aria-label="Desktop primary">
+          <button type="button" className="desktop-nav-item" onClick={goHome}><Home size={18} /> Home</button>
+          <button type="button" className="desktop-nav-item" onClick={() => setShowSellerForm(true)}><Store size={18} /> Sell</button>
+          <button type="button" className="desktop-nav-item" onClick={() => setShowRiderForm(true)}><Bike size={18} /> Rider</button>
+          <button
+            type="button"
+            className="desktop-nav-item desktop-nav-cart"
+            aria-label={cartCount > 0 ? `Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : 'Cart'}
+            onClick={() => setShowCart(true)}
+          >
+            <span className="nav-icon"><ShoppingCart size={18} />{cartCount > 0 && <b className="badge">{cartCount}</b>}</span>
+            Cart
+          </button>
+          <button type="button" className="desktop-nav-item" onClick={() => setShowAccount(true)}><User size={18} /> Account</button>
+          {seller?.id && (
+            <button type="button" className="desktop-nav-item" onClick={openDashboard}><Package size={18} /> Dashboard</button>
+          )}
+        </nav>
       </header>
 
       {showMenu && (
