@@ -27,6 +27,7 @@ vi.mock('../src/bulkPhotoDrafts.js', () => ({
 
 const categories = ['Home', 'Fashion']
 const seller = { id: 9, name: 'Mbare Finds', location: 'Harare' }
+const sellerBeyondFirstPage = { id: 67, name: 'Mutare Crafts', location: 'Mutare' }
 const signatures = {
   'image/jpeg': [0xff, 0xd8, 0xff, 0xdb],
   'image/png': [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
@@ -168,7 +169,7 @@ describe('Bulk photo listing drafts', () => {
     expect(mocks.saveBulkPhotoDraftWithImages).toHaveBeenLastCalledWith(expect.objectContaining({ imageCount: 2 }), expect.any(Array))
   })
 
-  it('restores saved drafts from IndexedDB and assigns a seller', async () => {
+  it('restores drafts, assigns a seller beyond the first page, and publishes to that seller', async () => {
     const saved = {
       id: 'persisted-key', batchId: 'batch', imageCount: 1, fileNames: ['persist.jpg'],
       name: 'Blue stool', description: 'Handmade stool', price: '24', category: 'Home', sellerId: null,
@@ -176,13 +177,32 @@ describe('Bulk photo listing drafts', () => {
     }
     mocks.getBulkPhotoDrafts.mockResolvedValue([saved])
     mocks.photos.set(saved.id, [makeFile('persist.jpg')])
+    mocks.listAllSellers.mockResolvedValue([seller, sellerBeyondFirstPage])
+    mocks.publishBulkPhotoProduct.mockResolvedValue({
+      productId: 67,
+      sellerId: sellerBeyondFirstPage.id,
+      name: saved.name,
+      replayed: false,
+    })
     const user = userEvent.setup()
     render(<BulkPhotoListing categories={categories} />)
     const sellerSelect = await screen.findByTestId('select-seller-persisted-key')
-    await user.selectOptions(sellerSelect, '9')
-    await waitFor(() => expect(mocks.saveBulkPhotoDraft).toHaveBeenCalledWith(expect.objectContaining({ id: 'persisted-key', sellerId: 9 })))
+    expect(within(sellerSelect).getByRole('option', { name: 'Mutare Crafts' })).toBeTruthy()
+    await user.selectOptions(sellerSelect, '67')
+    await waitFor(() => expect(mocks.saveBulkPhotoDraft).toHaveBeenCalledWith(expect.objectContaining({ id: 'persisted-key', sellerId: 67 })))
     expect(screen.getByTestId('status-draft-persisted-key').textContent).toContain('Ready to Publish')
     expect(screen.getByTestId('total-complete').textContent).toContain('1')
+
+    await user.click(screen.getByTestId('checkbox-select-draft-persisted-key'))
+    await user.click(screen.getByTestId('button-publish-selected'))
+    await waitFor(() => expect(screen.getByTestId('status-draft-persisted-key').textContent).toContain('Published'))
+    expect(mocks.publishBulkPhotoProduct).toHaveBeenCalledWith(expect.objectContaining({
+      product: expect.objectContaining({
+        sellerId: sellerBeyondFirstPage.id,
+        location: sellerBeyondFirstPage.location,
+      }),
+    }))
+    expect(mocks.photos.get(saved.id)).toHaveLength(1)
   })
 
   it('derives incomplete, ready, and published statuses only from required listing fields', () => {
