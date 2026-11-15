@@ -26,11 +26,11 @@ const CATEGORIES = [
   ['Electronics', 'Electronics', Smartphone],
   ['Fashion', 'Fashion', Shirt],
   ['Home', 'Home', Sofa],
-  ['Other', 'Other', Boxes],
   ['Beauty & Personal Care', 'Beauty & Personal Care', Sparkles],
   ['Garden & Outdoor', 'Garden & Outdoor', Trees],
   ['Baby & Kids', 'Baby & Kids', Baby],
   ['Books & Stationery', 'Books & Stationery', BookOpen],
+  ['Other', 'Other', Boxes],
 ]
 const EMPTY_PRODUCT = { name: '', price: '', category: '', description: '', location: '', image: '', images: [] }
 const EMPTY_RIDER = { name: '', whatsapp: '', location: '', vehicle: '' }

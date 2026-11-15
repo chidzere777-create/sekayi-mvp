@@ -174,6 +174,26 @@ describe('catalogue rendered by the real App and API client', () => {
       request.query.get('search') === 'sample')).toBe(true))
   })
 
+  it('keeps buyer categories in the requested order after All Products', () => {
+    render(<App />)
+    const categorySection = screen.getByRole('heading', { name: 'Shop by Category' }).parentElement
+    expect(within(categorySection).getAllByRole('button')
+      .map((button) => button.textContent.replace(/\s+/g, ' ').trim()))
+      .toEqual([
+        'All Products',
+        'Groceries',
+        'Food',
+        'Electronics',
+        'Fashion',
+        'Home',
+        'Beauty & Personal Care',
+        'Garden & Outdoor',
+        'Baby & Kids',
+        'Books & Stationery',
+        'Other',
+      ])
+  })
+
   it('shows the existing empty state for a new category without listings', async () => {
     const user = userEvent.setup()
     render(<App />)
@@ -297,6 +317,21 @@ describe('seller photo editing', () => {
     for (const [index, category] of categories.entries()) {
       await user.click(within(dialog).getByRole('button', { name: 'Add Product' }))
       const form = await screen.findByRole('dialog', { name: 'Add Product' })
+      if (index === 0) {
+        expect(Array.from(within(form).getByLabelText('Category').options)
+          .slice(1).map((option) => option.textContent)).toEqual([
+          'Groceries',
+          'Food',
+          'Electronics',
+          'Fashion',
+          'Home',
+          'Beauty & Personal Care',
+          'Garden & Outdoor',
+          'Baby & Kids',
+          'Books & Stationery',
+          'Other',
+        ])
+      }
       await user.type(within(form).getByLabelText('Product name'), `New listing ${index + 1}`)
       await user.type(within(form).getByLabelText('Price (USD)'), '12')
       await user.selectOptions(within(form).getByLabelText('Category'), category)
