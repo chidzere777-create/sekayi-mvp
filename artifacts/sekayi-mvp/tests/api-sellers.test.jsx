@@ -48,3 +48,44 @@ describe('marketplaceApi.listAllSellers', () => {
     ])
   })
 })
+
+describe('marketplaceApi.listAllBulkListingSellers', () => {
+  it('uses same-origin credentials and paginates the protected seller list', async () => {
+    const sellers = Array.from({ length: 76 }, (_, index) => ({
+      id: index + 1,
+      name: `Seller ${index + 1}`,
+      location: 'Harare',
+      product: '',
+      productCount: 0,
+    }))
+    const requests = []
+
+    vi.stubGlobal('fetch', vi.fn(async (input, options = {}) => {
+      const url = new URL(String(input), 'http://sekayi.test')
+      requests.push({
+        path: url.pathname,
+        limit: Number(url.searchParams.get('limit')),
+        offset: Number(url.searchParams.get('offset')),
+        credentials: options.credentials,
+      })
+      const limit = Number(url.searchParams.get('limit'))
+      const offset = Number(url.searchParams.get('offset'))
+      return new Response(JSON.stringify(sellers.slice(offset, offset + limit)), {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'X-Total-Count': String(sellers.length),
+        },
+      })
+    }))
+
+    const result = await marketplaceApi.listAllBulkListingSellers()
+
+    expect(result).toHaveLength(76)
+    expect(result[66]).toMatchObject({ id: 67, name: 'Seller 67' })
+    expect(requests).toEqual([
+      { path: '/api/bulk-listings/sellers', limit: 50, offset: 0, credentials: 'same-origin' },
+      { path: '/api/bulk-listings/sellers', limit: 50, offset: 50, credentials: 'same-origin' },
+    ])
+  })
+})

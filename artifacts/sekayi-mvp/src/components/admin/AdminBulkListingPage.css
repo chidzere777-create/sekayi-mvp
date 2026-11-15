@@ -1,0 +1,120 @@
+.admin-auth-loading,
+.admin-access-state {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink);
+}
+
+.admin-access-state h1,
+.admin-bulk-header h1 {
+  font-family: var(--font-display);
+  color: var(--ink);
+}
+
+.admin-access-state p,
+.admin-bulk-header p {
+  max-width: 560px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.admin-auth-brand {
+  color: var(--primary);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.admin-access-button {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.admin-access-button.primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+
+.admin-access-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary);
+  text-underline-offset: 3px;
+}
+
+.admin-spinner {
+  animation: admin-spin 1s linear infinite;
+}
+
+@keyframes admin-spin {
+  to { transform: rotate(360deg); }
+}
+
+.admin-bulk-page {
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+.admin-bulk-header {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 22px 16px 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.admin-kicker {
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.admin-bulk-header h1 {
+  margin: 5px 0;
+  font-size: clamp(23px, 4vw, 32px);
+}
+
+.admin-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .admin-bulk-header {
+    flex-direction: column;
+    padding: 18px 12px 4px;
+  }
+
+  .admin-bulk-actions {
+    width: 100%;
+  }
+
+  .admin-bulk-actions > * {
+    flex: 1;
+  }
+}

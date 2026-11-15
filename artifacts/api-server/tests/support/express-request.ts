@@ -4,14 +4,23 @@ import { Readable } from 'node:stream'
 
 // Exercise real Express parsing, serialization, status and binary responses
 // without importing API startup or opening an externally reachable server.
-export function expressRequest(app: Express, method: string, path: string, body?: unknown) {
+export function expressRequest(
+  app: Express,
+  method: string,
+  path: string,
+  body?: unknown,
+  extraHeaders: Record<string, string> = {},
+) {
   const encoded = body === undefined ? undefined : JSON.stringify(body)
   const req: any = Readable.from(encoded === undefined ? [] : [Buffer.from(encoded, 'utf8')])
   req.method = method
   req.url = path
-  req.headers = encoded === undefined ? {} : {
-    'content-type': 'application/json',
-    'content-length': String(Buffer.byteLength(encoded)),
+  req.headers = {
+    ...(encoded === undefined ? {} : {
+      'content-type': 'application/json',
+      'content-length': String(Buffer.byteLength(encoded)),
+    }),
+    ...extraHeaders,
   }
   req.socket = {}
   const res = new ServerResponse(req)

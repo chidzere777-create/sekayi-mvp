@@ -6,6 +6,7 @@ import BulkPhotoListing, { getDraftStatus } from '../src/components/market/BulkP
 
 const mocks = vi.hoisted(() => ({
   listAllSellers: vi.fn(),
+  listAllBulkListingSellers: vi.fn(),
   markBulkPhotoDraftsCleared: vi.fn(),
   publishBulkPhotoProduct: vi.fn(),
   saveBulkPhotoDraft: vi.fn(),
@@ -43,6 +44,7 @@ const makeFile = (name = 'item.jpg', type = 'image/jpeg', bytes = null) =>
 
 beforeEach(() => {
   mocks.listAllSellers.mockReset().mockResolvedValue([seller])
+  mocks.listAllBulkListingSellers.mockReset().mockResolvedValue([seller])
   mocks.markBulkPhotoDraftsCleared.mockReset().mockImplementation(async (ids, clearedAt) => {
     const cleared = []
     ids.forEach((id) => {
@@ -118,6 +120,50 @@ describe('Bulk photo listing drafts', () => {
     expect(within(screen.getByTestId('list-photo-drafts')).getAllByTestId(/^card-photo-draft-/)).toHaveLength(3)
   })
 
+  it('publishes at most 50 products per batch and keeps the remainder selected', async () => {
+    const saved = Array.from({ length: 52 }, (_, index) => ({
+      id: `ready-${index}`,
+      batchId: 'large-publish',
+      imageCount: 1,
+      fileNames: [`ready-${index}.jpg`],
+      name: `Product ${index}`,
+      description: 'Ready listing',
+      price: '10',
+      category: 'Home',
+      sellerId: 9,
+      publishedProductId: null,
+      state: 'draft',
+      lastError: '',
+    }))
+    saved.forEach((draft) => {
+      mocks.metadata.set(draft.id, draft)
+      mocks.photos.set(draft.id, [makeFile(draft.fileNames[0])])
+    })
+    mocks.getBulkPhotoDrafts.mockResolvedValue(saved)
+    mocks.publishBulkPhotoProduct.mockImplementation(async ({ bulkImportKey, product }) => ({
+      productId: Number(bulkImportKey.replace('ready-', '')) + 1000,
+      sellerId: product.sellerId,
+      name: product.name,
+      replayed: false,
+    }))
+    const user = userEvent.setup()
+
+    render(<BulkPhotoListing categories={categories} />)
+    await screen.findByTestId('card-photo-draft-ready-0')
+    await user.click(screen.getByTestId('button-select-ready'))
+    expect(screen.getByTestId('button-publish-selected').textContent).toContain('Publish 50 selected')
+
+    await user.click(screen.getByTestId('button-publish-selected'))
+    await waitFor(() => expect(mocks.publishBulkPhotoProduct).toHaveBeenCalledTimes(50), { timeout: 10000 })
+    expect(screen.getByTestId('total-published').textContent).toContain('50')
+    expect(screen.getByTestId('status-bulk-message').textContent).toContain('2 remain selected for the next batch')
+    expect(screen.getByTestId('button-publish-selected').textContent).toContain('Publish 2 selected')
+
+    await user.click(screen.getByTestId('button-publish-selected'))
+    await waitFor(() => expect(mocks.publishBulkPhotoProduct).toHaveBeenCalledTimes(52), { timeout: 10000 })
+    expect(screen.getByTestId('total-published').textContent).toContain('52')
+  })
+
   it('loads metadata for the full queue but photo blobs only for the visible page', async () => {
     const saved = Array.from({ length: 12 }, (_, index) => ({
       id: `saved-${index}`, batchId: 'old-batch', imageCount: 1,
@@ -190,7 +236,7 @@ describe('Bulk photo listing drafts', () => {
     }
     mocks.getBulkPhotoDrafts.mockResolvedValue([saved])
     mocks.photos.set(saved.id, [makeFile('persist.jpg')])
-    mocks.listAllSellers.mockResolvedValue([seller, sellerBeyondFirstPage])
+    mocks.listAllBulkListingSellers.mockResolvedValue([seller, sellerBeyondFirstPage])
     mocks.publishBulkPhotoProduct.mockResolvedValue({
       productId: 67,
       sellerId: sellerBeyondFirstPage.id,

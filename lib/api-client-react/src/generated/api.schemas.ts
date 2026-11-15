@@ -381,3 +381,15 @@ export const ListProductsPopular = {
   false: 'false',
 } as const;
 
+export type ListBulkListingSellersParams = {
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+

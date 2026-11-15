@@ -1,19 +1,64 @@
 import { Router, type IRouter } from "express";
-import { and, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import {
+  ListSellersQueryParams,
+  ListSellersResponse,
   PublishBulkPhotoProductBody,
   PublishBulkPhotoProductResponse,
 } from "@workspace/api-zod";
 import { db } from "@workspace/db";
 import { products, sellers } from "@workspace/db/schema";
 import { BulkPhotoValidationError, validateBulkPhotoDataUrl } from "../lib/bulkPhotoListing";
+import { requireBulkPhotoAdmin, requireSameOriginBulkPublish } from "../lib/bulkPhotoAdminAuth";
 
 const router: IRouter = Router();
 
 class BulkListingNotFoundError extends Error {}
 class BulkListingBadRequestError extends Error {}
 
-router.post("/bulk-listings/publish", async (req, res): Promise<void> => {
+router.use(requireBulkPhotoAdmin);
+
+router.get("/bulk-listings/sellers", async (req, res): Promise<void> => {
+  try {
+    const { limit, offset } = ListSellersQueryParams.parse(req.query);
+    const pageSize = limit ?? 20;
+    const start = offset ?? 0;
+    const [total] = await db.select({ count: count() }).from(sellers);
+    const rows = await db.select().from(sellers)
+      .orderBy(desc(sellers.createdAt), desc(sellers.id))
+      .limit(pageSize)
+      .offset(start);
+    const sellerIds = rows.map(({ id }) => id);
+    const productRows = sellerIds.length
+      ? await db.select({ sellerId: products.sellerId }).from(products)
+        .where(inArray(products.sellerId, sellerIds))
+      : [];
+    const productCounts = new Map<number, number>();
+    for (const { sellerId } of productRows) {
+      productCounts.set(sellerId, (productCounts.get(sellerId) ?? 0) + 1);
+    }
+    const response = ListSellersResponse.parse(rows.map((seller) => ({
+      id: seller.id,
+      name: seller.name,
+      location: seller.location,
+      product: seller.product,
+      productCount: productCounts.get(seller.id) ?? 0,
+    })));
+    res.set("X-Total-Count", String(total.count));
+    res.set("Cache-Control", "no-store");
+    res.json(response);
+  } catch (error) {
+    if (error instanceof Error && error.name === "ZodError") {
+      const issues = (error as Error & { issues?: { message: string }[] }).issues;
+      res.status(400).json({ error: issues?.map((issue) => issue.message).join("; ") || "Invalid seller-list request." });
+      return;
+    }
+    req.log.error({ err: error }, "Unable to list sellers for bulk photo management");
+    res.status(500).json({ error: "Unable to list sellers for bulk photo management." });
+  }
+});
+
+router.post("/bulk-listings/publish", requireSameOriginBulkPublish, async (req, res): Promise<void> => {
   try {
     const input = PublishBulkPhotoProductBody.parse(req.body);
     const product = input.product;

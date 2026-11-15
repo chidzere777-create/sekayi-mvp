@@ -6,8 +6,16 @@ const dbMock = vi.hoisted(() => ({
   select: vi.fn(),
   insert: vi.fn(),
 }));
+const clerkMock = vi.hoisted(() => ({
+  getAuth: vi.fn(),
+  getUser: vi.fn(),
+}));
 
 vi.mock("@workspace/db", () => ({ db: dbMock }));
+vi.mock("@clerk/express", () => ({
+  getAuth: (req: unknown) => clerkMock.getAuth(req),
+  clerkClient: { users: { getUser: (userId: string) => clerkMock.getUser(userId) } },
+}));
 
 import bulkListingsRouter from "../src/routes/bulkListings";
 
@@ -38,6 +46,11 @@ describe("bulk photo publish endpoint", () => {
   beforeEach(async () => {
     dbMock.select.mockReset();
     dbMock.insert.mockReset();
+    process.env.SEKAYI_ADMIN_EMAILS = "admin@example.com";
+    clerkMock.getAuth.mockReturnValue({ userId: "admin-user" });
+    clerkMock.getUser.mockResolvedValue({
+      emailAddresses: [{ emailAddress: "admin@example.com", verification: { status: "verified" } }],
+    });
     const app = express();
     app.use(express.json({ limit: "10mb" }));
     app.use((req: any, _res, next) => {
@@ -59,7 +72,7 @@ describe("bulk photo publish endpoint", () => {
   const send = (bulkImportKey: string, productName = "Photo listing", description = "Handmade listing") =>
     fetch(baseUrl, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", origin: new URL(baseUrl).origin },
       body: JSON.stringify({
         bulkImportKey,
         product: {
@@ -111,7 +124,7 @@ describe("bulk photo publish endpoint", () => {
     const badImage = `data:image/png;base64,${Buffer.from("not a png").toString("base64")}`;
     const response = await fetch(baseUrl, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", origin: new URL(baseUrl).origin },
       body: JSON.stringify({
         bulkImportKey: key,
         product: {

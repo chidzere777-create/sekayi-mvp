@@ -14,6 +14,7 @@ import './BulkPhotoListing.css'
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 const MAX_PHOTOS_PER_DRAFT = 3
 const CHUNK_SIZE = 50
+const MAX_PUBLISH_BATCH_SIZE = 50
 const PAGE_SIZE = 10
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp']
 const createId = () => crypto.randomUUID()
@@ -65,11 +66,11 @@ function PhotoPreview({ blob, alt, testId }) {
   return url ? <img src={url} alt={alt} data-testid={testId} /> : <div className="bp-skeleton" data-testid={testId} aria-label="Loading photo" />
 }
 
-export default function BulkPhotoListing({ initialSellerId = null, categories = [], onClose, onProductsPublished }) {
+export default function BulkPhotoListing({ initialSellerId = null, initialSellers = null, categories = [], onClose, onProductsPublished }) {
   const [drafts, setDrafts] = useState([])
   const [clearedPublishedCount, setClearedPublishedCount] = useState(0)
   const [selected, setSelected] = useState(() => new Set())
-  const [sellers, setSellers] = useState([])
+  const [sellers, setSellers] = useState(() => Array.isArray(initialSellers) ? initialSellers : [])
   const [loading, setLoading] = useState(true)
   const [sellerError, setSellerError] = useState('')
   const [page, setPage] = useState(0)
@@ -98,7 +99,7 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
 
   const loadSellers = useCallback(() => {
     setSellerError('')
-    marketplaceApi.listAllSellers().then(setSellers).catch((cause) => setSellerError(readableError(cause)))
+    marketplaceApi.listAllBulkListingSellers().then(setSellers).catch((cause) => setSellerError(readableError(cause)))
   }, [])
 
   useEffect(() => {
@@ -120,11 +121,15 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
         setError(`Could not restore this device's drafts. ${readableError(cause)}`)
         setLoading(false)
       })
-    marketplaceApi.listAllSellers()
-      .then((availableSellers) => { if (active) setSellers(availableSellers) })
-      .catch((cause) => { if (active) setSellerError(readableError(cause)) })
+    if (Array.isArray(initialSellers)) {
+      setSellers(initialSellers)
+    } else {
+      marketplaceApi.listAllBulkListingSellers()
+        .then((availableSellers) => { if (active) setSellers(availableSellers) })
+        .catch((cause) => { if (active) setSellerError(readableError(cause)) })
+    }
     return () => { active = false }
-  }, [])
+  }, [initialSellers])
 
   useLayoutEffect(() => {
     if (loading) return undefined
@@ -290,7 +295,8 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
     setError('')
     setMessage('')
     const successful = []
-    for (const original of readySelected) {
+    const batch = readySelected.slice(0, MAX_PUBLISH_BATCH_SIZE)
+    for (const original of batch) {
       const current = liveDrafts.current.find((draft) => draft.id === original.id) || original
       try {
         const seller = sellers.find((entry) => Number(entry.id) === Number(current.sellerId))
@@ -326,8 +332,11 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
       }
     }
     if (successful.length) onProductsPublished?.(successful)
-    const failedCount = readySelected.length - successful.length
-    setMessage(`${successful.length} published${failedCount ? ` · ${failedCount} need retry` : ''}.`)
+    const failedCount = batch.length - successful.length
+    const remainingCount = readySelected.length - batch.length
+    setMessage(
+      `${successful.length} published${failedCount ? ` · ${failedCount} need retry` : ''}${remainingCount ? ` · ${remainingCount} remain selected for the next batch` : ''}.`,
+    )
     setBusy(false)
   }
 
@@ -396,7 +405,7 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
     <Modal title="Bulk photo listing" onClose={() => { if (!busy) onClose?.() }} wide>
       <div className="bulk-photo" data-testid="bulk-photo-listing">
         <aside className="bp-security" role="note" data-testid="warning-preview-security">
-          Preview/development only. Seller IDs are not server-authenticated, so do not use this management tool with public production accounts.
+          Administrator-only publishing. Your drafts and photos stay in this browser on this device.
         </aside>
         <header className="bp-intro" data-testid="bulk-photo-intro">
           <div><span className="bp-kicker">SEKAYI · PREVIEW WORKFLOW</span><h2>From camera roll to listings.</h2><p>One first photo, one draft. Fill gaps at your pace; publish only when each row is ready.</p></div>
@@ -458,9 +467,9 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
         </section>
 
         <footer className="bp-confirm" data-testid="section-publish-confirm">
-          <p>Only selected, complete listings publish. Each row is sent separately; a retry keeps its original key.</p>
+          <p>Only selected, complete listings publish. Up to 50 are processed per batch; each retry keeps its original key.</p>
           <button type="button" className="bp-button primary" onClick={publishSelected} disabled={busy || readySelected.length === 0 || Boolean(sellerError)} data-testid="button-publish-selected">
-            {busy ? <><LoaderCircle size={15} /> Publishing…</> : <><Check size={15} /> Publish {readySelected.length} selected</>}
+            {busy ? <><LoaderCircle size={15} /> Publishing…</> : <><Check size={15} /> Publish {Math.min(readySelected.length, MAX_PUBLISH_BATCH_SIZE)} selected</>}
           </button>
         </footer>
       </div>

@@ -120,6 +120,7 @@ main { max-width: 1100px; margin: 0 auto; }
 .about-footer a:hover { text-decoration-thickness: 2px; }
 .about-footer-support { gap: 9px; }
 .about-footer-bottom { border-top: 1px solid var(--border); padding-top: 14px; font-size: 12px !important; }
+.about-footer-admin { justify-self: start; font-size: 12px; }
 .modal-overlay { display: grid; grid-template-columns: minmax(0, 1fr); place-items: end center; padding: 0; }
 .modal-panel { width: 100%; min-width: 0; max-width: 460px; max-height: 92dvh; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); border-radius: 22px 22px 0 0; border: 1px solid var(--border); }
 .modal-panel.wide { max-width: 620px; }

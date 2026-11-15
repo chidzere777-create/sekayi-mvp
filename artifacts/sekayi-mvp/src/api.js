@@ -6,6 +6,7 @@ async function request(path, options = {}, withTotal = false) {
       'Content-Type': 'application/json',
       ...(options.headers || {}),
     },
+    credentials: 'same-origin',
     ...options,
   })
 
@@ -75,6 +76,21 @@ export const marketplaceApi = {
     const all = []
     while (offset < total) {
       const page = await request(sellerQuery({ limit: pageSize, offset }), {}, true)
+      all.push(...page.items)
+      total = page.total
+      if (!page.items.length) break
+      offset += page.items.length
+    }
+    return all
+  },
+  listAllBulkListingSellers: async () => {
+    const pageSize = 50
+    let offset = 0
+    let total = Infinity
+    const all = []
+    while (offset < total) {
+      const query = new URLSearchParams({ limit: String(pageSize), offset: String(offset) })
+      const page = await request(`/bulk-listings/sellers?${query}`, {}, true)
       all.push(...page.items)
       total = page.total
       if (!page.items.length) break

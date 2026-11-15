@@ -30,6 +30,7 @@ import type {
   CartItemUpdate,
   Error,
   HealthStatus,
+  ListBulkListingSellersParams,
   ListProductsParams,
   ListSellersParams,
   NotFoundResponse,
@@ -1561,7 +1562,7 @@ export const getPublishBulkPhotoProductUrl = () => {
 }
 
 /**
- * Preview/development-only management endpoint. The bulk import UUID is stable across retries and unique in PostgreSQL.
+ * Administrator-only endpoint. The bulk import UUID is stable across retries and unique in PostgreSQL.
  * @summary Publish one completed bulk photo listing idempotently
  */
 export const publishBulkPhotoProduct = async (bulkPhotoPublishInput: BulkPhotoPublishInput, options?: Parameters<typeof customFetch>[1]): Promise<BulkPhotoPublishResult> => {
@@ -1595,7 +1596,7 @@ return customFetch<BulkPhotoPublishResult>(getPublishBulkPhotoProductUrl(),
 
 export const getPublishBulkPhotoProductMutationKey = () => ['publishBulkPhotoProduct'] as const;
 
-export const getPublishBulkPhotoProductMutationOptions = <TError = ErrorType<Error | NotFoundResponse>,
+export const getPublishBulkPhotoProductMutationOptions = <TError = ErrorType<Error>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishBulkPhotoProduct>>, TError,PublishBulkPhotoProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof publishBulkPhotoProduct>>, TError,PublishBulkPhotoProductMutationVariables, TContext> => {
 
@@ -1624,13 +1625,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PublishBulkPhotoProductMutationResult = NonNullable<Awaited<ReturnType<typeof publishBulkPhotoProduct>>>
     export type PublishBulkPhotoProductMutationBody = BodyType<BulkPhotoPublishInput>
-    export type PublishBulkPhotoProductMutationError = ErrorType<Error | NotFoundResponse>
+    export type PublishBulkPhotoProductMutationError = ErrorType<Error>
     export type PublishBulkPhotoProductMutationVariables = {data: BodyType<BulkPhotoPublishInput>}
 
     /**
  * @summary Publish one completed bulk photo listing idempotently
  */
-export const usePublishBulkPhotoProduct = <TError = ErrorType<Error | NotFoundResponse>,
+export const usePublishBulkPhotoProduct = <TError = ErrorType<Error>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishBulkPhotoProduct>>, TError,PublishBulkPhotoProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof publishBulkPhotoProduct>>,
@@ -1640,6 +1641,90 @@ export const usePublishBulkPhotoProduct = <TError = ErrorType<Error | NotFoundRe
       > => {
       return useMutation(getPublishBulkPhotoProductMutationOptions(options));
     }
+
+export const getListBulkListingSellersUrl = (params?: ListBulkListingSellersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/bulk-listings/sellers?${stringifiedParams}` : `/api/bulk-listings/sellers`
+}
+
+/**
+ * @summary List sellers for authorized bulk photo management
+ */
+export const listBulkListingSellers = async (params?: ListBulkListingSellersParams, options?: Parameters<typeof customFetch>[1]): Promise<PublicSellerShop[]> => {
+
+  return customFetch<PublicSellerShop[]>(getListBulkListingSellersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBulkListingSellersQueryKey = (params?: ListBulkListingSellersParams,) => {
+    return [
+    `/api/bulk-listings/sellers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListBulkListingSellersQueryOptions = <TData = Awaited<ReturnType<typeof listBulkListingSellers>>, TError = ErrorType<Error | NotFoundResponse>>(params?: ListBulkListingSellersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBulkListingSellers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBulkListingSellersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBulkListingSellers>>> = ({ signal }) => listBulkListingSellers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBulkListingSellers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListBulkListingSellersQueryResult = NonNullable<Awaited<ReturnType<typeof listBulkListingSellers>>>
+export type ListBulkListingSellersQueryError = ErrorType<Error | NotFoundResponse>
+
+
+/**
+ * @summary List sellers for authorized bulk photo management
+ */
+
+export function useListBulkListingSellers<TData = Awaited<ReturnType<typeof listBulkListingSellers>>, TError = ErrorType<Error | NotFoundResponse>>(
+ params?: ListBulkListingSellersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBulkListingSellers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListBulkListingSellersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetProductImageUrl = (productId: number,) => {
 

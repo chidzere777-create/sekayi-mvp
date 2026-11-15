@@ -383,7 +383,9 @@ paths:
       operationId: publishBulkPhotoProduct
       tags: [products]
       summary: Publish one completed bulk photo listing idempotently
-      description: Preview/development-only management endpoint. The bulk import UUID is stable across retries and unique in PostgreSQL.
+      description: Administrator-only endpoint. The bulk import UUID is stable across retries and unique in PostgreSQL.
+      security:
+        - ClerkSession: []
       requestBody:
         required: true
         content:
@@ -405,6 +407,63 @@ paths:
                 $ref: "#/components/schemas/BulkPhotoPublishResult"
         "400":
           description: The listing details or images are invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Administrator sign-in is required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The authenticated account is not an authorized administrator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /bulk-listings/sellers:
+    get:
+      operationId: listBulkListingSellers
+      tags: [sellers]
+      summary: List sellers for authorized bulk photo management
+      security:
+        - ClerkSession: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Sellers available for product assignment
+          headers:
+            X-Total-Count:
+              description: Number of sellers before pagination.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicSellerShop"
+        "401":
+          description: Administrator sign-in is required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The authenticated account is not an authorized administrator
           content:
             application/json:
               schema:
@@ -636,6 +695,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/Order"
 components:
+  securitySchemes:
+    ClerkSession:
+      type: apiKey
+      in: cookie
+      name: __session
   parameters:
     SellerId:
       in: path

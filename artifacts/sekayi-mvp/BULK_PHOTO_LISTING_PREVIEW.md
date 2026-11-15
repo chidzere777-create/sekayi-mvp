@@ -1,10 +1,12 @@
-# Bulk Photo Listing — Preview only
+# Bulk Photo Listing — Administrator workflow
 
-Bulk Photo Listing is a management workflow available only in the Sekayi development/Preview build. The production frontend does not show its entry point, and the API mounts its publish route only when `NODE_ENV=development`.
+Bulk Photo Listing is available from the dedicated administrator page. Its seller-list and publish API routes require a valid Clerk session and a verified email included in the server-side `SEKAYI_ADMIN_EMAILS` allowlist. The API denies access when the allowlist is empty or verification fails. Frontend visibility is only a convenience; server authorization is enforced for every bulk route.
 
-## Important access limitation
+## Administrator setup
 
-Sekayi currently uses seller IDs without server-side seller authentication. This workflow lets its operator choose an existing seller, but the API cannot prove that the operator owns or is authorized to manage that seller. Keep this feature restricted to trusted Preview/development access. Do not expose it to public production users or treat it as a seller-authenticated workflow.
+The administrator account signs in through Clerk. Development and production use separate Clerk identity environments, so the authorized email must be verified in each environment where the feature will be used. Set the comma-separated administrator allowlist only in server-side configuration; never put it in frontend code. Seller assignment is administrator-managed and does not establish seller authentication or change the existing seller dashboard's ownership model.
+
+The production API continues to use the existing shared `@workspace/db` client and its `DATABASE_URL`; there is no separate bulk-listing database connection. A publish request inserts into the existing products table under the selected seller. This code change does not run a migration or write production data.
 
 ## Draft storage
 
@@ -12,9 +14,9 @@ Unpublished cards and their photos are saved in IndexedDB in the current browser
 
 Each accepted image begins a separate draft. Batches are committed to IndexedDB in groups of at most 50. A later storage failure does not remove previously committed groups. A draft is marked **Ready to Publish** only after its required product information is complete. Publishing is one product at a time; failures remain retryable and reuse the original UUID key.
 
-## Database migration gate
+## Existing database key
 
-Publishing requires a nullable unique key on `products`. The source migration is:
+Idempotent publishing uses the nullable unique key on `products`. The additive migration source is:
 
 ```sql
 BEGIN;
@@ -31,4 +33,8 @@ COMMIT;
 
 This is additive: existing products receive `NULL` in the new column, and the partial unique index applies only to non-null keys. It does not update or delete product rows, and it does not touch sellers, buyers, riders, orders, carts, or other tables.
 
-The migration file is a proposal only. It must not be applied until the operator verifies that the target is the isolated development database and approves that exact target. Never run it against production.
+This change does not apply or rerun that migration. Existing records are not updated or deleted by the authentication implementation.
+
+## Image storage note
+
+The existing publisher stores image data URLs in the product image fields in PostgreSQL rather than a separate object-storage service. The existing limit remains three images of at most 2 MB each. Large imports can therefore consume substantial database storage; moving images to object storage would be a separate change.

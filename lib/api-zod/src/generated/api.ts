@@ -478,7 +478,7 @@ export const CreateProductResponse = zod.object({
 
 
 /**
- * Preview/development-only management endpoint. The bulk import UUID is stable across retries and unique in PostgreSQL.
+ * Administrator-only endpoint. The bulk import UUID is stable across retries and unique in PostgreSQL.
  * @summary Publish one completed bulk photo listing idempotently
  */
 
@@ -521,6 +521,30 @@ export const PublishBulkPhotoProductResponse = zod.object({
   "name": zod.string(),
   "replayed": zod.boolean()
 })
+
+
+/**
+ * @summary List sellers for authorized bulk photo management
+ */
+export const listBulkListingSellersQueryLimitMax = 50;
+
+export const listBulkListingSellersQueryOffsetMin = 0;
+
+
+
+export const ListBulkListingSellersQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(1).max(listBulkListingSellersQueryLimitMax).optional(),
+  "offset": zod.coerce.number().int().min(listBulkListingSellersQueryOffsetMin).optional()
+})
+
+export const ListBulkListingSellersResponseItem = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "location": zod.string(),
+  "product": zod.string().describe('Optional seller-provided shop description from the existing profile field.'),
+  "productCount": zod.number().int()
+})
+export const ListBulkListingSellersResponse = zod.array(ListBulkListingSellersResponseItem)
 
 
 /**

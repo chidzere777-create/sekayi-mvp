@@ -1,9 +1,25 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import { expressRequest } from "./support/express-request";
 import bulkListingsRouter from "../src/routes/bulkListings";
+
+const clerkMock = vi.hoisted(() => ({
+  getUser: vi.fn(),
+}));
+vi.mock("@clerk/express", () => ({
+  getAuth: () => ({ userId: "isolated-postgres-admin" }),
+  clerkClient: { users: { getUser: (userId: string) => clerkMock.getUser(userId) } },
+}));
+
+process.env.SEKAYI_ADMIN_EMAILS = "test-admin@example.com";
+clerkMock.getUser.mockResolvedValue({
+  emailAddresses: [{
+    emailAddress: "test-admin@example.com",
+    verification: { status: "verified" },
+  }],
+});
 
 const app = express();
 app.use(express.json({ limit: "10mb" }));
@@ -18,7 +34,10 @@ const pngDataUrl = `data:image/png;base64,${Buffer.from([
 ]).toString("base64")}`;
 const invalidPngDataUrl = `data:image/png;base64,${Buffer.from("not png bytes").toString("base64")}`;
 const request = (body: unknown) =>
-  expressRequest(app, "POST", "/api/bulk-listings/publish", body);
+  expressRequest(app, "POST", "/api/bulk-listings/publish", body, {
+    host: "test.local",
+    origin: "http://test.local",
+  });
 const keys: string[] = [];
 let sellerId: number | undefined;
 

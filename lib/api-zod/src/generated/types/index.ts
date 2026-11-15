@@ -19,6 +19,7 @@ export * from './cartItemUpdate';
 export * from './cartStatus';
 export * from './error';
 export * from './healthStatus';
+export * from './listBulkListingSellersParams';
 export * from './listProductsParams';
 export * from './listProductsPopular';
 export * from './listSellersParams';

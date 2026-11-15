@@ -501,13 +501,13 @@ async function dashboard(user) {
   return dialog
 }
 
-describe('Preview-only seller Bulk Photo Listing entry point', () => {
-  it('opens the photo listing tool from the existing seller dashboard', async () => {
+describe('administrator Bulk Photo Listing entry point', () => {
+  it('links from the seller dashboard to the protected administrator route', async () => {
     const user = userEvent.setup()
     const dashboardDialog = await dashboard(user)
-    await user.click(within(dashboardDialog).getByTestId('button-open-bulk-photo-listing'))
-    expect(await screen.findByRole('dialog', { name: 'Bulk photo listing' })).toBeTruthy()
-    expect(screen.getByTestId('text-local-storage-note').textContent).toContain('this device')
+    const link = within(dashboardDialog).getByTestId('button-open-bulk-photo-listing')
+    expect(link.tagName).toBe('A')
+    expect(link.getAttribute('href')).toBe('/admin/bulk-listings')
   })
 })
 

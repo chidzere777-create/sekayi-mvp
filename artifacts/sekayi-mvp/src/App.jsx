@@ -14,7 +14,6 @@ import Modal from './components/market/Modal.jsx'
 import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './components/market/ProductCard.jsx'
 import ShopCard from './components/market/ShopCard.jsx'
 import StorefrontPage from './components/market/StorefrontPage.jsx'
-import BulkPhotoListing from './components/market/BulkPhotoListing.jsx'
 import {
   Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
   Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
@@ -22,7 +21,7 @@ import {
 } from 'lucide-react'
 
 const PAGE_SIZE = 20
-const CATEGORIES = [
+export const CATEGORIES = [
   ['All', 'All Products', LayoutGrid],
   ['Groceries', 'Groceries', ShoppingBasket],
   ['Food', 'Food', UtensilsCrossed],
@@ -208,7 +207,6 @@ function App() {
   const [sellerProducts, setSellerProducts] = useState([])
   const [sellerProductsLoading, setSellerProductsLoading] = useState(false)
   const [sellerProductsError, setSellerProductsError] = useState('')
-  const [showBulkPhotoListing, setShowBulkPhotoListing] = useState(false)
   const [sellerReload, setSellerReload] = useState(0)
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT)
   const [productFormError, setProductFormError] = useState('')
@@ -1375,6 +1373,7 @@ function App() {
           </section>
 
           <p className="about-footer-bottom">© {new Date().getFullYear()} Sekayi</p>
+          <a className="about-footer-admin" href={`${import.meta.env.BASE_URL}admin/bulk-listings`}>Administrator access</a>
         </div>
       </footer>
 
@@ -1589,12 +1588,11 @@ function App() {
           <div className="section-title"><h3>My Products</h3>
             <div className="btn-row">
               {import.meta.env.DEV && (
-                <button
-                  type="button"
+                <a
                   className="btn"
-                  onClick={() => { setShowSellerDashboard(false); setShowBulkPhotoListing(true) }}
+                  href={`${import.meta.env.BASE_URL}admin/bulk-listings`}
                   data-testid="button-open-bulk-photo-listing"
-                ><Boxes size={16} /> Bulk Photo Listing</button>
+                ><Boxes size={16} /> Bulk Photo Listing</a>
               )}
               <button type="button" className="btn primary" onClick={openAddProduct}><Plus size={16} /> Add Product</button>
             </div>
@@ -1683,20 +1681,6 @@ function App() {
             {productBusy === 'saving' ? 'Saving…' : productBusy === 'reading' ? 'Reading photos…' : editingProductId ? 'Save Changes' : 'Publish Product'}
           </button>
         </Modal>
-      )}
-
-      {showBulkPhotoListing && import.meta.env.DEV && seller && (
-        <BulkPhotoListing
-          initialSellerId={Number(seller.id)}
-          categories={CATEGORIES.slice(1).map(([category]) => category)}
-          onClose={() => { setShowBulkPhotoListing(false); setShowSellerDashboard(true) }}
-          onProductsPublished={(results) => {
-            if (results.some((result) => Number(result.sellerId) === Number(seller.id))) {
-              setSellerReload((key) => key + 1)
-            }
-            refreshCatalogue()
-          }}
-        />
       )}
 
       {showCart && (
