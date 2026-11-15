@@ -1,4 +1,4 @@
-import { MapPin, Package } from 'lucide-react'
+import { MapPin, Package, Share2 } from 'lucide-react'
 import { productImageSrc } from '../../api.js'
 
 export const usableImage = (src) =>
@@ -22,20 +22,30 @@ export function Thumb({ product, className = '', eager = false }) {
   )
 }
 
-export default function ProductCard({ product, onOpen }) {
+export default function ProductCard({ product, onOpen, onShare }) {
   return (
-    <button type="button" data-testid={`product-card-${product.id}`} className="product-card" onClick={() => onOpen(product)}>
-      <Thumb product={product} />
-      <div className="card-body">
-        <h4 title={product.name}>{product.name}</h4>
-        <span className="card-price">{money(product.price)}</span>
-        <p className="card-loc">
-          <MapPin size={12} aria-hidden="true" />
-          <span>{product.seller?.location || product.details || product.location}</span>
-        </p>
-        {product.seller?.name && <p className="card-seller">{product.seller.name}</p>}
-      </div>
-    </button>
+    <article className="product-card-shell">
+      <button type="button" data-testid={`product-card-${product.id}`} className="product-card" onClick={() => onOpen(product)}>
+        <Thumb product={product} />
+        <div className="card-body">
+          <h4 title={product.name}>{product.name}</h4>
+          <span className="card-price">{money(product.price)}</span>
+          <p className="card-loc">
+            <MapPin size={12} aria-hidden="true" />
+            <span>{product.seller?.location || product.details || product.location}</span>
+          </p>
+          {product.seller?.name && <p className="card-seller">{product.seller.name}</p>}
+        </div>
+      </button>
+      <button
+        type="button"
+        className="product-share-button"
+        aria-label={`Share ${product.name}`}
+        onClick={() => onShare(product)}
+      >
+        <Share2 size={18} aria-hidden="true" />
+      </button>
+    </article>
   )
 }
 

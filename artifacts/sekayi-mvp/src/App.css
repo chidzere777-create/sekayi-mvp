@@ -37,8 +37,11 @@ main { max-width: 1100px; margin: 0 auto; }
 .danger-text { color: var(--danger); }
 .result-count { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
 .products { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.product-card { display: flex; flex-direction: column; text-align: left; padding: 8px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); min-width: 0; overflow: hidden; transition: transform .15s, box-shadow .15s; }
+.product-card-shell { position: relative; min-width: 0; }
+.product-card { display: flex; flex-direction: column; text-align: left; padding: 8px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); min-width: 0; width: 100%; height: 100%; overflow: hidden; transition: transform .15s, box-shadow .15s; }
 .product-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.product-share-button { position: absolute; z-index: 1; top: 14px; right: 14px; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.product-share-button:hover, .product-share-button:focus-visible { background: var(--surface-2); outline: 2px solid var(--primary); outline-offset: 1px; }
 .thumb { aspect-ratio: 1 / 1; width: 100%; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); border-radius: 11px; overflow: hidden; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb.mini { width: 64px; height: 64px; aspect-ratio: auto; flex: none; }
@@ -106,6 +109,11 @@ main { max-width: 1100px; margin: 0 auto; }
 .detail-image img { width: 100%; max-height: 320px; object-fit: contain; cursor: zoom-in; display: block; }
 .photo-navigation { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); padding: 3px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
 .detail-name { font-size: 22px; overflow-wrap: anywhere; }
+.share-product-summary { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px; border-radius: 14px; background: var(--surface-2); }
+.share-product-summary > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.share-product-summary strong { font-size: 15px; }
+.share-product-summary span { color: var(--primary); font-weight: 700; }
+.share-product-summary small { color: var(--muted); }
 .detail-price { font-family: var(--font-display); font-size: 24px; font-weight: 800; color: var(--primary); }
 .detail-desc { overflow-wrap: anywhere; line-height: 1.5; }
 .my-product, .cart-item { display: flex; gap: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }

@@ -15,7 +15,7 @@ import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './compone
 import {
   Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
   Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
-  Sun, Trash2, Trees, User, UtensilsCrossed, X, ZoomIn, ZoomOut, ArrowLeft,
+  Share2, Sun, Trash2, Trees, User, UtensilsCrossed, X, ZoomIn, ZoomOut, ArrowLeft,
 } from 'lucide-react'
 
 const PAGE_SIZE = 20
@@ -35,6 +35,21 @@ const CATEGORIES = [
 const EMPTY_PRODUCT = { name: '', price: '', category: '', description: '', location: '', image: '', images: [] }
 const EMPTY_RIDER = { name: '', whatsapp: '', location: '', vehicle: '' }
 const EMPTY_PERSON = { name: '', whatsapp: '', location: '' }
+
+const productShareUrl = (productId) => {
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.hash = ''
+  url.searchParams.set('product', String(productId))
+  return url.toString()
+}
+
+const productIdFromLocation = () => {
+  const rawId = new URL(window.location.href).searchParams.get('product')
+  if (!rawId || !/^[1-9]\d*$/.test(rawId)) return null
+  const id = Number(rawId)
+  return Number.isSafeInteger(id) ? id : null
+}
 
 const readStoredJson = (key, fallback) => {
   try {
@@ -118,6 +133,10 @@ function App() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0)
+  const [shareProduct, setShareProduct] = useState(null)
+  const [shareCopied, setShareCopied] = useState(false)
+  const [shareError, setShareError] = useState('')
+  const originalMetadataRef = useRef(null)
 
   const [showSellerForm, setShowSellerForm] = useState(false)
   const [showSellerDashboard, setShowSellerDashboard] = useState(false)
@@ -399,15 +418,172 @@ function App() {
       .finally(() => { if (requestId === detailRequestRef.current) setDetailLoading(false) })
   }, [])
 
+  useEffect(() => {
+    const readProductFromLocation = () => {
+      const productId = productIdFromLocation()
+      if (productId) {
+        openProduct({ id: productId })
+      } else {
+        detailRequestRef.current += 1
+        setSelectedProduct(null)
+        setDetailLoading(false)
+        setDetailError('')
+      }
+    }
+    readProductFromLocation()
+    window.addEventListener('popstate', readProductFromLocation)
+    return () => window.removeEventListener('popstate', readProductFromLocation)
+  }, [openProduct])
+
+  useEffect(() => {
+    const canonical = document.querySelector('link[rel="canonical"]')
+    if (!originalMetadataRef.current) {
+      originalMetadataRef.current = {
+        title: document.title,
+        canonical: canonical?.getAttribute('href') || '',
+        metas: Object.fromEntries([
+          'og:title', 'og:description', 'og:url', 'og:image', 'og:image:alt',
+          'twitter:title', 'twitter:description', 'twitter:image',
+        ].map((key) => [key, document.querySelector(`meta[property="${key}"], meta[name="${key}"]`)?.getAttribute('content') || ''])),
+      }
+    }
+
+    const defaults = originalMetadataRef.current
+    if (!selectedProduct) {
+      document.title = defaults.title
+      if (canonical && defaults.canonical) canonical.setAttribute('href', defaults.canonical)
+      for (const [key, value] of Object.entries(defaults.metas)) {
+        const meta = document.querySelector(`meta[property="${key}"], meta[name="${key}"]`)
+        if (meta && value) meta.setAttribute('content', value)
+      }
+      return
+    }
+
+    const title = `${selectedProduct.name || 'Product'} | Sekayi`
+    const description = `Discover ${selectedProduct.name || 'this product'} for ${money(selectedProduct.price)} on Sekayi, Zimbabwe's local marketplace.`
+    const url = productShareUrl(selectedProduct.id)
+    const image = new URL(`/api/products/${selectedProduct.id}/image`, window.location.origin).toString()
+    document.title = title
+    if (canonical) canonical.setAttribute('href', url)
+    const values = {
+      'og:title': title,
+      'og:description': description,
+      'og:url': url,
+      'og:image': image,
+      'og:image:alt': selectedProduct.name || 'Product on Sekayi',
+      'twitter:title': title,
+      'twitter:description': description,
+      'twitter:image': image,
+    }
+    for (const [key, value] of Object.entries(values)) {
+      const meta = document.querySelector(`meta[property="${key}"], meta[name="${key}"]`)
+      if (meta) meta.setAttribute('content', value)
+    }
+  }, [selectedProduct])
+
+  useEffect(() => () => {
+    const defaults = originalMetadataRef.current
+    if (!defaults) return
+    document.title = defaults.title
+    const canonical = document.querySelector('link[rel="canonical"]')
+    if (canonical && defaults.canonical) canonical.setAttribute('href', defaults.canonical)
+    for (const [key, value] of Object.entries(defaults.metas)) {
+      const meta = document.querySelector(`meta[property="${key}"], meta[name="${key}"]`)
+      if (meta && value) meta.setAttribute('content', value)
+    }
+  }, [])
+
   const viewProduct = (product) => {
     trackEvent('product_viewed', { category: product.category })
+    if (productIdFromLocation() !== Number(product.id)) {
+      window.history.pushState({ sekayiProductId: product.id }, '', productShareUrl(product.id))
+    }
     openProduct(product)
   }
 
   const closeProduct = useCallback(() => {
     detailRequestRef.current += 1
     setSelectedProduct(null)
+    if (productIdFromLocation()) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('product')
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    }
   }, [])
+
+  const beginProductShare = (product) => {
+    setShareProduct(product)
+    setShareCopied(false)
+    setShareError('')
+  }
+
+  const shareMessage = (product) =>
+    `${product.name} — ${money(product.price)} on Sekayi\n${productShareUrl(product.id)}`
+
+  const shareWithDevice = async () => {
+    if (!shareProduct || typeof navigator.share !== 'function') {
+      setShareError('Device sharing is unavailable in this browser. Use WhatsApp or copy the link.')
+      return
+    }
+    const data = {
+      title: `${shareProduct.name} | Sekayi`,
+      text: `${shareProduct.name} — ${money(shareProduct.price)} on Sekayi`,
+      url: productShareUrl(shareProduct.id),
+    }
+    try {
+      if (typeof navigator.canShare === 'function' && typeof File !== 'undefined') {
+        try {
+          const imageSource = shareProduct.imageUrl
+            ? productImageSrc(shareProduct)
+            : usableImage(shareProduct.image) ? shareProduct.image : ''
+          if (imageSource) {
+            const response = await fetch(imageSource)
+            if (response.ok) {
+              const blob = await response.blob()
+              if (blob.type.startsWith('image/')) {
+                const file = new File([blob], `sekayi-product-${shareProduct.id}`, { type: blob.type })
+                if (navigator.canShare({ files: [file] })) data.files = [file]
+              }
+            }
+          }
+        } catch {
+          // Sharing the product link and text remains available if image sharing is not.
+        }
+      }
+      await navigator.share(data)
+      setShareError('')
+    } catch (error) {
+      if (error?.name !== 'AbortError') {
+        setShareError('Unable to open device sharing. You can still use WhatsApp or copy the link.')
+      }
+    }
+  }
+
+  const copyProductLink = async () => {
+    if (!shareProduct) return
+    const url = productShareUrl(shareProduct.id)
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
+      } else {
+        const field = document.createElement('textarea')
+        field.value = url
+        field.setAttribute('readonly', '')
+        field.style.position = 'fixed'
+        field.style.opacity = '0'
+        document.body.appendChild(field)
+        field.select()
+        const copied = document.execCommand?.('copy')
+        field.remove()
+        if (!copied) throw new Error('Copy is unavailable')
+      }
+      setShareCopied(true)
+      setShareError('')
+    } catch {
+      setShareCopied(false)
+      setShareError('Copy is unavailable here. Select and copy the product link below.')
+    }
+  }
 
   const openImage = (image) => {
     setImageZoom(1)
@@ -882,7 +1058,7 @@ function App() {
             popularLoading ? <CardSkeletons count={6} /> :
             popularError ? <StateBox title="Could not load products" text={popularError} action="Try again" onAction={refreshCatalogue} /> :
             popular.length === 0 ? <StateBox title="No products yet" text="Sellers will list products here soon." /> :
-            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} />)}</div>
+            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} />)}</div>
           ) : showCatLoading ? <CardSkeletons count={6} /> :
             catError ? <StateBox title="Could not load products" text={catError} action="Try again" onAction={refreshCatalogue} /> :
             catItems.length === 0 ? (
@@ -896,7 +1072,7 @@ function App() {
             ) : (
               <>
                 <p className="result-count">{catTotal} product{catTotal === 1 ? '' : 's'}</p>
-                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} />)}</div>
+                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} />)}</div>
                 {totalPages > 1 && (
                   <div className="pager">
                     <button type="button" className="btn" disabled={page === 0} onClick={() => { setPage((n) => n - 1); window.scrollTo({ top: 0 }) }}><ChevronLeft size={16} /> Previous</button>
@@ -992,7 +1168,42 @@ function App() {
           <div className="btn-row stack">
                 <button type="button" className="btn primary block" disabled={orderBusy} onClick={addToCart}><ShoppingCart size={18} /> Add to Cart</button>
             <button type="button" className="btn block" onClick={contactSeller}><MessageCircle size={18} /> Contact Seller</button>
+            <button type="button" className="btn block" onClick={() => beginProductShare(selectedProduct)}><Share2 size={18} /> Share Product</button>
           </div>
+        </Modal>
+      )}
+
+      {shareProduct && (
+        <Modal title="Share product" onClose={() => setShareProduct(null)}>
+          <div className="share-product-summary">
+            <Thumb product={shareProduct} className="mini" />
+            <div>
+              <strong>{shareProduct.name}</strong>
+              <span>{money(shareProduct.price)}</span>
+              <small>Sekayi · Zimbabwe</small>
+            </div>
+          </div>
+          {typeof navigator.share === 'function' ? (
+            <button type="button" className="btn primary block" onClick={shareWithDevice}>
+              <Share2 size={18} /> Share using your device
+            </button>
+          ) : (
+            <p className="muted" role="status">Device sharing is not supported here. Use WhatsApp or copy the link.</p>
+          )}
+          <a
+            className="btn block"
+            href={`https://wa.me/?text=${encodeURIComponent(shareMessage(shareProduct))}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageCircle size={18} /> Share on WhatsApp
+          </a>
+          <Field label="Product link">
+            <input aria-label="Product link" type="url" readOnly value={productShareUrl(shareProduct.id)} onFocus={(event) => event.currentTarget.select()} />
+          </Field>
+          <button type="button" className="btn block" onClick={copyProductLink}>Copy link</button>
+          {shareCopied && <p className="muted" role="status">Product link copied.</p>}
+          {shareError && <p className="form-error" role="status">{shareError}</p>}
         </Modal>
       )}
 

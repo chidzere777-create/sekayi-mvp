@@ -7,7 +7,7 @@ import { marketplaceApi, productImageSrc } from '../src/api.js'
 import { Thumb } from '../src/components/market/ProductCard.jsx'
 import { lightweight, makeProducts, photos, seller } from '../../../tests/fixtures/catalogue.mjs'
 
-let products, requests, pendingDetail, detailFailure
+let products, requests, pendingDetail, detailFailure, navigatorDescriptors
 const respond = (body, status = 200, headers = {}) =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers }))
 
@@ -16,6 +16,8 @@ beforeEach(() => {
   requests = []
   pendingDetail = null
   detailFailure = false
+  navigatorDescriptors = new Map(['clipboard', 'share', 'canShare'].map((key) =>
+    [key, Object.getOwnPropertyDescriptor(navigator, key)]))
   localStorage.clear()
   vi.stubGlobal('alert', vi.fn())
   vi.stubGlobal('scrollTo', vi.fn())
@@ -67,12 +69,23 @@ beforeEach(() => {
         return respond({ ...p, seller })
       }
     }
+    if (/^\/products\/\d+\/image$/.test(path)) {
+      return Promise.resolve(new Response(new Blob(['synthetic-image'], { type: 'image/png' }), {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      }))
+    }
     throw new Error(`Unexpected isolated test request: ${method} ${path}`)
   }))
 })
 
 afterEach(() => {
   cleanup()
+  window.history.replaceState({}, '', '/')
+  for (const [key, descriptor] of navigatorDescriptors) {
+    if (descriptor) Object.defineProperty(navigator, key, descriptor)
+    else delete navigator[key]
+  }
   delete window.umami
   vi.unstubAllGlobals()
 })
@@ -200,6 +213,73 @@ describe('catalogue rendered by the real App and API client', () => {
     await user.click(screen.getByRole('button', { name: 'Garden & Outdoor', exact: true }))
     expect(await screen.findByText('No products in this category yet')).toBeTruthy()
   })
+
+  it('shares a product from its card without opening product details', async () => {
+    const user = userEvent.setup()
+    const product = products[86]
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    render(<App />)
+    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+
+    await user.click(screen.getByRole('button', { name: `Share ${product.name}` }))
+    const shareDialog = await screen.findByRole('dialog', { name: 'Share product' })
+    expect(screen.queryByRole('dialog', { name: 'Product', exact: true })).toBeNull()
+    expect(within(shareDialog).getByText(product.name)).toBeTruthy()
+    expect(within(shareDialog).getByText('$25.00')).toBeTruthy()
+    expect(requests.some((request) => request.path === `/products/${product.id}`)).toBe(false)
+
+    const whatsapp = within(shareDialog).getByRole('link', { name: /Share on WhatsApp/ })
+    const whatsappText = new URL(whatsapp.href).searchParams.get('text')
+    expect(whatsapp.href).toContain('https://wa.me/?text=')
+    expect(whatsappText).toContain(product.name)
+    expect(whatsappText).toContain('$25.00 on Sekayi')
+    expect(whatsappText).toContain(`?product=${product.id}`)
+
+    await user.click(within(shareDialog).getByRole('button', { name: 'Copy link' }))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?product=${product.id}`)
+    expect(within(shareDialog).getByText('Product link copied.')).toBeTruthy()
+  })
+
+  it('offers native device sharing with the selected product image when supported', async () => {
+    const user = userEvent.setup()
+    const share = vi.fn().mockResolvedValue(undefined)
+    const canShare = vi.fn(({ files }) => Array.isArray(files) && files.length === 1)
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: canShare })
+    render(<App />)
+    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    const product = products[86]
+
+    await user.click(screen.getByRole('button', { name: `Share ${product.name}` }))
+    const shareDialog = await screen.findByRole('dialog', { name: 'Share product' })
+    await user.click(within(shareDialog).getByRole('button', { name: 'Share using your device' }))
+
+    await waitFor(() => expect(share).toHaveBeenCalledOnce())
+    expect(share.mock.calls[0][0]).toMatchObject({
+      title: `${product.name} | Sekayi`,
+      text: `${product.name} — $25.00 on Sekayi`,
+      url: `${window.location.origin}/?product=${product.id}`,
+    })
+    expect(share.mock.calls[0][0].files[0].type).toBe('image/png')
+  })
+
+  it.each([1, 2])('opens product %s from its shared URL and keeps the ID after loading', async (productId) => {
+    window.history.replaceState({}, '', `/?product=${productId}`)
+    const user = userEvent.setup()
+    render(<App />)
+    const dialog = await screen.findByRole('dialog', { name: 'Product', exact: true })
+    await waitFor(() => expect(within(dialog).getByRole('heading', { name: products[productId - 1].name })).toBeTruthy())
+    expect(requests.some((request) => request.path === `/products/${productId}` && request.method === 'GET')).toBe(true)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Share Product' }))
+    const shareDialog = await screen.findByRole('dialog', { name: 'Share product' })
+    expect(within(shareDialog).getByLabelText('Product link').value)
+      .toBe(`${window.location.origin}/?product=${productId}`)
+  })
   it('requests and renders exactly 20 homepage selections, not the entire inventory', async () => {
     render(<App />)
     await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
@@ -248,12 +328,15 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(within(card).getByRole('img').getAttribute('src')).toBe('/api/products/87/image?v=1')
     await user.click(card)
     const dialog = await screen.findByRole('dialog', { name: 'Product', exact: true })
+    expect(new URL(window.location.href).searchParams.get('product')).toBe('87')
     await within(dialog).findByText('Photo 1 of 3')
     for (let index = 0; index < 3; index++) {
       expect(within(dialog).getByRole('img').getAttribute('src')).toBe(photos[index])
       await user.click(within(dialog).getByRole('button', { name: 'Next photo' }))
     }
     expect(requests.some((r) => r.path === '/products/87' && r.method === 'GET')).toBe(true)
+    await user.click(within(dialog).getByRole('button', { name: 'Close', exact: true }))
+    expect(new URL(window.location.href).searchParams.has('product')).toBe(false)
   })
 })
 
