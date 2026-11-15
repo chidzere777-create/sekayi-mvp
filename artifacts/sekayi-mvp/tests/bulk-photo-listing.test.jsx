@@ -6,6 +6,7 @@ import BulkPhotoListing, { getDraftStatus } from '../src/components/market/BulkP
 
 const mocks = vi.hoisted(() => ({
   listAllSellers: vi.fn(),
+  markBulkPhotoDraftsCleared: vi.fn(),
   publishBulkPhotoProduct: vi.fn(),
   saveBulkPhotoDraft: vi.fn(),
   saveBulkPhotoDrafts: vi.fn(),
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('../src/api.js', () => ({ marketplaceApi: mocks }))
 vi.mock('../src/bulkPhotoDrafts.js', () => ({
+  markBulkPhotoDraftsCleared: mocks.markBulkPhotoDraftsCleared,
   saveBulkPhotoDraft: mocks.saveBulkPhotoDraft,
   saveBulkPhotoDrafts: mocks.saveBulkPhotoDrafts,
   saveBulkPhotoDraftWithImages: mocks.saveBulkPhotoDraftWithImages,
@@ -41,6 +43,17 @@ const makeFile = (name = 'item.jpg', type = 'image/jpeg', bytes = null) =>
 
 beforeEach(() => {
   mocks.listAllSellers.mockReset().mockResolvedValue([seller])
+  mocks.markBulkPhotoDraftsCleared.mockReset().mockImplementation(async (ids, clearedAt) => {
+    const cleared = []
+    ids.forEach((id) => {
+      const draft = mocks.metadata.get(id)
+      if (draft?.publishedProductId != null && !draft.clearedAt) {
+        mocks.metadata.set(id, { ...draft, clearedAt })
+        cleared.push(id)
+      }
+    })
+    return cleared
+  })
   mocks.publishBulkPhotoProduct.mockReset()
   mocks.metadata.clear()
   mocks.photos.clear()
@@ -253,5 +266,107 @@ describe('Bulk photo listing drafts', () => {
     expect(screen.getByTestId(`status-publish-error-${ids[0]}`).textContent).toContain('First failed')
     expect(screen.getByTestId(`status-draft-${ids[1]}`).textContent).toContain('Published')
     expect(mocks.publishBulkPhotoProduct.mock.calls[1][0].bulkImportKey).toBe(ids[1])
+  })
+
+  it('clears only confirmed published cards, preserves draft photos and count, and accepts the next batch', async () => {
+    const published = {
+      id: 'published-card', batchId: 'old', imageCount: 1, fileNames: ['published.jpg'],
+      name: 'Wooden bowl', description: 'Turned locally', price: '12', category: 'Home', sellerId: 9,
+      publishedProductId: 401, state: 'published', lastError: '', createdAt: '2026-01-01',
+    }
+    const failed = {
+      id: 'failed-card', batchId: 'old', imageCount: 1, fileNames: ['retry.jpg'],
+      name: 'Market basket', description: 'Handwoven', price: '18', category: 'Home', sellerId: 9,
+      publishedProductId: null, state: 'draft', lastError: 'Temporary failure', createdAt: '2026-01-02',
+    }
+    const incomplete = {
+      id: 'incomplete-card', batchId: 'old', imageCount: 1, fileNames: ['incomplete.jpg'],
+      name: '', description: '', price: '', category: '', sellerId: null,
+      publishedProductId: null, state: 'draft', lastError: '', createdAt: '2026-01-03',
+    }
+    const localPhotos = [makeFile('published.jpg')]
+    mocks.metadata.set(published.id, published)
+    mocks.metadata.set(failed.id, failed)
+    mocks.metadata.set(incomplete.id, incomplete)
+    mocks.photos.set(published.id, localPhotos)
+    mocks.photos.set(failed.id, [makeFile('retry.jpg')])
+    mocks.photos.set(incomplete.id, [makeFile('incomplete.jpg')])
+    mocks.getBulkPhotoDrafts.mockResolvedValue([published, failed, incomplete])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+
+    render(<BulkPhotoListing categories={categories} />)
+    await screen.findByTestId('card-photo-draft-published-card')
+    expect(screen.getByTestId('total-published').textContent).toContain('1')
+    await user.click(screen.getByTestId('button-clear-published'))
+
+    expect(confirm).toHaveBeenCalledWith(
+      'Clear 1 successfully published product from this workspace? Your products will remain live on Sekayi.',
+    )
+    await waitFor(() => expect(screen.queryByTestId('card-photo-draft-published-card')).toBeNull())
+    expect(screen.getByTestId('card-photo-draft-failed-card')).toBeTruthy()
+    expect(screen.getByTestId('card-photo-draft-incomplete-card')).toBeTruthy()
+    expect(mocks.markBulkPhotoDraftsCleared).toHaveBeenCalledWith(
+      ['published-card'],
+      expect.any(String),
+    )
+    expect(mocks.metadata.get('published-card')).toMatchObject({
+      publishedProductId: 401,
+      clearedAt: expect.any(String),
+    })
+    expect(mocks.photos.get('published-card')).toBe(localPhotos)
+    expect(screen.getByTestId('total-published').textContent).toContain('1')
+    expect(screen.getByTestId('total-published').textContent).toContain('1 cleared')
+    expect(screen.getByTestId('button-clear-published').disabled).toBe(true)
+
+    await upload(user, [makeFile('next-batch.jpg')])
+    expect(screen.getByTestId('text-draft-count').textContent).toContain('3')
+    expect(screen.getByTestId('card-photo-draft-failed-card')).toBeTruthy()
+    expect(screen.getByTestId('card-photo-draft-incomplete-card')).toBeTruthy()
+    expect(screen.getByTestId('total-published').textContent).toContain('1')
+
+    cleanup()
+    mocks.getBulkPhotoDrafts.mockImplementation(async () => [...mocks.metadata.values()])
+    render(<BulkPhotoListing categories={categories} />)
+    await screen.findByTestId('card-photo-draft-failed-card')
+    expect(screen.queryByTestId('card-photo-draft-published-card')).toBeNull()
+    expect(screen.getByTestId('total-published').textContent).toContain('1')
+    expect(screen.getByTestId('total-published').textContent).toContain('1 cleared')
+    expect(mocks.photos.get('published-card')).toBe(localPhotos)
+  })
+
+  it('keeps published cards when the confirmation is declined', async () => {
+    const saved = {
+      id: 'keep-published', imageCount: 1, fileNames: ['live.jpg'],
+      name: 'Clay pot', description: 'Fired locally', price: '10', category: 'Home', sellerId: 9,
+      publishedProductId: 402, state: 'published', lastError: '',
+    }
+    mocks.metadata.set(saved.id, saved)
+    mocks.getBulkPhotoDrafts.mockResolvedValue([saved])
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const user = userEvent.setup()
+    render(<BulkPhotoListing categories={categories} />)
+    await screen.findByTestId('card-photo-draft-keep-published')
+    await user.click(screen.getByTestId('button-clear-published'))
+    expect(screen.getByTestId('card-photo-draft-keep-published')).toBeTruthy()
+    expect(mocks.markBulkPhotoDraftsCleared).not.toHaveBeenCalled()
+  })
+
+  it('keeps a published card when local storage cannot re-confirm its saved result', async () => {
+    const saved = {
+      id: 'uncertain-published', imageCount: 1, fileNames: ['uncertain.jpg'],
+      name: 'Wooden tray', description: 'Made locally', price: '14', category: 'Home', sellerId: 9,
+      publishedProductId: 403, state: 'published', lastError: '',
+    }
+    mocks.getBulkPhotoDrafts.mockResolvedValue([saved])
+    mocks.markBulkPhotoDraftsCleared.mockResolvedValueOnce([])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+    render(<BulkPhotoListing categories={categories} />)
+    await screen.findByTestId('card-photo-draft-uncertain-published')
+    await user.click(screen.getByTestId('button-clear-published'))
+    await screen.findByTestId('status-bulk-error')
+    expect(screen.getByTestId('card-photo-draft-uncertain-published')).toBeTruthy()
+    expect(screen.getByTestId('total-published').textContent).toContain('1')
   })
 })

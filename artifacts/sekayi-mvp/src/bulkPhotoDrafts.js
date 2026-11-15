@@ -115,6 +115,33 @@ export function saveBulkPhotoDraft(draft) {
   })
 }
 
+/** Marks only already-published local drafts as cleared, without deleting their photos. */
+export function markBulkPhotoDraftsCleared(ids, clearedAt) {
+  const uniqueIds = [...new Set(ids)]
+  return runTransaction([DRAFT_STORE], 'readwrite', ({ drafts }) => new Promise((resolve, reject) => {
+    const clearedIds = []
+    let pending = uniqueIds.length
+    if (pending === 0) {
+      resolve(clearedIds)
+      return
+    }
+
+    uniqueIds.forEach((id) => {
+      const request = drafts.get(id)
+      request.onsuccess = () => {
+        const draft = request.result
+        if (draft?.publishedProductId != null && !draft.clearedAt) {
+          drafts.put({ ...draft, clearedAt })
+          clearedIds.push(id)
+        }
+        pending -= 1
+        if (pending === 0) resolve(clearedIds)
+      }
+      request.onerror = () => reject(request.error || new Error('Could not verify a published draft before clearing.'))
+    })
+  }))
+}
+
 /** Replaces a draft's small photo set and metadata atomically (attach/remove). */
 export function saveBulkPhotoDraftWithImages(draft, images) {
   return runTransaction([DRAFT_STORE, PHOTO_STORE], 'readwrite', ({ drafts, photos }) => {

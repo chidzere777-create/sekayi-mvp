@@ -5,8 +5,8 @@ import {
 } from 'lucide-react'
 import { marketplaceApi } from '../../api.js'
 import {
-  getBulkPhotoDraftImages, getBulkPhotoDrafts, isStorageQuotaError, saveBulkPhotoDraft,
-  saveBulkPhotoDrafts, saveBulkPhotoDraftWithImages,
+  getBulkPhotoDraftImages, getBulkPhotoDrafts, isStorageQuotaError, markBulkPhotoDraftsCleared,
+  saveBulkPhotoDraft, saveBulkPhotoDrafts, saveBulkPhotoDraftWithImages,
 } from '../../bulkPhotoDrafts.js'
 import Modal from './Modal.jsx'
 import './BulkPhotoListing.css'
@@ -67,6 +67,7 @@ function PhotoPreview({ blob, alt, testId }) {
 
 export default function BulkPhotoListing({ initialSellerId = null, categories = [], onClose, onProductsPublished }) {
   const [drafts, setDrafts] = useState([])
+  const [clearedPublishedCount, setClearedPublishedCount] = useState(0)
   const [selected, setSelected] = useState(() => new Set())
   const [sellers, setSellers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -84,13 +85,16 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
   const visibleDrafts = useMemo(() => drafts.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), [drafts, page])
   const visibleDraftKeys = useMemo(() => visibleDrafts.map((draft) => draft.id).join('|'), [visibleDrafts])
   const statuses = useMemo(() => drafts.map((draft) => getDraftStatus(draft, categories)), [drafts, categories])
+  const clearablePublished = drafts.filter((draft) =>
+    getDraftStatus(draft, categories) === 'Published' && draft.publishedProductId != null,
+  )
   const readySelected = drafts.filter((draft) => selected.has(draft.id) && getDraftStatus(draft, categories) === 'Ready to Publish')
   const totals = useMemo(() => ({
     photos: drafts.reduce((sum, draft) => sum + (Number(draft.imageCount) || 0), 0),
     complete: statuses.filter((status) => status === 'Ready to Publish').length,
     incomplete: statuses.filter((status) => status === 'Needs Information').length,
-    published: statuses.filter((status) => status === 'Published').length,
-  }), [drafts, statuses])
+    published: statuses.filter((status) => status === 'Published').length + clearedPublishedCount,
+  }), [drafts, statuses, clearedPublishedCount])
 
   const loadSellers = useCallback(() => {
     setSellerError('')
@@ -102,8 +106,12 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
     getBulkPhotoDrafts()
       .then((saved) => {
         if (!active) return
-        const sorted = saved.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
+        const cleared = saved.filter((draft) => draft.clearedAt && draft.publishedProductId != null)
+        const sorted = saved
+          .filter((draft) => !draft.clearedAt || draft.publishedProductId == null)
+          .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
         liveDrafts.current = sorted
+        setClearedPublishedCount(cleared.length)
         setDrafts(sorted)
         setLoading(false)
       })
@@ -323,6 +331,55 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
     setBusy(false)
   }
 
+  async function clearPublished() {
+    const candidates = liveDrafts.current.filter((draft) =>
+      getDraftStatus(draft, categories) === 'Published' &&
+      draft.publishedProductId != null &&
+      !draft.clearedAt,
+    )
+    if (!candidates.length || busy) return
+
+    const confirmed = window.confirm(
+      `Clear ${candidates.length} successfully published ${candidates.length === 1 ? 'product' : 'products'} from this workspace? Your products will remain live on Sekayi.`,
+    )
+    if (!confirmed) return
+
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const clearedIds = await markBulkPhotoDraftsCleared(
+        candidates.map((draft) => draft.id),
+        new Date().toISOString(),
+      )
+      if (!Array.isArray(clearedIds)) throw new Error('The local workspace could not verify which published cards were cleared.')
+
+      const cleared = new Set(clearedIds)
+      const removed = candidates.filter((draft) => cleared.has(draft.id))
+      const remaining = liveDrafts.current.filter((draft) => !cleared.has(draft.id))
+      liveDrafts.current = remaining
+      setDrafts(remaining)
+      setSelected((current) => new Set([...current].filter((id) => !cleared.has(id))))
+      setVisibleImages((current) => {
+        const next = { ...current }
+        cleared.forEach((id) => { delete next[id] })
+        return next
+      })
+      setClearedPublishedCount((count) => count + removed.length)
+      setPage((current) => Math.min(current, Math.max(0, Math.ceil(remaining.length / PAGE_SIZE) - 1)))
+      setMessage(
+        `${removed.length} successfully published ${removed.length === 1 ? 'product' : 'products'} cleared from this workspace. Your products remain live on Sekayi.`,
+      )
+      if (removed.length < candidates.length) {
+        setError('Some cards could not be confirmed in local storage and were kept in the workspace.')
+      }
+    } catch (cause) {
+      setError(`Could not clear published cards; nothing else was removed. ${readableError(cause)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function toggleSelected(id) {
     setSelected((current) => {
       const next = new Set(current)
@@ -359,11 +416,11 @@ export default function BulkPhotoListing({ initialSellerId = null, categories = 
           <div className="bp-stat" data-testid="total-uploaded-photos"><strong>{totals.photos}</strong><span>Uploaded photos</span></div>
           <div className="bp-stat" data-testid="total-complete"><strong>{totals.complete}</strong><span>Ready to publish</span></div>
           <div className="bp-stat" data-testid="total-incomplete"><strong>{totals.incomplete}</strong><span>Needs information</span></div>
-          <div className="bp-stat" data-testid="total-published"><strong>{totals.published}</strong><span>Published</span></div>
+          <div className="bp-stat" data-testid="total-published"><strong>{totals.published}</strong><span>Published{clearedPublishedCount ? ` · ${clearedPublishedCount} cleared` : ''}</span></div>
         </section>
 
         <section aria-labelledby="bp-review-title" data-testid="section-draft-review">
-          <div className="bp-review-head"><h3 id="bp-review-title" data-testid="text-review-heading">Review drafts <span data-testid="text-draft-count">{drafts.length}</span></h3><div className="bp-selection-tools"><span>{readySelected.length} ready selected</span><button type="button" className="bp-button quiet" onClick={selectReady} disabled={!totals.complete || busy} data-testid="button-select-ready"><CheckCheck size={14} /> Select ready</button></div></div>
+          <div className="bp-review-head"><h3 id="bp-review-title" data-testid="text-review-heading">Review drafts <span data-testid="text-draft-count">{drafts.length}</span></h3><div className="bp-selection-tools"><span>{readySelected.length} ready selected</span><button type="button" className="bp-button quiet" onClick={selectReady} disabled={!totals.complete || busy} data-testid="button-select-ready"><CheckCheck size={14} /> Select ready</button><button type="button" className="bp-button quiet" onClick={clearPublished} disabled={!clearablePublished.length || busy} data-testid="button-clear-published">Clear Published</button></div></div>
           {loading ? <div className="bp-loading" data-testid="status-drafts-loading"><div className="bp-skeleton" /><div className="bp-skeleton" /></div> :
              drafts.length === 0 && !sellerError ? <div className="bp-empty" data-testid="empty-photo-drafts"><ImagePlus size={23} /><strong>Your review queue starts here</strong><p>Choose a batch above. Every accepted image becomes its own local draft, ready to resume whenever you return.</p></div> :
              drafts.length === 0 && sellerError ? <div className="bp-empty" data-testid="status-seller-error"><AlertTriangle size={21} /><strong>Seller list unavailable</strong><p>{sellerError}</p><button type="button" className="bp-button" onClick={loadSellers} data-testid="button-retry-sellers">Retry seller list</button></div> :
