@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Heart, MapPin, Package, Share2 } from 'lucide-react'
 import { productImageSrc } from '../../api.js'
 
@@ -23,6 +24,8 @@ export function Thumb({ product, className = '', eager = false }) {
 }
 
 export default function ProductCard({ product, onOpen, onShare, onSellerOpen, sellerShopHref }) {
+  const [wishlisted, setWishlisted] = useState(false)
+
   return (
     <article className="product-card-shell">
       <button type="button" data-testid={`product-card-${product.id}`} className="product-card" onClick={() => onOpen(product)}>
@@ -36,9 +39,19 @@ export default function ProductCard({ product, onOpen, onShare, onSellerOpen, se
           </p>
         </div>
       </button>
-      <span className="product-card-heart" data-testid={`product-card-heart-${product.id}`} aria-hidden="true">
-        <Heart size={18} fill="currentColor" strokeWidth={2.2} />
-      </span>
+      <button
+        type="button"
+        className={`product-wishlist-button${wishlisted ? ' active' : ''}`}
+        aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+        aria-pressed={wishlisted}
+        data-testid={`product-card-heart-${product.id}`}
+        onClick={(event) => {
+          event.stopPropagation()
+          setWishlisted((current) => !current)
+        }}
+      >
+        <Heart size={18} fill={wishlisted ? 'currentColor' : 'none'} strokeWidth={2.2} aria-hidden="true" />
+      </button>
       {product.seller?.name && sellerShopHref && (
         <a
           className="card-seller-link"

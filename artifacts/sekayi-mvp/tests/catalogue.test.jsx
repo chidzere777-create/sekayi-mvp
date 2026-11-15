@@ -185,16 +185,24 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(window.umami.track).toHaveBeenCalledWith('category_selected', { category: 'Electronics' })
   })
 
-  it('shows a decorative, non-interactive heart on every product card', async () => {
+  it('toggles the wishlist heart on every card without opening product details', async () => {
     const user = userEvent.setup()
     render(<App />)
     await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
 
     const hearts = screen.getAllByTestId(/^product-card-heart-/)
     expect(hearts).toHaveLength(cards().length)
-    expect(hearts[0].tagName).toBe('SPAN')
-    expect(hearts[0].getAttribute('aria-hidden')).toBe('true')
-    expect(hearts[0].closest('button')).toBeNull()
+    const heart = screen.getByTestId('product-card-heart-87')
+    expect(heart.getAttribute('aria-label')).toBe('Add to wishlist')
+    expect(heart.getAttribute('aria-pressed')).toBe('false')
+    expect(heart.className).toContain('product-wishlist-button')
+    await user.click(heart)
+    expect(heart.getAttribute('aria-label')).toBe('Remove from wishlist')
+    expect(heart.getAttribute('aria-pressed')).toBe('true')
+    await user.keyboard('{Enter}')
+    expect(heart.getAttribute('aria-label')).toBe('Add to wishlist')
+    expect(heart.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.queryByRole('dialog', { name: 'Product', exact: true })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Electronics', exact: true }))
     await loaded(products.filter((product) => product.category === 'Electronics').slice(0, 20).map((product) => product.id))
