@@ -124,6 +124,30 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary List public storefronts
+ */
+export const listSellersQueryLimitMax = 50;
+
+export const listSellersQueryOffsetMin = 0;
+
+
+
+export const ListSellersQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(1).max(listSellersQueryLimitMax).optional(),
+  "offset": zod.coerce.number().int().min(listSellersQueryOffsetMin).optional()
+})
+
+export const ListSellersResponseItem = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "location": zod.string(),
+  "product": zod.string().describe('Optional seller-provided shop description from the existing profile field.'),
+  "productCount": zod.number().int()
+})
+export const ListSellersResponse = zod.array(ListSellersResponseItem)
+
+
+/**
  * @summary Register a seller
  */
 
@@ -188,12 +212,11 @@ export const UpdateSellerParams = zod.object({
 
 
 
-
 export const UpdateSellerBody = zod.object({
   "name": zod.string().min(1).optional(),
   "whatsapp": zod.string().min(1).optional(),
   "location": zod.string().min(1).optional(),
-  "product": zod.string().min(1).optional()
+  "product": zod.string().optional()
 })
 
 export const UpdateSellerResponse = zod.object({

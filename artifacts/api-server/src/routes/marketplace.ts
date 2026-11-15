@@ -20,6 +20,8 @@ import {
   GetSellerOrderCountParams,
   GetSellerParams,
   ListBuyerOrdersParams,
+  ListSellersQueryParams,
+  ListSellersResponse,
   ListProductsQueryParams,
   ListSellerOrdersParams,
   RemoveCartItemParams,
@@ -109,6 +111,44 @@ const serializeSeller = async (seller: typeof sellers.$inferSelect) => ({
   createdAt: seller.createdAt,
   updatedAt: seller.updatedAt,
   orderCount: await sellerCount(seller.id),
+});
+
+router.get("/sellers", async (req, res) => {
+  try {
+    const { limit, offset } = ListSellersQueryParams.parse(req.query);
+    const pageSize = limit ?? 20;
+    const start = offset ?? 0;
+    const [total] = await db.select({ count: count() }).from(sellers);
+    const rows = await db
+      .select()
+      .from(sellers)
+      .orderBy(desc(sellers.createdAt), desc(sellers.id))
+      .limit(pageSize)
+      .offset(start);
+    const sellerIds = rows.map(({ id }) => id);
+    const productRows = sellerIds.length
+      ? await db
+        .select({ sellerId: products.sellerId })
+        .from(products)
+        .where(inArray(products.sellerId, sellerIds))
+      : [];
+    const productCounts = new Map<number, number>();
+    for (const { sellerId } of productRows) {
+      productCounts.set(sellerId, (productCounts.get(sellerId) ?? 0) + 1);
+    }
+    const shops = rows.map((seller) => ({
+      id: seller.id,
+      name: seller.name,
+      location: seller.location,
+      product: seller.product,
+      productCount: productCounts.get(seller.id) ?? 0,
+    }));
+    res.set("X-Total-Count", String(total.count));
+    res.set("Cache-Control", "no-store");
+    res.json(ListSellersResponse.parse(shops));
+  } catch (error) {
+    sendError(req, res, error, "Unable to list storefronts");
+  }
 });
 
 const serializeProduct = ({

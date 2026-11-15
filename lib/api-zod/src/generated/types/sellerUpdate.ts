@@ -13,6 +13,5 @@ export interface SellerUpdate {
   whatsapp?: string;
   /** @minLength 1 */
   location?: string;
-  /** @minLength 1 */
   product?: string;
 }

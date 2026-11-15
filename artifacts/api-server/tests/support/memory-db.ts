@@ -3,7 +3,7 @@
 // No import of @workspace/db, pg, env files, or a real connection is permitted here.
 export const table = (name: string) => Object.assign(
   { tableName: name },
-  Object.fromEntries(['id', 'name', 'details', 'price', 'category', 'description', 'location', 'sellerId',
+  Object.fromEntries(['id', 'name', 'product', 'details', 'price', 'category', 'description', 'location', 'sellerId',
     'image', 'images', 'createdAt', 'updatedAt', 'whatsapp', 'buyerId', 'status', 'total',
     'deliveryLocation', 'checkoutAttemptId', 'cartId', 'productId', 'orderId', 'quantity', 'unitPrice']
     .map((key) => [key, { table: name, key }])),
@@ -13,6 +13,7 @@ export const schema: any = Object.fromEntries(
 )
 const value = (column: any, row: any) => column?.table ? row[column.table]?.[column.key] : column
 export const eq = (left: any, right: any) => (row: any) => value(left, row) === value(right, row)
+export const inArray = (left: any, values: any[]) => (row: any) => values.includes(value(left, row))
 export const and = (...conditions: any[]) => (row: any) => conditions.every((c) => !c || c(row))
 export const or = (...conditions: any[]) => (row: any) => conditions.some((c) => c(row))
 export const ilike = (column: any, pattern: string) => (row: any) =>

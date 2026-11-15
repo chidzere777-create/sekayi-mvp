@@ -120,6 +120,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
   /sellers:
+    get:
+      operationId: listSellers
+      tags: [sellers]
+      summary: List public storefronts
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Public seller storefronts
+          headers:
+            X-Total-Count:
+              description: Number of sellers before pagination.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicSellerShop"
     post:
       operationId: createSeller
       tags: [sellers]
@@ -695,6 +725,21 @@ components:
         orderCount:
           type: integer
       required: [id, name, whatsapp, location, product, createdAt, updatedAt, orderCount]
+    PublicSellerShop:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        location:
+          type: string
+        product:
+          type: string
+          description: Optional seller-provided shop description from the existing profile field.
+        productCount:
+          type: integer
+      required: [id, name, location, product, productCount]
     SellerInput:
       type: object
       properties:
@@ -725,7 +770,6 @@ components:
           minLength: 1
         product:
           type: string
-          minLength: 1
     Buyer:
       type: object
       properties:

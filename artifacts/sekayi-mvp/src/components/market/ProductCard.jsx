@@ -22,7 +22,7 @@ export function Thumb({ product, className = '', eager = false }) {
   )
 }
 
-export default function ProductCard({ product, onOpen, onShare }) {
+export default function ProductCard({ product, onOpen, onShare, onSellerOpen, sellerShopHref }) {
   return (
     <article className="product-card-shell">
       <button type="button" data-testid={`product-card-${product.id}`} className="product-card" onClick={() => onOpen(product)}>
@@ -34,9 +34,22 @@ export default function ProductCard({ product, onOpen, onShare }) {
             <MapPin size={12} aria-hidden="true" />
             <span>{product.seller?.location || product.details || product.location}</span>
           </p>
-          {product.seller?.name && <p className="card-seller">{product.seller.name}</p>}
         </div>
       </button>
+      {product.seller?.name && sellerShopHref && (
+        <a
+          className="card-seller-link"
+          href={sellerShopHref}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            onSellerOpen?.(product.sellerId)
+          }}
+          aria-label={`View ${product.seller.name} shop`}
+        >
+          {product.seller.name}
+        </a>
+      )}
       <button
         type="button"
         className="product-share-button"

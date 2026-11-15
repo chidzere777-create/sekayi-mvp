@@ -28,6 +28,7 @@ import type {
   CartItemUpdate,
   HealthStatus,
   ListProductsParams,
+  ListSellersParams,
   NotFoundResponse,
   Order,
   OrderCount,
@@ -36,6 +37,7 @@ import type {
   Product,
   ProductInput,
   ProductUpdate,
+  PublicSellerShop,
   Rider,
   RiderAccess,
   RiderErrorResponse,
@@ -469,6 +471,90 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSellersUrl = (params?: ListSellersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/sellers?${stringifiedParams}` : `/api/sellers`
+}
+
+/**
+ * @summary List public storefronts
+ */
+export const listSellers = async (params?: ListSellersParams, options?: Parameters<typeof customFetch>[1]): Promise<PublicSellerShop[]> => {
+
+  return customFetch<PublicSellerShop[]>(getListSellersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSellersQueryKey = (params?: ListSellersParams,) => {
+    return [
+    `/api/sellers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSellersQueryOptions = <TData = Awaited<ReturnType<typeof listSellers>>, TError = ErrorType<unknown>>(params?: ListSellersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSellers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSellersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSellers>>> = ({ signal }) => listSellers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSellers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSellersQueryResult = NonNullable<Awaited<ReturnType<typeof listSellers>>>
+export type ListSellersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List public storefronts
+ */
+
+export function useListSellers<TData = Awaited<ReturnType<typeof listSellers>>, TError = ErrorType<unknown>>(
+ params?: ListSellersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSellers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSellersQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

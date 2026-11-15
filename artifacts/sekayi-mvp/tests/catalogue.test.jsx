@@ -7,12 +7,13 @@ import { marketplaceApi, productImageSrc } from '../src/api.js'
 import { Thumb } from '../src/components/market/ProductCard.jsx'
 import { lightweight, makeProducts, photos, seller } from '../../../tests/fixtures/catalogue.mjs'
 
-let products, requests, pendingDetail, detailFailure, navigatorDescriptors
+let products, shops, requests, pendingDetail, detailFailure, navigatorDescriptors
 const respond = (body, status = 200, headers = {}) =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers }))
 
 beforeEach(() => {
   products = makeProducts()
+  shops = [{ ...seller }]
   requests = []
   pendingDetail = null
   detailFailure = false
@@ -37,7 +38,10 @@ beforeEach(() => {
       // A popular sample is deliberately different from the full catalogue.
       const ordered = q.get('popular') === 'true' ? [...matches].reverse() : matches
       const limit = Number(q.get('limit') || ordered.length)
-      return respond(ordered.slice(offset, offset + limit).map(lightweight), 200, { 'X-Total-Count': String(matches.length) })
+      return respond(ordered.slice(offset, offset + limit).map((product) => ({
+        ...lightweight(product),
+        seller: shops.find((item) => item.id === product.sellerId) || seller,
+      })), 200, { 'X-Total-Count': String(matches.length) })
     }
     if (path === '/products' && method === 'POST') {
       const body = JSON.parse(options.body)
@@ -51,8 +55,29 @@ beforeEach(() => {
       products.push(product)
       return respond(product, 201)
     }
-    if (path === '/sellers/1') return respond(seller)
+    if (path === '/sellers' && method === 'GET') {
+      const offset = Number(url.searchParams.get('offset') || 0)
+      const limit = Number(url.searchParams.get('limit') || 20)
+      const result = shops.slice(offset, offset + limit).map((item) => ({
+        id: item.id,
+        name: item.name,
+        location: item.location,
+        product: item.product || '',
+        productCount: products.filter((product) => product.sellerId === item.id).length,
+      }))
+      return respond(result, 200, { 'X-Total-Count': String(shops.length) })
+    }
     if (path === '/sellers/1/orders/count') return respond({ count: 0 })
+    const sellerPath = path.match(/^\/sellers\/(\d+)$/)
+    if (sellerPath) {
+      const id = Number(sellerPath[1])
+      const record = shops.find((item) => item.id === id)
+      if (method === 'GET') return record ? respond(record) : respond({ error: 'Seller not found' }, 404)
+      if (method === 'PATCH' && record) {
+        Object.assign(record, JSON.parse(options.body))
+        return respond(record)
+      }
+    }
     if (path === '/riders' && method === 'GET') return respond([])
     if (/^\/products\/\d+$/.test(path)) {
       const id = Number(path.split('/').pop())
@@ -60,13 +85,13 @@ beforeEach(() => {
       if (method === 'GET') {
         if (detailFailure) return respond({ error: 'Gallery unavailable' }, 503)
         if (pendingDetail) return pendingDetail
-        return respond({ ...p, seller })
+        return respond({ ...p, seller: shops.find((item) => item.id === p.sellerId) || seller })
       }
       if (method === 'PATCH') {
         const body = JSON.parse(options.body)
         Object.assign(p, body)
         if (body.images !== undefined) p.image = body.images[0] ?? body.image ?? '📦'
-        return respond({ ...p, seller })
+        return respond({ ...p, seller: shops.find((item) => item.id === p.sellerId) || seller })
       }
     }
     if (/^\/products\/\d+\/image$/.test(path)) {
@@ -205,6 +230,105 @@ describe('catalogue rendered by the real App and API client', () => {
         'Books & Stationery',
         'Other',
       ])
+  })
+
+  it('shows unique shops and opens the selected seller storefront', async () => {
+    const secondShop = { id: 2, name: 'Second Shop', whatsapp: '263771111111', location: 'Harare', product: 'Garden goods' }
+    shops = [secondShop, { ...seller }]
+    products[0].sellerId = 2
+    products[1].sellerId = 2
+    const user = userEvent.setup()
+    render(<App />)
+
+    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    expect(await screen.findByText('Explore Shops')).toBeTruthy()
+    expect(screen.getByText('Second Shop')).toBeTruthy()
+    expect(within(document.querySelector('.shop-grid')).getByRole('heading', { name: 'Fixture Shop' })).toBeTruthy()
+    expect(within(document.querySelector('.shop-grid')).getAllByRole('heading', { name: 'Second Shop' })).toHaveLength(1)
+
+    const card = screen.getByText('Second Shop').closest('.shop-card')
+    await user.click(within(card).getByRole('link', { name: 'View Shop' }))
+    expect(await screen.findByRole('heading', { name: 'Second Shop' })).toBeTruthy()
+    await waitFor(() => expect(ids()).toEqual([1, 2]))
+    expect(requests.some((request) => request.path === '/products' && request.query.get('sellerId') === '2')).toBe(true)
+    expect(new URL(window.location.href).searchParams.get('shop')).toBe('2')
+    expect(screen.getByText('2 products listed')).toBeTruthy()
+  })
+
+  it('links a product-card seller name to the correct shop without opening product details', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+
+    await user.click(screen.getAllByRole('link', { name: 'View Fixture Shop shop' })[0])
+    expect(await screen.findByRole('heading', { name: 'Fixture Shop' })).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: 'Product', exact: true })).toBeNull()
+    expect(new URL(window.location.href).searchParams.get('shop')).toBe('1')
+  })
+
+  it('opens a shop directly from its stable link and shows an invalid-shop state', async () => {
+    window.history.replaceState({}, '', '/?shop=2')
+    shops.push({ id: 2, name: 'Second Shop', whatsapp: '263771111111', location: 'Harare', product: '' })
+    const { unmount } = render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Second Shop' })).toBeTruthy()
+    expect(requests.some((request) => request.path === '/sellers/2' && request.method === 'GET')).toBe(true)
+    expect(requests.some((request) => request.path === '/products' && request.query.get('sellerId') === '2')).toBe(true)
+
+    unmount()
+    window.history.replaceState({}, '', '/?shop=999')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Shop not found' })).toBeTruthy()
+  })
+
+  it('shares a shop with a stable link through WhatsApp and copy', async () => {
+    shops.push({ id: 2, name: 'Second Shop', whatsapp: '263771111111', location: 'Harare', product: 'Garden goods' })
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    render(<App />)
+
+    const card = await screen.findByText('Second Shop').then((element) => element.closest('.shop-card'))
+    await user.click(within(card).getByRole('button', { name: 'Share Second Shop' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Share shop' })
+    const whatsappText = new URL(within(dialog).getByRole('link', { name: /Share on WhatsApp/ }).href).searchParams.get('text')
+    expect(whatsappText).toContain('Second Shop')
+    expect(whatsappText).toContain('Harare')
+    expect(whatsappText).toContain('?shop=2')
+    await user.click(within(dialog).getByRole('button', { name: 'Copy link' }))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?shop=2`)
+    expect(within(dialog).getByText('Shop link copied.')).toBeTruthy()
+  })
+
+  it('paginates the full Explore Shops directory without repeating sellers', async () => {
+    shops = Array.from({ length: 14 }, (_, index) => ({
+      id: index + 1,
+      name: `Shop ${index + 1}`,
+      whatsapp: '263771111111',
+      location: 'Harare',
+      product: '',
+    }))
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Explore Shops' })
+    await waitFor(() => expect(within(document.querySelector('.shop-grid')).getAllByRole('heading')).toHaveLength(6))
+
+    await user.click(screen.getByRole('button', { name: /View all shops/ }))
+    await waitFor(() => expect(within(document.querySelector('.shop-grid')).getAllByRole('heading')).toHaveLength(12))
+    expect(requests.some((request) => request.path === '/sellers' && request.query.get('limit') === '12' && request.query.get('offset') === '0')).toBe(true)
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await waitFor(() => expect(within(document.querySelector('.shop-grid')).getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Shop 13', 'Shop 14']))
+    expect(requests.some((request) => request.path === '/sellers' && request.query.get('limit') === '12' && request.query.get('offset') === '12')).toBe(true)
+  })
+
+  it('opens the correct storefront from the product detail View Shop action', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByTestId('product-card-87'))
+    const dialog = await screen.findByRole('dialog', { name: 'Product', exact: true })
+    await user.click(within(dialog).getByRole('link', { name: 'View Shop' }))
+    expect(await screen.findByRole('heading', { name: 'Fixture Shop' })).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: 'Product', exact: true })).toBeNull()
+    expect(new URL(window.location.href).searchParams.get('shop')).toBe('1')
   })
 
   it('shows the existing empty state for a new category without listings', async () => {
@@ -467,5 +591,32 @@ describe('seller photo editing', () => {
     expect(productImageSrc(lightweight(products[0]))).toBe('/api/products/1/image?v=1')
     render(<Thumb product={{ name: 'Legacy', image: photos[0] }} />)
     expect(screen.getByRole('img').getAttribute('src')).toBe(photos[0])
+  })
+})
+
+describe('seller storefront profile editing', () => {
+  it('closes the dashboard before showing the seller public shop', async () => {
+    const user = userEvent.setup()
+    const dialog = await dashboard(user)
+    await user.click(within(dialog).getByRole('button', { name: 'View public shop' }))
+
+    expect(await screen.findByRole('heading', { name: 'Fixture Shop' })).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: 'Seller Dashboard' })).toBeNull()
+    expect(new URL(window.location.href).searchParams.get('shop')).toBe('1')
+  })
+
+  it('lets sellers update the existing optional shop description', async () => {
+    const user = userEvent.setup()
+    const dialog = await dashboard(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Edit shop details' }))
+    await user.clear(within(dialog).getByLabelText('Shop description (optional)'))
+    await user.type(within(dialog).getByLabelText('Shop description (optional)'), 'Books and school supplies')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(requests.some((request) =>
+      request.path === '/sellers/1' &&
+      request.method === 'PATCH' &&
+      JSON.parse(request.body).product === 'Books and school supplies')).toBe(true))
+    expect(await within(dialog).findByText('Books and school supplies')).toBeTruthy()
   })
 })

@@ -45,6 +45,14 @@ function productQuery(params = {}) {
     return `/products${suffix}`
 }
 
+function sellerQuery(params = {}) {
+  const query = new URLSearchParams()
+  for (const key of ['limit', 'offset']) {
+    if (params[key] !== undefined) query.set(key, String(params[key]))
+  }
+  return `/sellers${query.size ? `?${query.toString()}` : ''}`
+}
+
 export function productImageSrc(product) {
   return product.imageUrl ? `${API_BASE}${product.imageUrl}` : product.image
 }
@@ -54,6 +62,7 @@ export const marketplaceApi = {
   createRider: (body) => request('/riders', json('POST', body)),
   updateRider: (id, body) => request(`/riders/${id}`, json('PATCH', body)),
   deleteRider: (id, managementToken) => request(`/riders/${id}`, json('DELETE', { managementToken })),
+  listSellersPage: (params = {}, signal) => request(sellerQuery(params), { signal }, true),
   listProducts: (params = {}) => request(productQuery(params)),
   listProductsPage: (params = {}, signal) => request(productQuery(params), { signal }, true),
   getProduct: (productId) => request(`/products/${productId}`),

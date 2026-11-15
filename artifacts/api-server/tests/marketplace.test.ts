@@ -11,7 +11,7 @@ vi.mock('@workspace/db/schema', async () => (await import('./support/memory-db')
 vi.mock('drizzle-orm', async (importOriginal) => ({
   ...await importOriginal<any>(),
   ...Object.fromEntries(Object.entries(await import('./support/memory-db'))
-    .filter(([key]) => ['eq', 'and', 'or', 'ilike', 'desc', 'count', 'sql'].includes(key))),
+    .filter(([key]) => ['eq', 'inArray', 'and', 'or', 'ilike', 'desc', 'count', 'sql'].includes(key))),
 }))
 import router from '../src/routes/marketplace'
 import { CreateProductBody, UpdateProductBody, ListProductsQueryParams } from '@workspace/api-zod'
@@ -55,6 +55,40 @@ beforeEach(() => {
 })
 
 describe('real marketplace route catalogue contracts with isolated Drizzle fixtures', () => {
+  it('lists separate public seller shops with product counts and pagination', async () => {
+    state.sellers = [
+      { ...seller, id: 1, product: 'Stationery and school supplies', createdAt: new Date('2026-01-01') },
+      { ...seller, id: 2, name: 'Second Shop', product: 'Outdoor goods', createdAt: new Date('2026-01-02') },
+    ]
+    state.products = makeProducts().slice(0, 3).map((product, index) => ({
+      ...product,
+      id: index + 1,
+      sellerId: index < 2 ? 2 : 1,
+    }))
+
+    const firstPage = await request('GET', '/sellers?limit=1&offset=0')
+    expect(firstPage.status).toBe(200)
+    expect(firstPage.headers['x-total-count']).toBe('2')
+    expect(firstPage.body).toEqual([{
+      id: 2,
+      name: 'Second Shop',
+      location: 'Fixture Town',
+      product: 'Outdoor goods',
+      productCount: 2,
+    }])
+    expect(firstPage.body[0]).not.toHaveProperty('whatsapp')
+
+    const secondPage = await request('GET', '/sellers?limit=1&offset=1')
+    expect(secondPage.body).toEqual([{
+      id: 1,
+      name: 'Fixture Shop',
+      location: 'Fixture Town',
+      product: 'Stationery and school supplies',
+      productCount: 1,
+    }])
+    expect(new Set([...firstPage.body, ...secondPage.body].map((shop: any) => shop.id)).size).toBe(2)
+  })
+
   it('limits homepage selection to 20 while reporting the complete total', async () => {
     const result = await request('GET', '/products?popular=true')
     expect(result.status).toBe(200)

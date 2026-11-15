@@ -12,6 +12,8 @@ import useRiders from './useRiders.js'
 import { trackEvent } from './analytics.js'
 import Modal from './components/market/Modal.jsx'
 import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './components/market/ProductCard.jsx'
+import ShopCard from './components/market/ShopCard.jsx'
+import StorefrontPage from './components/market/StorefrontPage.jsx'
 import {
   Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
   Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
@@ -48,6 +50,25 @@ const productIdFromLocation = () => {
   const rawId = new URL(window.location.href).searchParams.get('product')
   if (!rawId || !/^[1-9]\d*$/.test(rawId)) return null
   const id = Number(rawId)
+  return Number.isSafeInteger(id) ? id : null
+}
+
+const sellerShopUrl = (sellerId) => {
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.hash = ''
+  url.searchParams.set('shop', String(sellerId))
+  return url.toString()
+}
+
+const shopIdFromLocation = () => {
+  if (productIdFromLocation()) return null
+  return new URL(window.location.href).searchParams.get('shop')
+}
+
+const validShopId = (value) => {
+  if (!value || !/^[1-9]\d*$/.test(String(value))) return null
+  const id = Number(value)
   return Number.isSafeInteger(id) ? id : null
 }
 
@@ -133,9 +154,25 @@ function App() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0)
-  const [shareProduct, setShareProduct] = useState(null)
+  const [shareTarget, setShareTarget] = useState(null)
   const [shareCopied, setShareCopied] = useState(false)
   const [shareError, setShareError] = useState('')
+  const [shopRouteId, setShopRouteId] = useState(shopIdFromLocation)
+  const [shop, setShop] = useState(null)
+  const [shopLoading, setShopLoading] = useState(false)
+  const [shopError, setShopError] = useState('')
+  const [shopProducts, setShopProducts] = useState([])
+  const [shopProductsLoading, setShopProductsLoading] = useState(false)
+  const [shopProductsError, setShopProductsError] = useState('')
+  const [shopProductsTotal, setShopProductsTotal] = useState(0)
+  const [shopPage, setShopPage] = useState(0)
+  const [shopReload, setShopReload] = useState(0)
+  const [exploreShops, setExploreShops] = useState([])
+  const [exploreShopsTotal, setExploreShopsTotal] = useState(0)
+  const [exploreShopsLoading, setExploreShopsLoading] = useState(false)
+  const [exploreShopsError, setExploreShopsError] = useState('')
+  const [showAllShops, setShowAllShops] = useState(false)
+  const [exploreShopsPage, setExploreShopsPage] = useState(0)
   const originalMetadataRef = useRef(null)
 
   const [showSellerForm, setShowSellerForm] = useState(false)
@@ -178,7 +215,7 @@ function App() {
   const [sellerForm, setSellerForm] = useState(EMPTY_PERSON)
   const [sellerBusy, setSellerBusy] = useState(false)
   const [editingSeller, setEditingSeller] = useState(false)
-  const [sellerEditForm, setSellerEditForm] = useState(EMPTY_PERSON)
+  const [sellerEditForm, setSellerEditForm] = useState({ ...EMPTY_PERSON, product: '' })
   const [buyerBusy, setBuyerBusy] = useState(false)
   const [orderBusy, setOrderBusy] = useState(false)
 
@@ -211,6 +248,10 @@ function App() {
 
   // homepage popular sample
   useEffect(() => {
+    if (shopRouteId !== null) {
+      setPopularLoading(false)
+      return undefined
+    }
     const ctrl = new AbortController()
     setPopularLoading(true)
     setPopularError('')
@@ -224,10 +265,14 @@ function App() {
         if (!ctrl.signal.aborted) setPopularLoading(false)
       })
     return () => ctrl.abort()
-  }, [reloadKey])
+  }, [reloadKey, shopRouteId])
 
   // full catalogue, server-side
   useEffect(() => {
+    if (shopRouteId !== null) {
+      setCatLoading(false)
+      return undefined
+    }
     if (!browsing) return undefined
     if (searchRef.current !== debouncedSearch) return undefined
     const ctrl = new AbortController()
@@ -249,7 +294,93 @@ function App() {
         if (!ctrl.signal.aborted) setCatLoading(false)
       })
     return () => ctrl.abort()
-  }, [browsing, debouncedSearch, category, page, reloadKey])
+  }, [browsing, debouncedSearch, category, page, reloadKey, shopRouteId])
+
+  useEffect(() => {
+    if (shopRouteId !== null) {
+      setExploreShopsLoading(false)
+      return undefined
+    }
+    const controller = new AbortController()
+    const limit = showAllShops ? 12 : 6
+    setExploreShopsLoading(true)
+    setExploreShopsError('')
+    marketplaceApi
+      .listSellersPage({ limit, offset: showAllShops ? exploreShopsPage * limit : 0 }, controller.signal)
+      .then((result) => {
+        setExploreShops(result.items)
+        setExploreShopsTotal(result.total)
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') setExploreShopsError(error.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setExploreShopsLoading(false)
+      })
+    return () => controller.abort()
+  }, [showAllShops, exploreShopsPage, reloadKey, shopRouteId])
+
+  useEffect(() => {
+    if (shopRouteId === null) {
+      setShop(null)
+      setShopError('')
+      setShopLoading(false)
+      return undefined
+    }
+    const id = validShopId(shopRouteId)
+    if (!id) {
+      setShop(null)
+      setShopError('Seller not found')
+      setShopLoading(false)
+      return undefined
+    }
+    let active = true
+    setShop(null)
+    setShopError('')
+    setShopLoading(true)
+    marketplaceApi
+      .getSeller(id)
+      .then((result) => { if (active) setShop(result) })
+      .catch((error) => {
+        if (!active) return
+        setShopError(error.status === 404 ? 'Seller not found' : error.message)
+      })
+      .finally(() => { if (active) setShopLoading(false) })
+    return () => { active = false }
+  }, [shopRouteId, shopReload])
+
+  useEffect(() => {
+    const id = validShopId(shopRouteId)
+    if (!id) {
+      setShopProducts([])
+      setShopProductsTotal(0)
+      setShopProductsError('')
+      setShopProductsLoading(false)
+      return undefined
+    }
+    let active = true
+    setShopProductsLoading(true)
+    setShopProductsError('')
+    marketplaceApi
+      .listProductsPage({ sellerId: id, limit: PAGE_SIZE, offset: shopPage * PAGE_SIZE })
+      .then((result) => {
+        if (!active) return
+        setShopProducts(result.items)
+        setShopProductsTotal(result.total)
+      })
+      .catch((error) => { if (active) setShopProductsError(error.message) })
+      .finally(() => { if (active) setShopProductsLoading(false) })
+    return () => { active = false }
+  }, [shopRouteId, shopPage, shopReload])
+
+  useEffect(() => {
+    const syncShopRoute = () => {
+      setShopRouteId(shopIdFromLocation())
+      setShopPage(0)
+    }
+    window.addEventListener('popstate', syncShopRoute)
+    return () => window.removeEventListener('popstate', syncShopRoute)
+  }, [])
 
   // cart
   useEffect(() => {
@@ -449,7 +580,8 @@ function App() {
     }
 
     const defaults = originalMetadataRef.current
-    if (!selectedProduct) {
+    const isShopPage = !selectedProduct && Boolean(shopRouteId && shop)
+    if (!selectedProduct && !isShopPage) {
       document.title = defaults.title
       if (canonical && defaults.canonical) canonical.setAttribute('href', defaults.canonical)
       for (const [key, value] of Object.entries(defaults.metas)) {
@@ -459,10 +591,14 @@ function App() {
       return
     }
 
-    const title = `${selectedProduct.name || 'Product'} | Sekayi`
-    const description = `Discover ${selectedProduct.name || 'this product'} for ${money(selectedProduct.price)} on Sekayi, Zimbabwe's local marketplace.`
-    const url = productShareUrl(selectedProduct.id)
-    const image = new URL(`/api/products/${selectedProduct.id}/image`, window.location.origin).toString()
+    const title = isShopPage ? `${shop.name} | Sekayi` : `${selectedProduct.name || 'Product'} | Sekayi`
+    const description = isShopPage
+      ? `${shop.product || `Browse products from ${shop.name}`} on Sekayi, Zimbabwe's local marketplace.`
+      : `Discover ${selectedProduct.name || 'this product'} for ${money(selectedProduct.price)} on Sekayi, Zimbabwe's local marketplace.`
+    const url = isShopPage ? sellerShopUrl(shop.id) : productShareUrl(selectedProduct.id)
+    const image = isShopPage
+      ? new URL(`${import.meta.env.BASE_URL}sekayi-logo.png`, window.location.origin).toString()
+      : new URL(`/api/products/${selectedProduct.id}/image`, window.location.origin).toString()
     document.title = title
     if (canonical) canonical.setAttribute('href', url)
     const values = {
@@ -470,7 +606,7 @@ function App() {
       'og:description': description,
       'og:url': url,
       'og:image': image,
-      'og:image:alt': selectedProduct.name || 'Product on Sekayi',
+      'og:image:alt': isShopPage ? `${shop.name} on Sekayi` : selectedProduct.name || 'Product on Sekayi',
       'twitter:title': title,
       'twitter:description': description,
       'twitter:image': image,
@@ -479,7 +615,7 @@ function App() {
       const meta = document.querySelector(`meta[property="${key}"], meta[name="${key}"]`)
       if (meta) meta.setAttribute('content', value)
     }
-  }, [selectedProduct])
+  }, [selectedProduct, shopRouteId, shop])
 
   useEffect(() => () => {
     const defaults = originalMetadataRef.current
@@ -496,7 +632,10 @@ function App() {
   const viewProduct = (product) => {
     trackEvent('product_viewed', { category: product.category })
     if (productIdFromLocation() !== Number(product.id)) {
-      window.history.pushState({ sekayiProductId: product.id }, '', productShareUrl(product.id))
+      const url = new URL(productShareUrl(product.id))
+      const activeShopId = validShopId(shopRouteId)
+      if (activeShopId) url.searchParams.set('shop', String(activeShopId))
+      window.history.pushState({ sekayiProductId: product.id }, '', `${url.pathname}${url.search}${url.hash}`)
     }
     openProduct(product)
   }
@@ -512,36 +651,53 @@ function App() {
   }, [])
 
   const beginProductShare = (product) => {
-    setShareProduct(product)
+    setShareTarget({ kind: 'product', value: product })
     setShareCopied(false)
     setShareError('')
   }
 
-  const shareMessage = (product) =>
-    `${product.name} — ${money(product.price)} on Sekayi\n${productShareUrl(product.id)}`
+  const beginShopShare = (shopToShare) => {
+    setShareTarget({ kind: 'shop', value: shopToShare })
+    setShareCopied(false)
+    setShareError('')
+  }
+
+  const shareTargetUrl = (target) =>
+    target.kind === 'shop' ? sellerShopUrl(target.value.id) : productShareUrl(target.value.id)
+
+  const shareMessage = (target) => {
+    if (target.kind === 'shop') {
+      const location = target.value.location ? ` · ${target.value.location}` : ''
+      return `${target.value.name}${location} on Sekayi\n${shareTargetUrl(target)}`
+    }
+    return `${target.value.name} — ${money(target.value.price)} on Sekayi\n${shareTargetUrl(target)}`
+  }
 
   const shareWithDevice = async () => {
-    if (!shareProduct || typeof navigator.share !== 'function') {
+    if (!shareTarget || typeof navigator.share !== 'function') {
       setShareError('Device sharing is unavailable in this browser. Use WhatsApp or copy the link.')
       return
     }
+    const { kind, value } = shareTarget
     const data = {
-      title: `${shareProduct.name} | Sekayi`,
-      text: `${shareProduct.name} — ${money(shareProduct.price)} on Sekayi`,
-      url: productShareUrl(shareProduct.id),
+      title: `${value.name} | Sekayi`,
+      text: kind === 'shop'
+        ? `${value.name}${value.location ? ` · ${value.location}` : ''} on Sekayi`
+        : `${value.name} — ${money(value.price)} on Sekayi`,
+      url: shareTargetUrl(shareTarget),
     }
     try {
-      if (typeof navigator.canShare === 'function' && typeof File !== 'undefined') {
+      if (kind === 'product' && typeof navigator.canShare === 'function' && typeof File !== 'undefined') {
         try {
-          const imageSource = shareProduct.imageUrl
-            ? productImageSrc(shareProduct)
-            : usableImage(shareProduct.image) ? shareProduct.image : ''
+          const imageSource = value.imageUrl
+            ? productImageSrc(value)
+            : usableImage(value.image) ? value.image : ''
           if (imageSource) {
             const response = await fetch(imageSource)
             if (response.ok) {
               const blob = await response.blob()
               if (blob.type.startsWith('image/')) {
-                const file = new File([blob], `sekayi-product-${shareProduct.id}`, { type: blob.type })
+                const file = new File([blob], `sekayi-product-${value.id}`, { type: blob.type })
                 if (navigator.canShare({ files: [file] })) data.files = [file]
               }
             }
@@ -559,9 +715,9 @@ function App() {
     }
   }
 
-  const copyProductLink = async () => {
-    if (!shareProduct) return
-    const url = productShareUrl(shareProduct.id)
+  const copyShareLink = async () => {
+    if (!shareTarget) return
+    const url = shareTargetUrl(shareTarget)
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url)
@@ -581,8 +737,30 @@ function App() {
       setShareError('')
     } catch {
       setShareCopied(false)
-      setShareError('Copy is unavailable here. Select and copy the product link below.')
+      setShareError(`Copy is unavailable here. Select and copy the ${shareTarget.kind} link below.`)
     }
+  }
+
+  const openShop = (sellerId) => {
+    const id = validShopId(sellerId)
+    if (!id) return
+    const url = new URL(sellerShopUrl(id))
+    window.history.pushState({ sekayiShopId: id }, '', `${url.pathname}${url.search}${url.hash}`)
+    detailRequestRef.current += 1
+    setSelectedProduct(null)
+    setDetailLoading(false)
+    setDetailError('')
+    setShareTarget(null)
+    setShopRouteId(String(id))
+    setShopPage(0)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const contactShop = () => {
+    const digits = normalizeWhatsapp(shop?.whatsapp)
+    if (!digits) return alert('This seller has no valid WhatsApp number.')
+    const message = `Hello, I found your shop on Sekayi. I would like to ask about your products.`
+    window.open(`https://wa.me/${digits}?text=${encodeURIComponent(message)}`, '_blank')
   }
 
   const openImage = (image) => {
@@ -861,6 +1039,14 @@ function App() {
     setPage(0)
   }
   const goHome = () => {
+    if (shopRouteId !== null) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('shop')
+      url.searchParams.delete('product')
+      window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
+      setShopRouteId(null)
+      setShopPage(0)
+    }
     clearBrowse()
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -1005,6 +1191,29 @@ function App() {
       )}
 
       <main>
+        {shopRouteId !== null ? (
+          <StorefrontPage
+            shop={shop}
+            loading={shopLoading}
+            error={shopError}
+            products={shopProducts}
+            productsError={shopProductsError}
+            productsLoading={shopProductsLoading}
+            total={shopProductsTotal}
+            page={shopPage}
+            pageSize={PAGE_SIZE}
+            onBack={goHome}
+            onRetry={() => setShopReload((key) => key + 1)}
+            onContact={contactShop}
+            onShareShop={() => shop && beginShopShare(shop)}
+            onOpenProduct={viewProduct}
+            onShareProduct={beginProductShare}
+            onOpenShop={openShop}
+            shopHrefForId={(id) => sellerShopUrl(id)}
+            onPageChange={setShopPage}
+          />
+        ) : (
+        <>
         <section className="hero">
           <h2>Buy &amp; Sell Local</h2>
           <p>Discover products from sellers around Zimbabwe.</p>
@@ -1058,7 +1267,7 @@ function App() {
             popularLoading ? <CardSkeletons count={6} /> :
             popularError ? <StateBox title="Could not load products" text={popularError} action="Try again" onAction={refreshCatalogue} /> :
             popular.length === 0 ? <StateBox title="No products yet" text="Sellers will list products here soon." /> :
-            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} />)}</div>
+            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
           ) : showCatLoading ? <CardSkeletons count={6} /> :
             catError ? <StateBox title="Could not load products" text={catError} action="Try again" onAction={refreshCatalogue} /> :
             catItems.length === 0 ? (
@@ -1072,7 +1281,7 @@ function App() {
             ) : (
               <>
                 <p className="result-count">{catTotal} product{catTotal === 1 ? '' : 's'}</p>
-                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} />)}</div>
+                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
                 {totalPages > 1 && (
                   <div className="pager">
                     <button type="button" className="btn" disabled={page === 0} onClick={() => { setPage((n) => n - 1); window.scrollTo({ top: 0 }) }}><ChevronLeft size={16} /> Previous</button>
@@ -1083,6 +1292,54 @@ function App() {
               </>
             )}
         </section>
+        {!browsing && (
+          <section className="explore-shops" aria-labelledby="explore-shops-title">
+            <div className="section-title">
+              <h3 id="explore-shops-title">Explore Shops</h3>
+              {exploreShopsTotal > 6 && (
+                <button type="button" className="link-btn" onClick={() => { setShowAllShops((value) => !value); setExploreShopsPage(0) }}>
+                  {showAllShops ? 'Featured shops' : 'View all shops'} <ChevronRight size={16} />
+                </button>
+              )}
+            </div>
+            {exploreShopsLoading ? (
+              <div className="shop-grid" role="status" aria-label="Loading shops">
+                {Array.from({ length: showAllShops ? 6 : 3 }, (_, index) => <div className="shop-card skeleton-shop" key={index} />)}
+              </div>
+            ) : exploreShopsError ? (
+              <StateBox title="Could not load shops" text={exploreShopsError} action="Try again" onAction={refreshCatalogue} />
+            ) : exploreShops.length === 0 ? (
+              <StateBox icon={Store} title="No shops yet" text="Seller storefronts will appear here." />
+            ) : (
+              <>
+                <div className="shop-grid">
+                  {exploreShops.map((shopCard) => (
+                    <ShopCard
+                      key={shopCard.id}
+                      shop={shopCard}
+                      href={sellerShopUrl(shopCard.id)}
+                      onOpen={openShop}
+                      onShare={beginShopShare}
+                    />
+                  ))}
+                </div>
+                {showAllShops && Math.ceil(exploreShopsTotal / 12) > 1 && (
+                  <div className="pager">
+                    <button type="button" className="btn" disabled={exploreShopsPage === 0} onClick={() => setExploreShopsPage((value) => value - 1)}>
+                      <ChevronLeft size={16} /> Previous
+                    </button>
+                    <span>Page {exploreShopsPage + 1} of {Math.ceil(exploreShopsTotal / 12)}</span>
+                    <button type="button" className="btn" disabled={exploreShopsPage + 1 >= Math.ceil(exploreShopsTotal / 12)} onClick={() => setExploreShopsPage((value) => value + 1)}>
+                      Next <ChevronRight size={16} />
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )}
+        </>
+        )}
       </main>
 
       <footer className="about-footer" aria-labelledby="about-sekayi-title">
@@ -1163,6 +1420,13 @@ function App() {
             <div className="panel-card">
               <p><strong>Seller:</strong> {selectedProduct.seller.name}</p>
               <p className="meta"><MapPin size={14} /> {selectedProduct.seller.location}</p>
+              <a
+                className="link-btn"
+                href={sellerShopUrl(selectedProduct.seller.id)}
+                onClick={(event) => { event.preventDefault(); openShop(selectedProduct.seller.id) }}
+              >
+                <Store size={16} /> View Shop
+              </a>
             </div>
           )}
           <div className="btn-row stack">
@@ -1173,13 +1437,16 @@ function App() {
         </Modal>
       )}
 
-      {shareProduct && (
-        <Modal title="Share product" onClose={() => setShareProduct(null)}>
+      {shareTarget && (
+        <Modal title={shareTarget.kind === 'shop' ? 'Share shop' : 'Share product'} onClose={() => setShareTarget(null)}>
           <div className="share-product-summary">
-            <Thumb product={shareProduct} className="mini" />
+            {shareTarget.kind === 'shop'
+              ? <div className="shop-share-mark"><Store size={25} /></div>
+              : <Thumb product={shareTarget.value} className="mini" />}
             <div>
-              <strong>{shareProduct.name}</strong>
-              <span>{money(shareProduct.price)}</span>
+              <strong>{shareTarget.value.name}</strong>
+              {shareTarget.kind === 'product' && <span>{money(shareTarget.value.price)}</span>}
+              {shareTarget.kind === 'shop' && shareTarget.value.location && <span>{shareTarget.value.location}</span>}
               <small>Sekayi · Zimbabwe</small>
             </div>
           </div>
@@ -1192,17 +1459,17 @@ function App() {
           )}
           <a
             className="btn block"
-            href={`https://wa.me/?text=${encodeURIComponent(shareMessage(shareProduct))}`}
+            href={`https://wa.me/?text=${encodeURIComponent(shareMessage(shareTarget))}`}
             target="_blank"
             rel="noopener noreferrer"
           >
             <MessageCircle size={18} /> Share on WhatsApp
           </a>
-          <Field label="Product link">
-            <input aria-label="Product link" type="url" readOnly value={productShareUrl(shareProduct.id)} onFocus={(event) => event.currentTarget.select()} />
+          <Field label={shareTarget.kind === 'shop' ? 'Shop link' : 'Product link'}>
+            <input aria-label={shareTarget.kind === 'shop' ? 'Shop link' : 'Product link'} type="url" readOnly value={shareTargetUrl(shareTarget)} onFocus={(event) => event.currentTarget.select()} />
           </Field>
-          <button type="button" className="btn block" onClick={copyProductLink}>Copy link</button>
-          {shareCopied && <p className="muted" role="status">Product link copied.</p>}
+          <button type="button" className="btn block" onClick={copyShareLink}>Copy link</button>
+          {shareCopied && <p className="muted" role="status">{shareTarget.kind === 'shop' ? 'Shop link copied.' : 'Product link copied.'}</p>}
           {shareError && <p className="form-error" role="status">{shareError}</p>}
         </Modal>
       )}
@@ -1245,12 +1512,25 @@ function App() {
             {editingSeller ? (
               <>
                 {personFields(sellerEditForm, setSellerEditForm, 'Business name')}
+                <Field label="Shop description (optional)">
+                  <textarea
+                    rows={3}
+                    value={sellerEditForm.product}
+                    onChange={(event) => setSellerEditForm({ ...sellerEditForm, product: event.target.value })}
+                    placeholder="Tell buyers what your shop offers"
+                  />
+                </Field>
                 <div className="btn-row">
                   <button
                     type="button"
                     className="btn primary"
                     onClick={() => {
-                      const body = { name: sellerEditForm.name.trim(), whatsapp: sellerEditForm.whatsapp.trim(), location: sellerEditForm.location.trim() }
+                      const body = {
+                        name: sellerEditForm.name.trim(),
+                        whatsapp: sellerEditForm.whatsapp.trim(),
+                        location: sellerEditForm.location.trim(),
+                        product: sellerEditForm.product.trim(),
+                      }
                       if (!body.name || !body.whatsapp || !body.location) return alert('Please complete all fields.')
                       marketplaceApi.updateSeller(seller.id, body).then((updated) => {
                         setSeller(updated)
@@ -1266,6 +1546,7 @@ function App() {
             ) : (
               <>
                 <h4>{seller.name}</h4>
+                {seller.product && <p className="muted">{seller.product}</p>}
                 <p className="meta">WhatsApp: {seller.whatsapp}</p>
                 <p className="meta"><MapPin size={14} /> {seller.location}</p>
                 <div className="stats">
@@ -1273,7 +1554,8 @@ function App() {
                   <div><strong>{sellerOrderCount}</strong><span>Orders</span></div>
                 </div>
                 <div className="btn-row">
-                  <button type="button" className="btn" onClick={() => { setSellerEditForm({ name: seller.name, whatsapp: seller.whatsapp, location: seller.location }); setEditingSeller(true) }}><Pencil size={16} /> Edit details</button>
+                  <button type="button" className="btn" onClick={() => { setSellerEditForm({ name: seller.name, whatsapp: seller.whatsapp, location: seller.location, product: seller.product || '' }); setEditingSeller(true) }}><Pencil size={16} /> Edit shop details</button>
+                  <button type="button" className="btn" onClick={() => { setShowSellerDashboard(false); setEditingSeller(false); openShop(seller.id) }}><Store size={16} /> View public shop</button>
                   <button
                     type="button"
                     className="btn danger"

@@ -63,6 +63,15 @@ export interface Seller {
   orderCount: number;
 }
 
+export interface PublicSellerShop {
+  id: number;
+  name: string;
+  location: string;
+  /** Optional seller-provided shop description from the existing profile field. */
+  product: string;
+  productCount: number;
+}
+
 export interface SellerInput {
   /** @minLength 1 */
   name: string;
@@ -81,7 +90,6 @@ export interface SellerUpdate {
   whatsapp?: string;
   /** @minLength 1 */
   location?: string;
-  /** @minLength 1 */
   product?: string;
 }
 
@@ -280,6 +288,18 @@ export type RiderErrorResponse = Error;
  * Resource not found
  */
 export type NotFoundResponse = Error;
+
+export type ListSellersParams = {
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
 
 export type ListProductsParams = {
 search?: string;
