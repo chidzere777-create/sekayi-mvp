@@ -37,6 +37,18 @@ beforeEach(() => {
       const limit = Number(q.get('limit') || ordered.length)
       return respond(ordered.slice(offset, offset + limit).map(lightweight), 200, { 'X-Total-Count': String(matches.length) })
     }
+    if (path === '/products' && method === 'POST') {
+      const body = JSON.parse(options.body)
+      const product = {
+        id: Math.max(...products.map((item) => item.id), 0) + 1,
+        ...body,
+        image: body.images?.[0] ?? body.image ?? '📦',
+        images: body.images ?? [],
+        seller,
+      }
+      products.push(product)
+      return respond(product, 201)
+    }
     if (path === '/sellers/1') return respond(seller)
     if (path === '/sellers/1/orders/count') return respond({ count: 0 })
     if (path === '/riders' && method === 'GET') return respond([])
@@ -134,6 +146,40 @@ describe('catalogue rendered by the real App and API client', () => {
     await user.click(screen.getByRole('button', { name: 'Electronics', exact: true }))
     expect(window.umami.track).toHaveBeenCalledWith('category_selected', { category: 'Electronics' })
   })
+
+  it.each([
+    'Beauty & Personal Care',
+    'Garden & Outdoor',
+    'Baby & Kids',
+    'Books & Stationery',
+  ])('shows and filters the %s category', async (category) => {
+    const product = { ...makeProducts()[0], id: 88, name: `${category} sample`, category }
+    products.push(product)
+    const user = userEvent.setup()
+    render(<App />)
+
+    const categoryButton = screen.getByRole('button', { name: category, exact: true })
+    expect(categoryButton).toBeTruthy()
+    await user.click(categoryButton)
+    await loaded([88])
+    expect(requests.some((request) =>
+      request.path === '/products' && request.query.get('category') === category)).toBe(true)
+    expect(screen.getByText(category, { selector: 'h3' })).toBeTruthy()
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search products' }), 'sample')
+    await loaded([88])
+    await waitFor(() => expect(requests.some((request) =>
+      request.path === '/products' &&
+      request.query.get('category') === category &&
+      request.query.get('search') === 'sample')).toBe(true))
+  })
+
+  it('shows the existing empty state for a new category without listings', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Garden & Outdoor', exact: true }))
+    expect(await screen.findByText('No products in this category yet')).toBeTruthy()
+  })
   it('requests and renders exactly 20 homepage selections, not the entire inventory', async () => {
     render(<App />)
     await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
@@ -223,6 +269,48 @@ describe('seller photo editing', () => {
     await waitFor(() => expect(alert).toHaveBeenCalledWith('Gallery unavailable'))
     expect(screen.queryByRole('dialog', { name: 'Edit Product' })).toBeNull()
     expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(0)
+  })
+
+  it('preserves an expanded category when editing an existing listing', async () => {
+    products[0].category = 'Beauty & Personal Care'
+    const user = userEvent.setup()
+    const dialog = await dashboard(user)
+    await user.click(within(dialog).getAllByRole('button', { name: /^Edit$/ })[0])
+    const form = await screen.findByRole('dialog', { name: 'Edit Product' })
+    expect(within(form).getByLabelText('Category').value).toBe('Beauty & Personal Care')
+    await user.click(within(form).getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit Product' })).toBeNull())
+    expect(JSON.parse(requests.find((request) => request.method === 'PATCH').body).category)
+      .toBe('Beauty & Personal Care')
+  })
+
+  it('lets sellers publish products in each newly supported category', async () => {
+    const categories = [
+      'Beauty & Personal Care',
+      'Garden & Outdoor',
+      'Baby & Kids',
+      'Books & Stationery',
+    ]
+    const user = userEvent.setup()
+    const dialog = await dashboard(user)
+
+    for (const [index, category] of categories.entries()) {
+      await user.click(within(dialog).getByRole('button', { name: 'Add Product' }))
+      const form = await screen.findByRole('dialog', { name: 'Add Product' })
+      await user.type(within(form).getByLabelText('Product name'), `New listing ${index + 1}`)
+      await user.type(within(form).getByLabelText('Price (USD)'), '12')
+      await user.selectOptions(within(form).getByLabelText('Category'), category)
+      await user.type(within(form).getByLabelText('Description'), 'Category test listing')
+      await user.type(within(form).getByLabelText('Location'), 'Harare')
+      await user.click(within(form).getByRole('button', { name: 'Publish Product' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add Product' })).toBeNull())
+      const saved = products.at(-1)
+      expect(saved.category).toBe(category)
+      expect(saved.sellerId).toBe(seller.id)
+    }
+
+    expect(requests.filter((request) => request.method === 'POST' && request.path === '/products')
+      .map((request) => JSON.parse(request.body).category)).toEqual(categories)
   })
 
   it.each(['preserve', 'remove-first', 'remove-middle', 'remove-all'])('%s: saves exactly the intended photos without duplicating the primary base64', async (mode) => {

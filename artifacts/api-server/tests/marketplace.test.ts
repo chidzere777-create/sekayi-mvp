@@ -108,6 +108,31 @@ describe('real marketplace route catalogue contracts with isolated Drizzle fixtu
     expect(noMatches.body).toEqual([])
     expect(noMatches.headers['x-total-count']).toBe('0')
   })
+
+  it.each([
+    'Beauty & Personal Care',
+    'Garden & Outdoor',
+    'Baby & Kids',
+    'Books & Stationery',
+  ])('stores and filters products in the %s category', async (category: string) => {
+    const body = {
+      sellerId: 1,
+      name: `${category} fixture`,
+      details: 'Fixture Town',
+      price: 19.5,
+      category,
+      description: 'Category fixture',
+      location: 'Fixture Town',
+    }
+    const created = await request('POST', '/products', body)
+    expect(created.status).toBe(201)
+    expect(created.body.category).toBe(category)
+    expect(state.products.find((product: any) => product.id === created.body.id).category).toBe(category)
+
+    const filtered = await request('GET', `/products?category=${encodeURIComponent(category)}`)
+    expect(filtered.status).toBe(200)
+    expect(filtered.body.map((product: any) => product.category)).toEqual([category])
+  })
 })
 
 describe('photo persistence through the real create/update routes', () => {

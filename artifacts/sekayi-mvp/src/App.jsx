@@ -13,9 +13,9 @@ import { trackEvent } from './analytics.js'
 import Modal from './components/market/Modal.jsx'
 import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './components/market/ProductCard.jsx'
 import {
-  Bike, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
-  Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Store,
-  Sun, Trash2, User, UtensilsCrossed, X, ZoomIn, ZoomOut, ArrowLeft,
+  Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
+  Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
+  Sun, Trash2, Trees, User, UtensilsCrossed, X, ZoomIn, ZoomOut, ArrowLeft,
 } from 'lucide-react'
 
 const PAGE_SIZE = 20
@@ -27,6 +27,10 @@ const CATEGORIES = [
   ['Fashion', 'Fashion', Shirt],
   ['Home', 'Home', Sofa],
   ['Other', 'Other', Boxes],
+  ['Beauty & Personal Care', 'Beauty & Personal Care', Sparkles],
+  ['Garden & Outdoor', 'Garden & Outdoor', Trees],
+  ['Baby & Kids', 'Baby & Kids', Baby],
+  ['Books & Stationery', 'Books & Stationery', BookOpen],
 ]
 const EMPTY_PRODUCT = { name: '', price: '', category: '', description: '', location: '', image: '', images: [] }
 const EMPTY_RIDER = { name: '', whatsapp: '', location: '', vehicle: '' }
