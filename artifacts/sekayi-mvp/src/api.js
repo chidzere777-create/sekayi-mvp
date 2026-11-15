@@ -27,6 +27,15 @@ async function request(path, options = {}, withTotal = false) {
   return withTotal ? { items: body, total: Number(response.headers.get('X-Total-Count') ?? body.length) } : body
 }
 
+function readBlobAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(new Error('Could not read the catalogue image.'))
+    reader.readAsDataURL(blob)
+  })
+}
+
 const json = (method, body) => ({
   method,
   body: JSON.stringify(body),
@@ -79,6 +88,23 @@ export const marketplaceApi = {
   deleteBuyer: (buyerId) =>
     request(`/buyers/${buyerId}`, { method: 'DELETE' }),
   createProduct: (body) => request('/products', json('POST', body)),
+  previewCatalogueLink: (url) => request('/imports/catalogue-preview', json('POST', { url })),
+  catalogueImagePreviewUrl: (url) => `${API_BASE}/imports/catalogue-image?url=${encodeURIComponent(url)}`,
+  async importCatalogueImage(url) {
+    const response = await fetch(`${API_BASE}/imports/catalogue-image?url=${encodeURIComponent(url)}`)
+    if (!response.ok) {
+      let message = `Image request failed (${response.status})`
+      try {
+        message = (await response.json()).error || message
+      } catch {
+        // Keep the HTTP status message when the API does not return JSON.
+      }
+      throw new Error(message)
+    }
+    const blob = await response.blob()
+    if (blob.size > 2 * 1024 * 1024) throw new Error('The catalogue image exceeds the 2 MB limit.')
+    return readBlobAsDataUrl(blob)
+  },
   updateProduct: (productId, body) =>
     request(`/products/${productId}`, json('PATCH', body)),
   deleteProduct: (productId) => request(`/products/${productId}`, { method: 'DELETE' }),

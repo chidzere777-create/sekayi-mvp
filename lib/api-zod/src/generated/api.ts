@@ -478,6 +478,66 @@ export const CreateProductResponse = zod.object({
 
 
 /**
+ * Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
+ * @summary Extract candidate products from a public catalogue page
+ */
+export const previewCatalogueImportBodyUrlMax = 2048;
+
+
+
+export const PreviewCatalogueImportBody = zod.object({
+  "url": zod.string().url().max(previewCatalogueImportBodyUrlMax)
+})
+
+export const previewCatalogueImportResponseNameMax = 160;
+
+export const previewCatalogueImportResponseDescriptionMax = 2000;
+
+export const previewCatalogueImportResponsePriceMin = 0;
+
+export const previewCatalogueImportResponseCurrencyMax = 3;
+
+export const previewCatalogueImportResponseCategoryMax = 120;
+
+export const previewCatalogueImportResponseImageUrlsItemMax = 2048;
+
+export const previewCatalogueImportResponseImageUrlsMax = 3;
+
+export const previewCatalogueImportResponseSourceUrlMax = 2048;
+
+export const previewCatalogueImportResponseSourceIdMax = 160;
+
+
+
+export const PreviewCatalogueImportResponseItem = zod.object({
+  "name": zod.string().max(previewCatalogueImportResponseNameMax),
+  "description": zod.string().max(previewCatalogueImportResponseDescriptionMax),
+  "price": zod.number().min(previewCatalogueImportResponsePriceMin).nullable(),
+  "currency": zod.string().max(previewCatalogueImportResponseCurrencyMax).nullable(),
+  "category": zod.string().max(previewCatalogueImportResponseCategoryMax).nullable(),
+  "imageUrls": zod.array(zod.string().url().max(previewCatalogueImportResponseImageUrlsItemMax)).max(previewCatalogueImportResponseImageUrlsMax),
+  "sourceUrl": zod.string().url().max(previewCatalogueImportResponseSourceUrlMax),
+  "sourceId": zod.string().max(previewCatalogueImportResponseSourceIdMax).nullable()
+})
+export const PreviewCatalogueImportResponse = zod.array(PreviewCatalogueImportResponseItem).max(10)
+
+
+/**
+ * Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
+ * @summary Safely preview an external catalogue image
+ */
+export const previewCatalogueImageQueryUrlMax = 2048;
+
+
+
+export const PreviewCatalogueImageQueryParams = zod.object({
+  "url": zod.coerce.string().url().max(previewCatalogueImageQueryUrlMax)
+})
+
+export const PreviewCatalogueImageResponse = zod.unknown()
+
+
+/**
  * @summary Load a primary product image independently of the catalogue
  */
 

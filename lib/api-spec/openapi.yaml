@@ -378,6 +378,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Product"
+  /imports/catalogue-preview:
+    post:
+      operationId: previewCatalogueImport
+      tags: [products]
+      summary: Extract candidate products from a public catalogue page
+      description: Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CataloguePreviewInput"
+      responses:
+        "200":
+          description: Extracted product candidates for seller review
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 10
+                items:
+                  $ref: "#/components/schemas/ImportedProductCandidate"
+        "400":
+          $ref: "#/components/responses/ImportError"
+        "422":
+          $ref: "#/components/responses/ImportError"
+        "429":
+          $ref: "#/components/responses/ImportRateLimited"
+  /imports/catalogue-image:
+    get:
+      operationId: previewCatalogueImage
+      tags: [products]
+      summary: Safely preview an external catalogue image
+      description: Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
+      parameters:
+        - in: query
+          name: url
+          required: true
+          schema:
+            type: string
+            format: uri
+            maxLength: 2048
+      responses:
+        "200":
+          description: Safely fetched catalogue image
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/ImportError"
+        "422":
+          $ref: "#/components/responses/ImportError"
+        "429":
+          $ref: "#/components/responses/ImportRateLimited"
   /products/{productId}/image:
     get:
       operationId: getProductImage
@@ -645,6 +701,18 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    ImportError:
+      description: The catalogue link is invalid, unsafe, or unsupported.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ImportRateLimited:
+      description: The Preview import request limit was reached.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     Rider:
       type: object
@@ -849,6 +917,47 @@ components:
           type: string
           format: date-time
       required: [id, name, details, price, category, description, location, image, images, seller, sellerId, createdAt, updatedAt]
+    CataloguePreviewInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+    ImportedProductCandidate:
+      type: object
+      required: [name, description, price, currency, category, imageUrls, sourceUrl, sourceId]
+      properties:
+        name:
+          type: string
+          maxLength: 160
+        description:
+          type: string
+          maxLength: 2000
+        price:
+          type: ["number", "null"]
+          minimum: 0
+        currency:
+          type: ["string", "null"]
+          maxLength: 3
+        category:
+          type: ["string", "null"]
+          maxLength: 120
+        imageUrls:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+            format: uri
+            maxLength: 2048
+        sourceUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+        sourceId:
+          type: ["string", "null"]
+          maxLength: 160
     SellerSummary:
       type: object
       properties:

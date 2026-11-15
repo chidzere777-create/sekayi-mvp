@@ -26,7 +26,11 @@ import type {
   Cart,
   CartItemInput,
   CartItemUpdate,
+  CataloguePreviewInput,
   HealthStatus,
+  ImportErrorResponse,
+  ImportRateLimitedResponse,
+  ImportedProductCandidate,
   ListProductsParams,
   ListSellersParams,
   NotFoundResponse,
@@ -34,6 +38,7 @@ import type {
   OrderCount,
   OrderInput,
   OrderStatusInput,
+  PreviewCatalogueImageParams,
   Product,
   ProductInput,
   ProductUpdate,
@@ -1548,6 +1553,180 @@ export const useCreateProduct = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getCreateProductMutationOptions(options));
     }
+
+export const getPreviewCatalogueImportUrl = () => {
+
+
+
+
+  return `/api/imports/catalogue-preview`
+}
+
+/**
+ * Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
+ * @summary Extract candidate products from a public catalogue page
+ */
+export const previewCatalogueImport = async (cataloguePreviewInput: CataloguePreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<ImportedProductCandidate[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ImportedProductCandidate[]>(getPreviewCatalogueImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(cataloguePreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewCatalogueImportMutationKey = () => ['previewCatalogueImport'] as const;
+
+export const getPreviewCatalogueImportMutationOptions = <TError = ErrorType<ImportErrorResponse | ImportRateLimitedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCatalogueImport>>, TError,PreviewCatalogueImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCatalogueImport>>, TError,PreviewCatalogueImportMutationVariables, TContext> => {
+
+const mutationKey = getPreviewCatalogueImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCatalogueImport>>, PreviewCatalogueImportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewCatalogueImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCatalogueImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewCatalogueImport>>>
+    export type PreviewCatalogueImportMutationBody = BodyType<CataloguePreviewInput>
+    export type PreviewCatalogueImportMutationError = ErrorType<ImportErrorResponse | ImportRateLimitedResponse>
+    export type PreviewCatalogueImportMutationVariables = {data: BodyType<CataloguePreviewInput>}
+
+    /**
+ * @summary Extract candidate products from a public catalogue page
+ */
+export const usePreviewCatalogueImport = <TError = ErrorType<ImportErrorResponse | ImportRateLimitedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCatalogueImport>>, TError,PreviewCatalogueImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewCatalogueImport>>,
+        TError,
+        PreviewCatalogueImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewCatalogueImportMutationOptions(options));
+    }
+
+export const getPreviewCatalogueImageUrl = (params: PreviewCatalogueImageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/imports/catalogue-image?${stringifiedParams}` : `/api/imports/catalogue-image`
+}
+
+/**
+ * Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
+ * @summary Safely preview an external catalogue image
+ */
+export const previewCatalogueImage = async (params: PreviewCatalogueImageParams, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getPreviewCatalogueImageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewCatalogueImageQueryKey = (params?: PreviewCatalogueImageParams,) => {
+    return [
+    `/api/imports/catalogue-image`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getPreviewCatalogueImageQueryOptions = <TData = Awaited<ReturnType<typeof previewCatalogueImage>>, TError = ErrorType<ImportErrorResponse | ImportRateLimitedResponse>>(params: PreviewCatalogueImageParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewCatalogueImage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewCatalogueImageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewCatalogueImage>>> = ({ signal }) => previewCatalogueImage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewCatalogueImage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type PreviewCatalogueImageQueryResult = NonNullable<Awaited<ReturnType<typeof previewCatalogueImage>>>
+export type PreviewCatalogueImageQueryError = ErrorType<ImportErrorResponse | ImportRateLimitedResponse>
+
+
+/**
+ * @summary Safely preview an external catalogue image
+ */
+
+export function usePreviewCatalogueImage<TData = Awaited<ReturnType<typeof previewCatalogueImage>>, TError = ErrorType<ImportErrorResponse | ImportRateLimitedResponse>>(
+ params: PreviewCatalogueImageParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewCatalogueImage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getPreviewCatalogueImageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetProductImageUrl = (productId: number,) => {
 

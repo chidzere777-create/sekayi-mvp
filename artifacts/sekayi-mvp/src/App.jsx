@@ -14,6 +14,7 @@ import Modal from './components/market/Modal.jsx'
 import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './components/market/ProductCard.jsx'
 import ShopCard from './components/market/ShopCard.jsx'
 import StorefrontPage from './components/market/StorefrontPage.jsx'
+import QuickImport from './components/market/QuickImport.jsx'
 import {
   Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
   Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
@@ -207,6 +208,7 @@ function App() {
   const [sellerProducts, setSellerProducts] = useState([])
   const [sellerProductsLoading, setSellerProductsLoading] = useState(false)
   const [sellerProductsError, setSellerProductsError] = useState('')
+  const [showQuickImport, setShowQuickImport] = useState(false)
   const [sellerReload, setSellerReload] = useState(0)
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT)
   const [productFormError, setProductFormError] = useState('')
@@ -1585,7 +1587,17 @@ function App() {
           </div>
 
           <div className="section-title"><h3>My Products</h3>
-            <button type="button" className="btn primary" onClick={openAddProduct}><Plus size={16} /> Add Product</button>
+            <div className="btn-row">
+              {import.meta.env.DEV && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => { setShowSellerDashboard(false); setShowQuickImport(true) }}
+                  data-testid="button-open-quick-import"
+                ><Boxes size={16} /> Quick Import</button>
+              )}
+              <button type="button" className="btn primary" onClick={openAddProduct}><Plus size={16} /> Add Product</button>
+            </div>
           </div>
           {sellerProductsLoading ? <CardSkeletons count={2} /> :
             sellerProductsError ? <StateBox title="Could not load your products" text={sellerProductsError} action="Try again" onAction={() => setSellerReload((k) => k + 1)} /> :
@@ -1671,6 +1683,19 @@ function App() {
             {productBusy === 'saving' ? 'Saving…' : productBusy === 'reading' ? 'Reading photos…' : editingProductId ? 'Save Changes' : 'Publish Product'}
           </button>
         </Modal>
+      )}
+
+      {showQuickImport && import.meta.env.DEV && seller && (
+        <QuickImport
+          seller={seller}
+          existingProducts={sellerProducts}
+          categories={CATEGORIES.slice(1).map(([category]) => category)}
+          onClose={() => { setShowQuickImport(false); setShowSellerDashboard(true) }}
+          onImported={(createdProducts) => {
+            setSellerProducts((items) => [...items, ...createdProducts])
+            refreshCatalogue()
+          }}
+        />
       )}
 
       {showCart && (

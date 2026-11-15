@@ -145,6 +145,45 @@ export interface Product {
   updatedAt: string;
 }
 
+export interface CataloguePreviewInput {
+  /** @maxLength 2048 */
+  url: string;
+}
+
+export interface ImportedProductCandidate {
+  /** @maxLength 160 */
+  name: string;
+  /** @maxLength 2000 */
+  description: string;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  price: number | null;
+  /**
+     * @maxLength 3
+     * @nullable
+     */
+  currency: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  category: string | null;
+  /**
+     * @maxItems 3
+     * @items.maxLength 2048
+     */
+  imageUrls: string[];
+  /** @maxLength 2048 */
+  sourceUrl: string;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  sourceId: string | null;
+}
+
 export interface ProductInput {
   /** @minimum 1 */
   sellerId: number;
@@ -289,6 +328,16 @@ export type RiderErrorResponse = Error;
  */
 export type NotFoundResponse = Error;
 
+/**
+ * The catalogue link is invalid, unsafe, or unsupported.
+ */
+export type ImportErrorResponse = Error;
+
+/**
+ * The Preview import request limit was reached.
+ */
+export type ImportRateLimitedResponse = Error;
+
 export type ListSellersParams = {
 /**
  * @minimum 1
@@ -330,4 +379,11 @@ export const ListProductsPopular = {
   true: 'true',
   false: 'false',
 } as const;
+
+export type PreviewCatalogueImageParams = {
+/**
+ * @maxLength 2048
+ */
+url: string;
+};
 
