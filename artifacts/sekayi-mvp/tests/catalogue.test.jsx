@@ -115,7 +115,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const cards = () => screen.queryAllByTestId(/^product-card-/)
+const cards = () => screen.queryAllByTestId(/^product-card-\d+$/)
 const ids = () => cards().map((card) => Number(card.dataset.testid.replace('product-card-', '')))
 async function loaded(expected) {
   await waitFor(() => expect(ids()).toEqual(expected))
@@ -183,6 +183,23 @@ describe('catalogue rendered by the real App and API client', () => {
     await user.click(within(screen.getByRole('dialog', { name: 'Product', exact: true })).getByRole('button', { name: 'Close', exact: true }))
     await user.click(screen.getByRole('button', { name: 'Electronics', exact: true }))
     expect(window.umami.track).toHaveBeenCalledWith('category_selected', { category: 'Electronics' })
+  })
+
+  it('shows a decorative, non-interactive heart on every product card', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+
+    const hearts = screen.getAllByTestId(/^product-card-heart-/)
+    expect(hearts).toHaveLength(cards().length)
+    expect(hearts[0].tagName).toBe('SPAN')
+    expect(hearts[0].getAttribute('aria-hidden')).toBe('true')
+    expect(hearts[0].closest('button')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Electronics', exact: true }))
+    await loaded(products.filter((product) => product.category === 'Electronics').slice(0, 20).map((product) => product.id))
+    expect(screen.getAllByTestId(/^product-card-heart-/)).toHaveLength(cards().length)
+    expect(screen.getAllByTestId(/^product-card-heart-/)).toHaveLength(20)
   })
 
   it.each([
@@ -253,6 +270,8 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(requests.some((request) => request.path === '/products' && request.query.get('sellerId') === '2')).toBe(true)
     expect(new URL(window.location.href).searchParams.get('shop')).toBe('2')
     expect(screen.getByText('2 products listed')).toBeTruthy()
+    expect(screen.getAllByTestId(/^product-card-heart-/)).toHaveLength(cards().length)
+    expect(screen.getAllByTestId(/^product-card-heart-/)).toHaveLength(2)
   })
 
   it('links a product-card seller name to the correct shop without opening product details', async () => {

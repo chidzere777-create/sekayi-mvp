@@ -1,4 +1,4 @@
-import { MapPin, Package, Share2 } from 'lucide-react'
+import { Heart, MapPin, Package, Share2 } from 'lucide-react'
 import { productImageSrc } from '../../api.js'
 
 export const usableImage = (src) =>
@@ -36,6 +36,9 @@ export default function ProductCard({ product, onOpen, onShare, onSellerOpen, se
           </p>
         </div>
       </button>
+      <span className="product-card-heart" data-testid={`product-card-heart-${product.id}`} aria-hidden="true">
+        <Heart size={18} fill="currentColor" strokeWidth={2.2} />
+      </span>
       {product.seller?.name && sellerShopHref && (
         <a
           className="card-seller-link"
