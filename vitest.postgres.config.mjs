@@ -9,6 +9,7 @@ export default defineConfig({
   test: {
     include: [
       'artifacts/api-server/tests/marketplace.postgres.ts',
+      'artifacts/api-server/tests/bulk-listings.postgres.ts',
       'artifacts/api-server/tests/checkout.postgres.ts',
     ],
     fileParallelism: false,
