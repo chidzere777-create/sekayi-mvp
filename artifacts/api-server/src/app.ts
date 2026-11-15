@@ -2,7 +2,7 @@ import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
-import importsRouter from "./routes/imports";
+import bulkListingsRouter from "./routes/bulkListings";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -31,10 +31,9 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 app.use("/api", router);
-// Quick Import is a Preview prototype. Do not register its URL-fetching route
-// in production, even if someone calls the endpoint directly.
+// Bulk Photo Listing is a Preview management workflow without server auth.
 if (process.env.NODE_ENV === "development") {
-  app.use("/api", importsRouter);
+  app.use("/api", bulkListingsRouter);
 }
 
 export default app;

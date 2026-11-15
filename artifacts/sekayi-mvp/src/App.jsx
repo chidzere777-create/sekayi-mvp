@@ -14,7 +14,7 @@ import Modal from './components/market/Modal.jsx'
 import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './components/market/ProductCard.jsx'
 import ShopCard from './components/market/ShopCard.jsx'
 import StorefrontPage from './components/market/StorefrontPage.jsx'
-import QuickImport from './components/market/QuickImport.jsx'
+import BulkPhotoListing from './components/market/BulkPhotoListing.jsx'
 import {
   Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
   Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
@@ -208,7 +208,7 @@ function App() {
   const [sellerProducts, setSellerProducts] = useState([])
   const [sellerProductsLoading, setSellerProductsLoading] = useState(false)
   const [sellerProductsError, setSellerProductsError] = useState('')
-  const [showQuickImport, setShowQuickImport] = useState(false)
+  const [showBulkPhotoListing, setShowBulkPhotoListing] = useState(false)
   const [sellerReload, setSellerReload] = useState(0)
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT)
   const [productFormError, setProductFormError] = useState('')
@@ -1592,9 +1592,9 @@ function App() {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => { setShowSellerDashboard(false); setShowQuickImport(true) }}
-                  data-testid="button-open-quick-import"
-                ><Boxes size={16} /> Quick Import</button>
+                  onClick={() => { setShowSellerDashboard(false); setShowBulkPhotoListing(true) }}
+                  data-testid="button-open-bulk-photo-listing"
+                ><Boxes size={16} /> Bulk Photo Listing</button>
               )}
               <button type="button" className="btn primary" onClick={openAddProduct}><Plus size={16} /> Add Product</button>
             </div>
@@ -1685,14 +1685,15 @@ function App() {
         </Modal>
       )}
 
-      {showQuickImport && import.meta.env.DEV && seller && (
-        <QuickImport
-          seller={seller}
-          existingProducts={sellerProducts}
+      {showBulkPhotoListing && import.meta.env.DEV && seller && (
+        <BulkPhotoListing
+          initialSellerId={Number(seller.id)}
           categories={CATEGORIES.slice(1).map(([category]) => category)}
-          onClose={() => { setShowQuickImport(false); setShowSellerDashboard(true) }}
-          onImported={(createdProducts) => {
-            setSellerProducts((items) => [...items, ...createdProducts])
+          onClose={() => { setShowBulkPhotoListing(false); setShowSellerDashboard(true) }}
+          onProductsPublished={(results) => {
+            if (results.some((result) => Number(result.sellerId) === Number(seller.id))) {
+              setSellerReload((key) => key + 1)
+            }
             refreshCatalogue()
           }}
         />

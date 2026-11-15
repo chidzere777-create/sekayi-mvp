@@ -155,7 +155,7 @@ const serializeProduct = ({
   product,
   seller,
 }: {
-  product: typeof products.$inferSelect;
+  product: Omit<typeof products.$inferSelect, "bulkImportKey">;
   seller: typeof sellers.$inferSelect;
 }) => ({
   id: product.id,

@@ -474,15 +474,13 @@ async function dashboard(user) {
   return dialog
 }
 
-describe('Preview-only seller Quick Import entry point', () => {
-  it('opens the import review tool from the existing seller dashboard', async () => {
+describe('Preview-only seller Bulk Photo Listing entry point', () => {
+  it('opens the photo listing tool from the existing seller dashboard', async () => {
     const user = userEvent.setup()
     const dashboardDialog = await dashboard(user)
-    await user.click(within(dashboardDialog).getByTestId('button-open-quick-import'))
-    expect(await screen.findByRole('dialog', { name: 'Quick Import' })).toBeTruthy()
-    expect(screen.getByTestId('warning-preview-security').textContent).toContain('not server-authenticated')
-    expect(screen.getByTestId('panel-links')).toBeTruthy()
-    expect(screen.getByTestId('empty-candidates')).toBeTruthy()
+    await user.click(within(dashboardDialog).getByTestId('button-open-bulk-photo-listing'))
+    expect(await screen.findByRole('dialog', { name: 'Bulk photo listing' })).toBeTruthy()
+    expect(screen.getByTestId('text-local-storage-note').textContent).toContain('this device')
   })
 })
 

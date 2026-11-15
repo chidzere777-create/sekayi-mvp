@@ -7,6 +7,7 @@ import {
   serial,
   text,
   timestamp,
+  uuid,
   uniqueIndex,
   unique,
 } from "drizzle-orm/pg-core";
@@ -42,9 +43,14 @@ export const products = pgTable("products", {
   location: text("location").notNull(),
   image: text("image").notNull(),
   images: jsonb("images").$type<string[]>().notNull().default([]),
+  bulkImportKey: uuid("bulk_import_key"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => ({
+  bulkImportKeyUnique: uniqueIndex("products_bulk_import_key_unique")
+    .on(table.bulkImportKey)
+    .where(sql`${table.bulkImportKey} IS NOT NULL`),
+}));
 
 export const carts = pgTable("carts", {
   id: serial("id").primaryKey(),

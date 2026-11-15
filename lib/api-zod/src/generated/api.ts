@@ -478,63 +478,49 @@ export const CreateProductResponse = zod.object({
 
 
 /**
- * Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
- * @summary Extract candidate products from a public catalogue page
+ * Preview/development-only management endpoint. The bulk import UUID is stable across retries and unique in PostgreSQL.
+ * @summary Publish one completed bulk photo listing idempotently
  */
-export const previewCatalogueImportBodyUrlMax = 2048;
+
+export const publishBulkPhotoProductBodyProductNameMax = 160;
+
+export const publishBulkPhotoProductBodyProductDetailsMax = 2000;
+
+export const publishBulkPhotoProductBodyProductPriceExclusiveMin = 0;
+export const publishBulkPhotoProductBodyProductPriceMax = 99999999.99;
+
+export const publishBulkPhotoProductBodyProductCategoryMax = 120;
+
+export const publishBulkPhotoProductBodyProductDescriptionMax = 2000;
+
+export const publishBulkPhotoProductBodyProductLocationMax = 160;
+
+export const publishBulkPhotoProductBodyProductImagesItemMax = 2796230;
+
+export const publishBulkPhotoProductBodyProductImagesMax = 3;
 
 
 
-export const PreviewCatalogueImportBody = zod.object({
-  "url": zod.string().url().max(previewCatalogueImportBodyUrlMax)
+export const PublishBulkPhotoProductBody = zod.object({
+  "bulkImportKey": zod.string().uuid(),
+  "product": zod.object({
+  "sellerId": zod.number().int().min(1),
+  "name": zod.string().min(1).max(publishBulkPhotoProductBodyProductNameMax),
+  "details": zod.string().max(publishBulkPhotoProductBodyProductDetailsMax),
+  "price": zod.number().gt(publishBulkPhotoProductBodyProductPriceExclusiveMin).max(publishBulkPhotoProductBodyProductPriceMax),
+  "category": zod.string().min(1).max(publishBulkPhotoProductBodyProductCategoryMax),
+  "description": zod.string().min(1).max(publishBulkPhotoProductBodyProductDescriptionMax),
+  "location": zod.string().min(1).max(publishBulkPhotoProductBodyProductLocationMax),
+  "images": zod.array(zod.string().max(publishBulkPhotoProductBodyProductImagesItemMax)).min(1).max(publishBulkPhotoProductBodyProductImagesMax)
+})
 })
 
-export const previewCatalogueImportResponseNameMax = 160;
-
-export const previewCatalogueImportResponseDescriptionMax = 2000;
-
-export const previewCatalogueImportResponsePriceMin = 0;
-
-export const previewCatalogueImportResponseCurrencyMax = 3;
-
-export const previewCatalogueImportResponseCategoryMax = 120;
-
-export const previewCatalogueImportResponseImageUrlsItemMax = 2048;
-
-export const previewCatalogueImportResponseImageUrlsMax = 3;
-
-export const previewCatalogueImportResponseSourceUrlMax = 2048;
-
-export const previewCatalogueImportResponseSourceIdMax = 160;
-
-
-
-export const PreviewCatalogueImportResponseItem = zod.object({
-  "name": zod.string().max(previewCatalogueImportResponseNameMax),
-  "description": zod.string().max(previewCatalogueImportResponseDescriptionMax),
-  "price": zod.number().min(previewCatalogueImportResponsePriceMin).nullable(),
-  "currency": zod.string().max(previewCatalogueImportResponseCurrencyMax).nullable(),
-  "category": zod.string().max(previewCatalogueImportResponseCategoryMax).nullable(),
-  "imageUrls": zod.array(zod.string().url().max(previewCatalogueImportResponseImageUrlsItemMax)).max(previewCatalogueImportResponseImageUrlsMax),
-  "sourceUrl": zod.string().url().max(previewCatalogueImportResponseSourceUrlMax),
-  "sourceId": zod.string().max(previewCatalogueImportResponseSourceIdMax).nullable()
+export const PublishBulkPhotoProductResponse = zod.object({
+  "productId": zod.number().int(),
+  "sellerId": zod.number().int(),
+  "name": zod.string(),
+  "replayed": zod.boolean()
 })
-export const PreviewCatalogueImportResponse = zod.array(PreviewCatalogueImportResponseItem).max(10)
-
-
-/**
- * Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
- * @summary Safely preview an external catalogue image
- */
-export const previewCatalogueImageQueryUrlMax = 2048;
-
-
-
-export const PreviewCatalogueImageQueryParams = zod.object({
-  "url": zod.coerce.string().url().max(previewCatalogueImageQueryUrlMax)
-})
-
-export const PreviewCatalogueImageResponse = zod.unknown()
 
 
 /**

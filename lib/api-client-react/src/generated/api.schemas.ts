@@ -145,43 +145,54 @@ export interface Product {
   updatedAt: string;
 }
 
-export interface CataloguePreviewInput {
-  /** @maxLength 2048 */
-  url: string;
-}
-
-export interface ImportedProductCandidate {
-  /** @maxLength 160 */
+export interface BulkPhotoProductInput {
+  /** @minimum 1 */
+  sellerId: number;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
   name: string;
   /** @maxLength 2000 */
+  details: string;
+  /**
+     * @maximum 99999999.99
+     * @exclusiveMinimum 0
+     */
+  price: number;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  category: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
   description: string;
   /**
-     * @minimum 0
-     * @nullable
-     */
-  price: number | null;
-  /**
-     * @maxLength 3
-     * @nullable
-     */
-  currency: string | null;
-  /**
-     * @maxLength 120
-     * @nullable
-     */
-  category: string | null;
-  /**
-     * @maxItems 3
-     * @items.maxLength 2048
-     */
-  imageUrls: string[];
-  /** @maxLength 2048 */
-  sourceUrl: string;
-  /**
+     * @minLength 1
      * @maxLength 160
-     * @nullable
      */
-  sourceId: string | null;
+  location: string;
+  /**
+     * @minItems 1
+     * @maxItems 3
+     * @items.maxLength 2796230
+     */
+  images: string[];
+}
+
+export interface BulkPhotoPublishInput {
+  bulkImportKey: string;
+  product: BulkPhotoProductInput;
+}
+
+export interface BulkPhotoPublishResult {
+  productId: number;
+  sellerId: number;
+  name: string;
+  replayed: boolean;
 }
 
 export interface ProductInput {
@@ -328,16 +339,6 @@ export type RiderErrorResponse = Error;
  */
 export type NotFoundResponse = Error;
 
-/**
- * The catalogue link is invalid, unsafe, or unsupported.
- */
-export type ImportErrorResponse = Error;
-
-/**
- * The Preview import request limit was reached.
- */
-export type ImportRateLimitedResponse = Error;
-
 export type ListSellersParams = {
 /**
  * @minimum 1
@@ -379,11 +380,4 @@ export const ListProductsPopular = {
   true: 'true',
   false: 'false',
 } as const;
-
-export type PreviewCatalogueImageParams = {
-/**
- * @maxLength 2048
- */
-url: string;
-};
 

@@ -378,62 +378,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Product"
-  /imports/catalogue-preview:
+  /bulk-listings/publish:
     post:
-      operationId: previewCatalogueImport
+      operationId: publishBulkPhotoProduct
       tags: [products]
-      summary: Extract candidate products from a public catalogue page
-      description: Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
+      summary: Publish one completed bulk photo listing idempotently
+      description: Preview/development-only management endpoint. The bulk import UUID is stable across retries and unique in PostgreSQL.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CataloguePreviewInput"
+              $ref: "#/components/schemas/BulkPhotoPublishInput"
       responses:
-        "200":
-          description: Extracted product candidates for seller review
+        "201":
+          description: New listing published
           content:
             application/json:
               schema:
-                type: array
-                maxItems: 10
-                items:
-                  $ref: "#/components/schemas/ImportedProductCandidate"
-        "400":
-          $ref: "#/components/responses/ImportError"
-        "422":
-          $ref: "#/components/responses/ImportError"
-        "429":
-          $ref: "#/components/responses/ImportRateLimited"
-  /imports/catalogue-image:
-    get:
-      operationId: previewCatalogueImage
-      tags: [products]
-      summary: Safely preview an external catalogue image
-      description: Preview-only endpoint. Available only in development and rejects private or non-HTTPS destinations.
-      parameters:
-        - in: query
-          name: url
-          required: true
-          schema:
-            type: string
-            format: uri
-            maxLength: 2048
-      responses:
+                $ref: "#/components/schemas/BulkPhotoPublishResult"
         "200":
-          description: Safely fetched catalogue image
+          description: Existing listing returned for an idempotent retry
           content:
-            image/*:
+            application/json:
               schema:
-                type: string
-                format: binary
+                $ref: "#/components/schemas/BulkPhotoPublishResult"
         "400":
-          $ref: "#/components/responses/ImportError"
-        "422":
-          $ref: "#/components/responses/ImportError"
-        "429":
-          $ref: "#/components/responses/ImportRateLimited"
+          description: The listing details or images are invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /products/{productId}/image:
     get:
       operationId: getProductImage
@@ -701,18 +678,6 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
-    ImportError:
-      description: The catalogue link is invalid, unsafe, or unsupported.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-    ImportRateLimited:
-      description: The Preview import request limit was reached.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
   schemas:
     Rider:
       type: object
@@ -917,47 +882,64 @@ components:
           type: string
           format: date-time
       required: [id, name, details, price, category, description, location, image, images, seller, sellerId, createdAt, updatedAt]
-    CataloguePreviewInput:
+    BulkPhotoPublishInput:
       type: object
-      required: [url]
+      required: [bulkImportKey, product]
       properties:
-        url:
+        bulkImportKey:
           type: string
-          format: uri
-          maxLength: 2048
-    ImportedProductCandidate:
+          format: uuid
+        product:
+          $ref: "#/components/schemas/BulkPhotoProductInput"
+    BulkPhotoProductInput:
       type: object
-      required: [name, description, price, currency, category, imageUrls, sourceUrl, sourceId]
+      required: [sellerId, name, details, price, category, description, location, images]
       properties:
+        sellerId:
+          type: integer
+          minimum: 1
         name:
           type: string
+          minLength: 1
           maxLength: 160
-        description:
+        details:
           type: string
           maxLength: 2000
         price:
-          type: ["number", "null"]
-          minimum: 0
-        currency:
-          type: ["string", "null"]
-          maxLength: 3
+          type: number
+          exclusiveMinimum: 0
+          maximum: 99999999.99
         category:
-          type: ["string", "null"]
+          type: string
+          minLength: 1
           maxLength: 120
-        imageUrls:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        location:
+          type: string
+          minLength: 1
+          maxLength: 160
+        images:
           type: array
+          minItems: 1
           maxItems: 3
           items:
             type: string
-            format: uri
-            maxLength: 2048
-        sourceUrl:
+            maxLength: 2796230
+    BulkPhotoPublishResult:
+      type: object
+      required: [productId, sellerId, name, replayed]
+      properties:
+        productId:
+          type: integer
+        sellerId:
+          type: integer
+        name:
           type: string
-          format: uri
-          maxLength: 2048
-        sourceId:
-          type: ["string", "null"]
-          maxLength: 160
+        replayed:
+          type: boolean
     SellerSummary:
       type: object
       properties:

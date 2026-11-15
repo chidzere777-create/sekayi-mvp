@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface CataloguePreviewInput {
-  /** @maxLength 2048 */
-  url: string;
+export interface BulkPhotoPublishResult {
+  productId: number;
+  sellerId: number;
+  name: string;
+  replayed: boolean;
 }

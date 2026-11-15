@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './bulkPhotoProductInput';
+export * from './bulkPhotoPublishInput';
+export * from './bulkPhotoPublishResult';
 export * from './buyer';
 export * from './buyerInput';
 export * from './buyerUpdate';
@@ -14,12 +17,8 @@ export * from './cartItem';
 export * from './cartItemInput';
 export * from './cartItemUpdate';
 export * from './cartStatus';
-export * from './cataloguePreviewInput';
 export * from './error';
 export * from './healthStatus';
-export * from './importedProductCandidate';
-export * from './importErrorResponse';
-export * from './importRateLimitedResponse';
 export * from './listProductsParams';
 export * from './listProductsPopular';
 export * from './listSellersParams';
@@ -31,7 +30,6 @@ export * from './orderItem';
 export * from './orderStatus';
 export * from './orderStatusInput';
 export * from './orderStatusInputStatus';
-export * from './previewCatalogueImageParams';
 export * from './product';
 export * from './productInput';
 export * from './productUpdate';
