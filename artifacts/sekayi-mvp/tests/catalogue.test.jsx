@@ -145,7 +145,7 @@ async function loaded(expected) {
 const popularProductIds = () => Array.from({ length: 20 }, (_, i) => 81 - i)
 
 describe('catalogue rendered by the real App and API client', () => {
-  it('shows the welcome intro once per browsing session and completes it after two seconds', () => {
+  it('shows the welcome intro once per browsing session and completes it after 3.5 seconds', () => {
     vi.useFakeTimers()
     sessionStorage.removeItem('sekayiWelcomeSeen')
     const complete = vi.fn()
@@ -156,9 +156,14 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(screen.getByText('Simple • Local • Trusted')).toBeTruthy()
     expect(shouldShowWelcomeSplash()).toBe(false)
 
-    act(() => vi.advanceTimersByTime(1999))
+    const splash = screen.getByRole('status', { name: 'Welcome to Sekayi' })
+    act(() => vi.advanceTimersByTime(3259))
     expect(complete).not.toHaveBeenCalled()
+    expect(splash.classList.contains('leaving')).toBe(false)
     act(() => vi.advanceTimersByTime(1))
+    expect(splash.classList.contains('leaving')).toBe(true)
+    expect(complete).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(240))
     expect(complete).toHaveBeenCalledExactlyOnceWith()
     vi.useRealTimers()
   })

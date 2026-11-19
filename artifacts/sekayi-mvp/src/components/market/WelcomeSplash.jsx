@@ -26,8 +26,8 @@ export default function WelcomeSplash({ onComplete }) {
     }
 
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const exitDelay = reducedMotion ? 900 : 1760
-    const completeDelay = reducedMotion ? 1100 : 2000
+    const exitDelay = reducedMotion ? 900 : 3260
+    const completeDelay = reducedMotion ? 1100 : 3500
     const exitTimer = window.setTimeout(() => setLeaving(true), exitDelay)
     const completeTimer = window.setTimeout(() => completeRef.current?.(), completeDelay)
 
