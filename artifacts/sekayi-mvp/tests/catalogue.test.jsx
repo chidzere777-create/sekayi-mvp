@@ -181,25 +181,65 @@ describe('catalogue rendered by the real App and API client', () => {
       />,
     )
     const carousel = screen.getByTestId('featured-carousel')
-    const track = carousel.querySelector('.featured-track')
-    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 300 })
-    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 720 })
-    Object.defineProperty(track, 'scrollLeft', { configurable: true, writable: true, value: 0 })
-    track.style.columnGap = '12px'
-    track.scrollTo = vi.fn()
-    vi.spyOn(track.firstElementChild, 'getBoundingClientRect').mockReturnValue({ width: 144 })
+    const track = carousel.querySelector('.featured-banner-track')
+    const firstIndicator = within(carousel).getByRole('button', { name: 'Show featured product 1 of 3' })
 
     expect(within(carousel).getAllByTestId(/^product-card-\d+$/)).toHaveLength(3)
+    expect(track.style.transform).toBe('translate3d(-0%, 0, 0)')
     fireEvent.mouseEnter(carousel)
     act(() => vi.advanceTimersByTime(4000))
-    expect(track.scrollTo).not.toHaveBeenCalled()
+    expect(firstIndicator.getAttribute('aria-pressed')).toBe('true')
 
     fireEvent.mouseLeave(carousel)
     act(() => vi.advanceTimersByTime(3999))
-    expect(track.scrollTo).not.toHaveBeenCalled()
+    expect(firstIndicator.getAttribute('aria-pressed')).toBe('true')
     act(() => vi.advanceTimersByTime(1))
-    expect(track.scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 156, behavior: 'smooth' })
+    expect(within(carousel).getByRole('button', { name: 'Show featured product 2 of 3' }).getAttribute('aria-pressed')).toBe('true')
+    expect(track.style.transform).toBe('translate3d(-100%, 0, 0)')
     vi.useRealTimers()
+  })
+
+  it('supports swiping, product details, sharing, shop links, and wishlist actions in the featured banner', () => {
+    const productsForCarousel = makeProducts().slice(0, 2).map(lightweight)
+    const onOpen = vi.fn()
+    const onShare = vi.fn()
+    const onSellerOpen = vi.fn()
+    const onAddToCart = vi.fn()
+    productsForCarousel[0].seller = { name: 'Seller One' }
+    productsForCarousel[0].sellerId = 12
+    render(
+      <FeaturedProductCarousel
+        products={productsForCarousel}
+        onOpen={onOpen}
+        onShare={onShare}
+        onSellerOpen={onSellerOpen}
+        sellerShopHrefFor={() => ''}
+        onAddToCart={onAddToCart}
+      />,
+    )
+
+    const carousel = screen.getByTestId('featured-carousel')
+    const viewport = carousel.querySelector('.featured-banner-viewport')
+    const touchStart = new Event('touchstart', { bubbles: true })
+    Object.defineProperty(touchStart, 'touches', { value: [{ clientX: 280 }] })
+    fireEvent(viewport, touchStart)
+    const touchEnd = new Event('touchend', { bubbles: true })
+    Object.defineProperty(touchEnd, 'changedTouches', { value: [{ clientX: 80 }] })
+    fireEvent(viewport, touchEnd)
+    expect(within(carousel).getByRole('button', { name: 'Show featured product 2 of 2' }).getAttribute('aria-pressed')).toBe('true')
+
+    const firstIndicator = within(carousel).getByRole('button', { name: 'Show featured product 1 of 2' })
+    fireEvent.click(firstIndicator)
+    fireEvent.click(within(carousel).getByRole('button', { name: 'View Product', exact: false }))
+    expect(onOpen).toHaveBeenCalledWith(productsForCarousel[0])
+    fireEvent.click(within(carousel).getByRole('button', { name: 'Share Camera fixture 1' }))
+    expect(onShare).toHaveBeenCalledWith(productsForCarousel[0])
+    fireEvent.click(within(carousel).getByRole('button', { name: 'View Seller One shop' }))
+    expect(onSellerOpen).toHaveBeenCalledWith(12)
+    fireEvent.click(within(carousel).getByRole('button', { name: 'Add to wishlist' }))
+    expect(within(carousel).getByRole('button', { name: 'Remove from wishlist' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(within(carousel).getByRole('button', { name: 'Add Camera fixture 1 to cart' }))
+    expect(onAddToCart).toHaveBeenCalledWith(productsForCarousel[0])
   })
 
   it('keeps product, category, and shopping sections in the requested homepage order', async () => {
@@ -307,7 +347,7 @@ describe('catalogue rendered by the real App and API client', () => {
     const heart = screen.getByTestId('product-card-heart-87')
     expect(heart.getAttribute('aria-label')).toBe('Add to wishlist')
     expect(heart.getAttribute('aria-pressed')).toBe('false')
-    expect(heart.className).toContain('product-wishlist-button')
+    expect(heart.className).toContain('featured-banner-icon')
     await user.click(heart)
     expect(heart.getAttribute('aria-label')).toBe('Remove from wishlist')
     expect(heart.getAttribute('aria-pressed')).toBe('true')
