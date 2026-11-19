@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 
 const PAGE_SIZE = 20
+const SEARCH_PREVIEW_LIMIT = 8
 const FEATURED_PRODUCT_COUNT = 6
 export const CATEGORIES = [
   ['All', 'All Products', LayoutGrid],
@@ -229,6 +230,8 @@ function App() {
   const [orderBusy, setOrderBusy] = useState(false)
 
   const searchRef = useRef('')
+  const productListingRef = useRef(null)
+  const shouldScrollToListingRef = useRef(false)
   const detailRequestRef = useRef(0)
   const orderInFlightRef = useRef(false)
   const cartRef = useRef(cart)
@@ -236,7 +239,12 @@ function App() {
   cartRef.current = cart
   cartIdRef.current = cartId
   searchRef.current = search.trim()
-  const browsing = viewAll || category !== 'All' || search.trim() !== ''
+  const browsing = viewAll || category !== 'All'
+  const catalogueResultsActive = browsing || Boolean(debouncedSearch)
+  const compactSearchActive = search.trim() !== '' && !viewAll && category === 'All'
+  const searchPreviewItems = [...new Map(catItems.map((product) => [product.id, product])).values()]
+    .slice(0, SEARCH_PREVIEW_LIMIT)
+  const searchPreviewTotal = Math.max(catTotal, searchPreviewItems.length)
 
   useEffect(() => {
     if (shopRouteId !== null) {
@@ -307,14 +315,20 @@ function App() {
       setCatLoading(false)
       return undefined
     }
-    if (!browsing) return undefined
+    if (!catalogueResultsActive) return undefined
     if (searchRef.current !== debouncedSearch) return undefined
     const ctrl = new AbortController()
     setCatLoading(true)
     setCatError('')
+    const compactSearchRequest = Boolean(debouncedSearch) && !browsing
     marketplaceApi
       .listProductsPage(
-        { search: debouncedSearch || undefined, category, limit: PAGE_SIZE, offset: page * PAGE_SIZE },
+        {
+          search: debouncedSearch || undefined,
+          category,
+          limit: compactSearchRequest ? SEARCH_PREVIEW_LIMIT : PAGE_SIZE,
+          offset: compactSearchRequest ? 0 : page * PAGE_SIZE,
+        },
         ctrl.signal,
       )
       .then((res) => {
@@ -328,7 +342,13 @@ function App() {
         if (!ctrl.signal.aborted) setCatLoading(false)
       })
     return () => ctrl.abort()
-  }, [browsing, debouncedSearch, category, page, reloadKey, shopRouteId])
+  }, [browsing, catalogueResultsActive, debouncedSearch, category, page, reloadKey, shopRouteId])
+
+  useEffect(() => {
+    if (!viewAll || !shouldScrollToListingRef.current) return
+    shouldScrollToListingRef.current = false
+    productListingRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [viewAll])
 
   useEffect(() => {
     if (shopRouteId !== null) {
@@ -1066,6 +1086,22 @@ function App() {
     setSearch('')
     setDebouncedSearch('')
     setPage(0)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const clearSearch = () => {
+    if (category === 'All') {
+      clearBrowse()
+      return
+    }
+    setSearch('')
+    setDebouncedSearch('')
+    setPage(0)
+  }
+  const viewAllSearchResults = () => {
+    shouldScrollToListingRef.current = true
+    setCatLoading(true)
+    setViewAll(true)
+    setPage(0)
   }
   const pickCategory = (key) => {
     trackEvent('category_selected', { category: key })
@@ -1084,7 +1120,6 @@ function App() {
       setShopPage(0)
     }
     clearBrowse()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const openDashboard = () => {
@@ -1286,11 +1321,67 @@ function App() {
               <Search size={18} aria-hidden="true" />
               <input type="search" aria-label="Search products" placeholder="What are you looking for?" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
               {search && (
-                <button type="button" className="icon-btn small" aria-label="Clear search" onClick={() => { setSearch(''); setDebouncedSearch('') }}><X size={16} /></button>
+                <button type="button" className="icon-btn small" aria-label="Clear search" onClick={clearSearch}><X size={16} /></button>
               )}
             </div>
           </div>
         </section>
+
+        {compactSearchActive && (
+          <section className="search-preview" data-testid="search-preview" aria-labelledby="search-preview-title" aria-busy={showCatLoading}>
+            <div className="section-title">
+              <h3 id="search-preview-title">Search results</h3>
+              <button type="button" className="link-btn" onClick={clearBrowse}>Clear search</button>
+            </div>
+            <p className="search-preview-query">Matches for “{search.trim()}”</p>
+            {showCatLoading ? (
+              <div className="search-preview-grid" data-testid="search-preview-loading" aria-busy="true" aria-label="Loading search results">
+                {Array.from({ length: 4 }, (_, index) => (
+                  <div className="product-card skeleton search-preview-skeleton" key={index}>
+                    <div className="thumb" />
+                    <div className="card-body">
+                      <div className="sk-line" />
+                      <div className="sk-line short" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : catError ? (
+              <StateBox title="Could not load search results" text={catError} action="Try again" onAction={refreshCatalogue} />
+            ) : searchPreviewItems.length === 0 ? (
+              <StateBox
+                icon={Search}
+                title={`No products found for "${search.trim()}"`}
+                text="Try another search term, or clear the search to return to the marketplace."
+                action="Clear search"
+                onAction={clearBrowse}
+              />
+            ) : (
+              <>
+                <div className="search-preview-grid" data-testid="search-preview-products">
+                  {searchPreviewItems.map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      onOpen={viewProduct}
+                      onShare={beginProductShare}
+                      onSellerOpen={openShop}
+                      sellerShopHref={product.sellerId ? sellerShopUrl(product.sellerId) : ''}
+                    />
+                  ))}
+                </div>
+                <div className="search-preview-footer">
+                  <span className="search-preview-count">
+                    Showing {searchPreviewItems.length} of {searchPreviewTotal} matching products
+                  </span>
+                  <button type="button" className="btn primary" onClick={viewAllSearchResults}>
+                    View All Results <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
 
         {sellerSessionError && (
           <div className="banner" role="alert">
@@ -1361,7 +1452,7 @@ function App() {
           </section>
         )}
 
-        <section className="popular" data-testid="product-listing-results">
+        <section className="popular" data-testid="product-listing-results" ref={productListingRef}>
           <div className="section-title">
             <h3>
               {!browsing ? 'Popular Products' : debouncedSearch ? 'Search Results' : category !== 'All' ? category : 'All Products'}

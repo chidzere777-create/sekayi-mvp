@@ -271,6 +271,77 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(requests.some((request) => request.path === '/products' && request.query.get('limit') === '20' && !request.query.has('popular'))).toBe(true)
   })
 
+  it('shows a compact search preview before categories and opens the existing full results view', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await loaded(popularProductIds())
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), { target: { value: 'Camera' } })
+    const preview = await screen.findByTestId('search-preview')
+    await waitFor(() => expect(within(preview).getAllByTestId(/^product-card-\d+$/)).toHaveLength(8))
+
+    expect(within(preview).getAllByTestId(/^product-card-\d+$/)).toHaveLength(8)
+    expect(within(preview).getByText('Showing 8 of 67 matching products')).toBeTruthy()
+    expect(requests.some((request) =>
+      request.path === '/products' &&
+      request.query.get('search') === 'Camera' &&
+      request.query.get('limit') === '8' &&
+      request.query.get('offset') === '0')).toBe(true)
+    expect(preview.compareDocumentPosition(screen.getByRole('heading', { name: 'Shop by Category' })) &
+      Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Featured for You' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Popular Products' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Recently Added' })).toBeTruthy()
+
+    await user.click(within(preview).getByRole('button', { name: 'View All Results' }))
+    expect(screen.queryByTestId('search-preview')).toBeNull()
+    await loaded(Array.from({ length: 20 }, (_, index) => index + 1))
+    expect(screen.getByRole('heading', { name: 'Search Results' })).toBeTruthy()
+    expect(screen.getByText('Page 1 of 4')).toBeTruthy()
+    expect(requests.some((request) =>
+      request.path === '/products' &&
+      request.query.get('search') === 'Camera' &&
+      request.query.get('limit') === '20' &&
+      request.query.get('offset') === '0')).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(screen.getByRole('searchbox', { name: 'Search products' }).value).toBe('')
+    expect(screen.getByRole('heading', { name: 'Popular Products' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Featured for You' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Recently Added' })).toBeTruthy()
+  })
+
+  it('deduplicates compact search cards when the API returns a repeated product ID', async () => {
+    render(<App />)
+    await loaded(popularProductIds())
+    products.splice(1, 0, { ...products[0] })
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), { target: { value: 'Camera' } })
+    const preview = await screen.findByTestId('search-preview')
+    await waitFor(() => expect(within(preview).getAllByTestId(/^product-card-\d+$/)).toHaveLength(7))
+
+    expect(within(preview).getAllByTestId('product-card-1')).toHaveLength(1)
+    expect(within(preview).getByText('Showing 7 of 68 matching products')).toBeTruthy()
+  })
+
+  it('shows a no-match state and clears search back to the normal homepage', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await loaded(popularProductIds())
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), { target: { value: 'no matching item' } })
+    const preview = await screen.findByTestId('search-preview')
+    expect(await within(preview).findByRole('heading', { name: 'No products found for "no matching item"' })).toBeTruthy()
+
+    const clearButtons = within(preview).getAllByRole('button', { name: 'Clear search' })
+    await user.click(clearButtons.at(-1))
+    expect(screen.queryByTestId('search-preview')).toBeNull()
+    expect(screen.getByRole('searchbox', { name: 'Search products' }).value).toBe('')
+    expect(screen.getByRole('heading', { name: 'Featured for You' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Popular Products' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Recently Added' })).toBeTruthy()
+  })
+
   it('adds a featured product to the existing buyer cart without opening its details', async () => {
     const user = userEvent.setup()
     localStorage.setItem('sekayiBuyer', JSON.stringify({ id: 1, name: 'Fixture Buyer' }))
@@ -641,7 +712,12 @@ describe('catalogue rendered by the real App and API client', () => {
     render(<App />)
     await loaded(popularProductIds())
     if (mode === 'all') await user.click(within(screen.getByTestId('product-listing-results')).getByRole('button', { name: /View all/ }))
-    if (mode === 'search') await user.type(screen.getByRole('searchbox', { name: 'Search products' }), 'Camera')
+    if (mode === 'search') {
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), { target: { value: 'Camera' } })
+      const preview = await screen.findByTestId('search-preview')
+      await waitFor(() => expect(within(preview).getAllByTestId(/^product-card-\d+$/)).toHaveLength(8))
+      await user.click(within(preview).getByRole('button', { name: 'View All Results' }))
+    }
     if (mode === 'category') await user.click(screen.getByRole('button', { name: 'Electronics', exact: true }))
     const total = mode === 'all' ? 87 : 67
     const seen = []
