@@ -1226,7 +1226,7 @@ function App() {
         </div>
       )}
 
-      <main>
+      <main className={shopRouteId === null ? 'home-layout' : 'storefront-layout'}>
         {shopRouteId !== null ? (
           <StorefrontPage
             shop={shop}
