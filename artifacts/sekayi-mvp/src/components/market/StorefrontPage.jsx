@@ -16,7 +16,6 @@ export default function StorefrontPage({
   onContact,
   onShareShop,
   onOpenProduct,
-  onShareProduct,
   onOpenShop,
   shopHrefForId,
   onPageChange,
@@ -77,7 +76,6 @@ export default function StorefrontPage({
                       key={product.id}
                       product={product}
                       onOpen={onOpenProduct}
-                      onShare={onShareProduct}
                       onSellerOpen={onOpenShop}
                       sellerShopHref={shopHrefForId(product.sellerId)}
                     />

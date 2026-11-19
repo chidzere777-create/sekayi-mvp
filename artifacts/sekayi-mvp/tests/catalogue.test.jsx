@@ -28,6 +28,12 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn())
   // Fail closed: even unexpected requests cannot reach a live API.
   vi.stubGlobal('fetch', vi.fn((input, options = {}) => {
+    if (typeof input === 'string' && input.startsWith('data:image/')) {
+      return Promise.resolve(new Response(new Blob(['synthetic-image'], { type: 'image/png' }), {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      }))
+    }
     const url = new URL(input, 'http://fixture.invalid')
     const path = url.pathname.replace(/^\/api/, '')
     const method = options.method || 'GET'
@@ -143,6 +149,10 @@ async function loaded(expected) {
   await waitFor(() => expect(ids()).toEqual(expected))
 }
 const popularProductIds = () => Array.from({ length: 20 }, (_, i) => 81 - i)
+const openHeaderSearch = async (user) => {
+  await user.click(screen.getByRole('button', { name: 'Open search' }))
+  return screen.getByRole('searchbox', { name: 'Search products' })
+}
 
 describe('catalogue rendered by the real App and API client', () => {
   it('shows the welcome intro once per browsing session and completes it after 3.5 seconds', () => {
@@ -175,7 +185,6 @@ describe('catalogue rendered by the real App and API client', () => {
       <FeaturedProductCarousel
         products={[...productsForCarousel, productsForCarousel[0]]}
         onOpen={vi.fn()}
-        onShare={vi.fn()}
         sellerShopHrefFor={() => ''}
         onAddToCart={vi.fn()}
       />,
@@ -199,10 +208,9 @@ describe('catalogue rendered by the real App and API client', () => {
     vi.useRealTimers()
   })
 
-  it('supports swiping, product details, sharing, shop links, and wishlist actions in the featured banner', () => {
+  it('supports swiping, product details, shop links, and wishlist actions in the featured banner', () => {
     const productsForCarousel = makeProducts().slice(0, 2).map(lightweight)
     const onOpen = vi.fn()
-    const onShare = vi.fn()
     const onSellerOpen = vi.fn()
     const onAddToCart = vi.fn()
     productsForCarousel[0].seller = { name: 'Seller One' }
@@ -211,7 +219,6 @@ describe('catalogue rendered by the real App and API client', () => {
       <FeaturedProductCarousel
         products={productsForCarousel}
         onOpen={onOpen}
-        onShare={onShare}
         onSellerOpen={onSellerOpen}
         sellerShopHrefFor={() => ''}
         onAddToCart={onAddToCart}
@@ -232,8 +239,7 @@ describe('catalogue rendered by the real App and API client', () => {
     fireEvent.click(firstIndicator)
     fireEvent.click(within(carousel).getByRole('button', { name: 'View Product', exact: false }))
     expect(onOpen).toHaveBeenCalledWith(productsForCarousel[0])
-    fireEvent.click(within(carousel).getByRole('button', { name: 'Share Camera fixture 1' }))
-    expect(onShare).toHaveBeenCalledWith(productsForCarousel[0])
+    expect(within(carousel).queryByRole('button', { name: 'Share Camera fixture 1' })).toBeNull()
     fireEvent.click(within(carousel).getByRole('button', { name: 'View Seller One shop' }))
     expect(onSellerOpen).toHaveBeenCalledWith(12)
     fireEvent.click(within(carousel).getByRole('button', { name: 'Add to wishlist' }))
@@ -256,7 +262,8 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(within(productCard).getByTestId('price-badge-81').textContent).toBe('$25.00')
     expect(productCard.querySelector('.card-price')).toBeNull()
     expect(screen.getByRole('heading', { name: 'Buy & Sell Local' })).toBeTruthy()
-    expect(screen.getByRole('searchbox', { name: 'Search products' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open search' })).toBeTruthy()
+    expect(screen.queryByRole('searchbox', { name: 'Search products' })).toBeNull()
 
     const headings = ['Shop by Category', 'Featured for You', 'Popular Products', 'Recently Added']
       .map((title) => screen.getByRole('heading', { name: title }))
@@ -271,12 +278,28 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(requests.some((request) => request.path === '/products' && request.query.get('limit') === '20' && !request.query.has('popular'))).toBe(true)
   })
 
+  it('opens and closes the header search without losing the current query', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await loaded(popularProductIds())
+
+    await user.type(await openHeaderSearch(user), 'camera')
+    await user.click(screen.getByRole('button', { name: 'Close search' }))
+    expect(screen.queryByRole('searchbox', { name: 'Search products' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open search' }).getAttribute('aria-expanded')).toBe('false')
+
+    await user.click(screen.getByRole('button', { name: 'Open search' }))
+    expect(screen.getByRole('searchbox', { name: 'Search products' }).value).toBe('camera')
+    expect(screen.getByRole('button', { name: 'Close search' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('shows a compact search preview before categories and opens the existing full results view', async () => {
     const user = userEvent.setup()
     render(<App />)
     await loaded(popularProductIds())
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), { target: { value: 'Camera' } })
+    const searchInput = await openHeaderSearch(user)
+    fireEvent.change(searchInput, { target: { value: 'Camera' } })
     const preview = await screen.findByTestId('search-preview')
     await waitFor(() => expect(within(preview).getAllByTestId(/^product-card-\d+$/)).toHaveLength(8))
 
@@ -287,6 +310,8 @@ describe('catalogue rendered by the real App and API client', () => {
       request.query.get('search') === 'Camera' &&
       request.query.get('limit') === '8' &&
       request.query.get('offset') === '0')).toBe(true)
+    expect(document.querySelector('.hero').compareDocumentPosition(preview) &
+      Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(preview.compareDocumentPosition(screen.getByRole('heading', { name: 'Shop by Category' })) &
       Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Featured for You' })).toBeTruthy()
@@ -316,6 +341,7 @@ describe('catalogue rendered by the real App and API client', () => {
     await loaded(popularProductIds())
     products.splice(1, 0, { ...products[0] })
 
+    fireEvent.click(screen.getByRole('button', { name: 'Open search' }))
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), { target: { value: 'Camera' } })
     const preview = await screen.findByTestId('search-preview')
     await waitFor(() => expect(within(preview).getAllByTestId(/^product-card-\d+$/)).toHaveLength(7))
@@ -329,7 +355,8 @@ describe('catalogue rendered by the real App and API client', () => {
     render(<App />)
     await loaded(popularProductIds())
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), { target: { value: 'no matching item' } })
+    const searchInput = await openHeaderSearch(user)
+    fireEvent.change(searchInput, { target: { value: 'no matching item' } })
     const preview = await screen.findByTestId('search-preview')
     expect(await within(preview).findByRole('heading', { name: 'No products found for "no matching item"' })).toBeTruthy()
 
@@ -466,7 +493,8 @@ describe('catalogue rendered by the real App and API client', () => {
       request.path === '/products' && request.query.get('category') === category)).toBe(true)
     expect(screen.getByText(category, { selector: 'h3' })).toBeTruthy()
 
-    await user.type(screen.getByRole('searchbox', { name: 'Search products' }), 'sample')
+    const searchInput = await openHeaderSearch(user)
+    await user.type(searchInput, 'sample')
     await loaded([88])
     await waitFor(() => expect(requests.some((request) =>
       request.path === '/products' &&
@@ -494,17 +522,20 @@ describe('catalogue rendered by the real App and API client', () => {
       ])
   })
 
-  it('expands and collapses the complete category list from See all', async () => {
+  it('keeps categories in one horizontal row when See all is selected', async () => {
     const user = userEvent.setup()
     render(<App />)
     const categorySection = screen.getByRole('heading', { name: 'Shop by Category' }).closest('section')
     const categoryList = categorySection.querySelector('.category-grid')
+    const scroller = within(categorySection).getByTestId('category-scroller')
 
     await user.click(within(categorySection).getByRole('button', { name: 'See all' }))
-    expect(categoryList.classList.contains('expanded')).toBe(true)
-    expect(within(categorySection).getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe('true')
-    await user.click(within(categorySection).getByRole('button', { name: 'Show less' }))
     expect(categoryList.classList.contains('expanded')).toBe(false)
+    expect(categoryList.querySelectorAll('.category-icon-circle')).toHaveLength(11)
+    expect(within(categorySection).getByRole('button', { name: 'Back to start' }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(within(categorySection).getByRole('button', { name: 'Back to start' }))
+    expect(categoryList.classList.contains('expanded')).toBe(false)
+    expect(scroller.classList.contains('expanded')).toBe(false)
   })
 
   it('shows unique shops and opens the selected seller storefront', async () => {
@@ -621,7 +652,7 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(await screen.findByText('No products in this category yet')).toBeTruthy()
   })
 
-  it('shares a product from its card without opening product details', async () => {
+  it('hides card sharing while keeping product sharing available in product details', async () => {
     const user = userEvent.setup()
     const product = products[86]
     const writeText = vi.fn().mockResolvedValue(undefined)
@@ -632,12 +663,15 @@ describe('catalogue rendered by the real App and API client', () => {
     render(<App />)
     await loaded(popularProductIds())
 
-    await user.click(screen.getByRole('button', { name: `Share ${product.name}` }))
+    const card = screen.getByTestId(`product-card-${product.id}`)
+    expect(within(card).queryByRole('button', { name: `Share ${product.name}` })).toBeNull()
+    await user.click(card)
+    const detailDialog = await screen.findByRole('dialog', { name: 'Product', exact: true })
+    await user.click(within(detailDialog).getByRole('button', { name: 'Share Product' }))
     const shareDialog = await screen.findByRole('dialog', { name: 'Share product' })
-    expect(screen.queryByRole('dialog', { name: 'Product', exact: true })).toBeNull()
     expect(within(shareDialog).getByText(product.name)).toBeTruthy()
     expect(within(shareDialog).getByText('$25.00')).toBeTruthy()
-    expect(requests.some((request) => request.path === `/products/${product.id}`)).toBe(false)
+    expect(requests.some((request) => request.path === `/products/${product.id}` && request.method === 'GET')).toBe(true)
 
     const whatsapp = within(shareDialog).getByRole('link', { name: /Share on WhatsApp/ })
     const whatsappText = new URL(whatsapp.href).searchParams.get('text')
@@ -661,7 +695,10 @@ describe('catalogue rendered by the real App and API client', () => {
     await loaded(popularProductIds())
     const product = products[86]
 
-    await user.click(screen.getByRole('button', { name: `Share ${product.name}` }))
+    await user.click(screen.getByTestId(`product-card-${product.id}`))
+    const detailDialog = await screen.findByRole('dialog', { name: 'Product', exact: true })
+    await within(detailDialog).findByText('Photo 1 of 3')
+    await user.click(within(detailDialog).getByRole('button', { name: 'Share Product' }))
     const shareDialog = await screen.findByRole('dialog', { name: 'Share product' })
     await user.click(within(shareDialog).getByRole('button', { name: 'Share using your device' }))
 
@@ -713,6 +750,7 @@ describe('catalogue rendered by the real App and API client', () => {
     await loaded(popularProductIds())
     if (mode === 'all') await user.click(within(screen.getByTestId('product-listing-results')).getByRole('button', { name: /View all/ }))
     if (mode === 'search') {
+      await openHeaderSearch(user)
       fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), { target: { value: 'Camera' } })
       const preview = await screen.findByTestId('search-preview')
       await waitFor(() => expect(within(preview).getAllByTestId(/^product-card-\d+$/)).toHaveLength(8))

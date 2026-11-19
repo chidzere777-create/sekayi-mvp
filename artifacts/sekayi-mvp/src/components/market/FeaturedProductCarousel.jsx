@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, Heart, Package, Share2, ShoppingCart } from 'lucide-react'
+import { ArrowRight, Heart, Package, ShoppingCart } from 'lucide-react'
 import { productImageSrc } from '../../api.js'
 import { money, usableImage } from './ProductCard.jsx'
 
 export default function FeaturedProductCarousel({
   products,
   onOpen,
-  onShare,
   onSellerOpen,
   sellerShopHrefFor,
   onAddToCart,
@@ -126,14 +125,6 @@ export default function FeaturedProductCarousel({
                     <Package className="featured-banner-placeholder" size={38} aria-hidden="true" />
                   )}
                   <div className="featured-banner-media-actions">
-                    <button
-                      type="button"
-                      className="featured-banner-icon"
-                      aria-label={`Share ${product.name}`}
-                      onClick={() => onShare(product)}
-                    >
-                      <Share2 size={16} aria-hidden="true" />
-                    </button>
                     <button
                       type="button"
                       className={`featured-banner-icon wishlist${isWishlisted ? ' active' : ''}`}

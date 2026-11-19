@@ -140,6 +140,7 @@ function StateBox({ icon: Icon = Package, title, text, action, onAction }) {
 function App() {
   const [theme, setTheme] = useState(initialTheme)
   const [showWelcomeSplash, setShowWelcomeSplash] = useState(shouldShowWelcomeSplash)
+  const [headerSearchOpen, setHeaderSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [category, setCategory] = useState('All')
@@ -230,6 +231,8 @@ function App() {
   const [orderBusy, setOrderBusy] = useState(false)
 
   const searchRef = useRef('')
+  const searchInputRef = useRef(null)
+  const categoryScrollerRef = useRef(null)
   const productListingRef = useRef(null)
   const shouldScrollToListingRef = useRef(false)
   const detailRequestRef = useRef(0)
@@ -245,6 +248,10 @@ function App() {
   const searchPreviewItems = [...new Map(catItems.map((product) => [product.id, product])).values()]
     .slice(0, SEARCH_PREVIEW_LIMIT)
   const searchPreviewTotal = Math.max(catTotal, searchPreviewItems.length)
+
+  useEffect(() => {
+    if (headerSearchOpen) searchInputRef.current?.focus()
+  }, [headerSearchOpen])
 
   useEffect(() => {
     if (shopRouteId !== null) {
@@ -1110,6 +1117,17 @@ function App() {
     setCategory(key)
     setPage(0)
   }
+  const toggleCategoryScroll = () => {
+    const scroller = categoryScrollerRef.current
+    if (!scroller) return
+    if (scroller.clientWidth > 0 && scroller.scrollWidth <= scroller.clientWidth) {
+      setAllCategoriesOpen(false)
+      return
+    }
+    const next = !allCategoriesOpen
+    scroller.scrollLeft = next ? scroller.scrollWidth : 0
+    setAllCategoriesOpen(next)
+  }
   const goHome = () => {
     if (shopRouteId !== null) {
       const url = new URL(window.location.href)
@@ -1200,12 +1218,24 @@ function App() {
 
   return (
     <div className="app">
-      <header className="header">
+      <header className={`header${headerSearchOpen && shopRouteId === null ? ' search-open' : ''}`}>
         <div className="logo">
           <img className="bear" src={`${import.meta.env.BASE_URL}sekayi-logo.png`} alt="Sekayi" />
           <p className="tagline">Simple • Local • Trusted</p>
         </div>
         <div className="header-actions">
+          {shopRouteId === null && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={headerSearchOpen ? 'Close search' : 'Open search'}
+              aria-expanded={headerSearchOpen}
+              aria-controls="sekayi-header-search"
+              onClick={() => setHeaderSearchOpen((open) => !open)}
+            >
+              <Search size={20} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className="icon-btn"
@@ -1225,6 +1255,28 @@ function App() {
           >
             <Menu size={22} />
           </button>
+        </div>
+        <div
+          className="header-search-panel"
+          id="sekayi-header-search"
+          hidden={!headerSearchOpen || shopRouteId !== null}
+        >
+          <div className="search header-search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              aria-label="Search products"
+              placeholder="What are you looking for?"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(0) }}
+            />
+            {search && (
+              <button type="button" className="icon-btn small" aria-label="Clear search" onClick={clearSearch}>
+                <X size={16} />
+              </button>
+            )}
+          </div>
         </div>
         <nav className="desktop-nav" aria-label="Desktop primary">
           <button type="button" className="desktop-nav-item" onClick={goHome}><Home size={18} /> Home</button>
@@ -1282,7 +1334,6 @@ function App() {
             onContact={contactShop}
             onShareShop={() => shop && beginShopShare(shop)}
             onOpenProduct={viewProduct}
-            onShareProduct={beginProductShare}
             onOpenShop={openShop}
             shopHrefForId={(id) => sellerShopUrl(id)}
             onPageChange={setShopPage}
@@ -1316,13 +1367,6 @@ function App() {
             <div className="hero-copy">
               <h2>Buy &amp; Sell Local</h2>
               <p>Discover products from sellers around Zimbabwe.</p>
-            </div>
-            <div className="search">
-              <Search size={18} aria-hidden="true" />
-              <input type="search" aria-label="Search products" placeholder="What are you looking for?" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
-              {search && (
-                <button type="button" className="icon-btn small" aria-label="Clear search" onClick={clearSearch}><X size={16} /></button>
-              )}
             </div>
           </div>
         </section>
@@ -1364,7 +1408,6 @@ function App() {
                       key={product.id}
                       product={product}
                       onOpen={viewProduct}
-                      onShare={beginProductShare}
                       onSellerOpen={openShop}
                       sellerShopHref={product.sellerId ? sellerShopUrl(product.sellerId) : ''}
                     />
@@ -1402,15 +1445,15 @@ function App() {
             <button
               type="button"
               className="link-btn"
-              aria-expanded={allCategoriesOpen}
+              aria-pressed={allCategoriesOpen}
               aria-controls="sekayi-category-list"
-              onClick={() => setAllCategoriesOpen((open) => !open)}
+              onClick={toggleCategoryScroll}
             >
-              {allCategoriesOpen ? 'Show less' : 'See all'}
+              {allCategoriesOpen ? 'Back to start' : 'See all'}
             </button>
           </div>
-          <div className={`category-scroller${allCategoriesOpen ? ' expanded' : ''}`}>
-            <div id="sekayi-category-list" className={`category-grid${allCategoriesOpen ? ' expanded' : ''}`}>
+          <div className="category-scroller" ref={categoryScrollerRef} data-testid="category-scroller">
+            <div id="sekayi-category-list" className="category-grid">
               {CATEGORIES.map(([key, label, Icon]) => (
                 <button
                   type="button"
@@ -1420,8 +1463,8 @@ function App() {
                   aria-pressed={category === key}
                   onClick={() => pickCategory(key)}
                 >
-                  <Icon size={14} aria-hidden="true" />
-                  <span>{label}</span>
+                  <span className="category-icon-circle"><Icon size={18} aria-hidden="true" /></span>
+                  <span className="category-label">{label}</span>
                 </button>
               ))}
             </div>
@@ -1443,7 +1486,6 @@ function App() {
               <FeaturedProductCarousel
                 products={featuredProducts}
                 onOpen={viewProduct}
-                onShare={beginProductShare}
                 onSellerOpen={openShop}
                 sellerShopHrefFor={(product) => product.sellerId ? sellerShopUrl(product.sellerId) : ''}
                 onAddToCart={addProductToCart}
@@ -1468,7 +1510,7 @@ function App() {
             popularLoading ? <CardSkeletons count={6} /> :
             popularError ? <StateBox title="Could not load products" text={popularError} action="Try again" onAction={refreshCatalogue} /> :
             popular.length === 0 ? <StateBox title="More products coming soon" text="Browse Featured and Recently Added above for current listings." /> :
-            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
+            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
           ) : showCatLoading ? <CardSkeletons count={6} /> :
             catError ? <StateBox title="Could not load products" text={catError} action="Try again" onAction={refreshCatalogue} /> :
             catItems.length === 0 ? (
@@ -1482,7 +1524,7 @@ function App() {
             ) : (
               <>
                 <p className="result-count">{catTotal} product{catTotal === 1 ? '' : 's'}</p>
-                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
+                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
                 {totalPages > 1 && (
                   <div className="pager">
                     <button type="button" className="btn" disabled={page === 0} onClick={() => { setPage((n) => n - 1); window.scrollTo({ top: 0 }) }}><ChevronLeft size={16} /> Previous</button>
@@ -1515,7 +1557,6 @@ function App() {
                     key={product.id}
                     product={product}
                     onOpen={viewProduct}
-                    onShare={beginProductShare}
                     onSellerOpen={openShop}
                     sellerShopHref={product.sellerId ? sellerShopUrl(product.sellerId) : ''}
                   />
