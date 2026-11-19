@@ -1267,6 +1267,9 @@ function App() {
                         loading={imageIndex < 2 ? 'eager' : 'lazy'}
                         decoding="async"
                       />
+                      <span className="hero-product-price" data-testid={`hero-price-${trackIndex}-${imageIndex}-${product.id}`}>
+                        {money(product.price)}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -1275,8 +1278,10 @@ function App() {
           )}
           <div className="hero-wash" aria-hidden="true" />
           <div className="hero-content">
-            <h2>Buy &amp; Sell Local</h2>
-            <p>Discover products from sellers around Zimbabwe.</p>
+            <div className="hero-copy">
+              <h2>Buy &amp; Sell Local</h2>
+              <p>Discover products from sellers around Zimbabwe.</p>
+            </div>
             <div className="search">
               <Search size={18} aria-hidden="true" />
               <input type="search" aria-label="Search products" placeholder="What are you looking for?" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />

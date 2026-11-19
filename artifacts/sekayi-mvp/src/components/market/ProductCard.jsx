@@ -10,7 +10,7 @@ export const money = (value) => {
   return `$${(Number.isFinite(n) ? n : 0).toFixed(2)}`
 }
 
-export function Thumb({ product, className = '', eager = false }) {
+export function Thumb({ product, className = '', eager = false, showPrice = false }) {
   const src = usableImage(productImageSrc(product))
   return (
     <div className={`thumb ${className}`}>
@@ -18,6 +18,11 @@ export function Thumb({ product, className = '', eager = false }) {
         <img src={src} alt={product.name} loading={eager ? 'eager' : 'lazy'} decoding="async" />
       ) : (
         <Package size={34} aria-hidden="true" />
+      )}
+      {showPrice && (
+        <span className="thumb-price" data-testid={`price-badge-${product.id}`}>
+          {money(product.price)}
+        </span>
       )}
     </div>
   )
@@ -29,10 +34,9 @@ export default function ProductCard({ product, onOpen, onShare, onSellerOpen, se
   return (
     <article className="product-card-shell">
       <button type="button" data-testid={`product-card-${product.id}`} className="product-card" onClick={() => onOpen(product)}>
-        <Thumb product={product} />
+        <Thumb product={product} showPrice />
         <div className="card-body">
           <h4 title={product.name}>{product.name}</h4>
-          <span className="card-price">{money(product.price)}</span>
           <p className="card-loc">
             <MapPin size={12} aria-hidden="true" />
             <span>{product.seller?.location || product.details || product.location}</span>

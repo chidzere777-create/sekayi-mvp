@@ -249,6 +249,12 @@ describe('catalogue rendered by the real App and API client', () => {
     const showcaseImages = showcase.querySelectorAll('img')
     expect(showcaseImages.length).toBeGreaterThan(0)
     expect([...showcaseImages].every((image) => image.src.includes('/api/products/'))).toBe(true)
+    const heroPrices = showcase.querySelectorAll('.hero-product-price')
+    expect(heroPrices.length).toBe(showcaseImages.length)
+    expect([...heroPrices].every((price) => price.textContent === '$25.00')).toBe(true)
+    const productCard = screen.getByTestId('product-card-81')
+    expect(within(productCard).getByTestId('price-badge-81').textContent).toBe('$25.00')
+    expect(productCard.querySelector('.card-price')).toBeNull()
     expect(screen.getByRole('heading', { name: 'Buy & Sell Local' })).toBeTruthy()
     expect(screen.getByRole('searchbox', { name: 'Search products' })).toBeTruthy()
 
