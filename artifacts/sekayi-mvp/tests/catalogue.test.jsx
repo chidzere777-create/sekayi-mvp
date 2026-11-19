@@ -242,7 +242,7 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(onAddToCart).toHaveBeenCalledWith(productsForCarousel[0])
   })
 
-  it('shows real product images in the hero and prioritizes products near the top', async () => {
+  it('shows real hero product images and keeps the original homepage section order', async () => {
     render(<App />)
     await loaded(popularProductIds())
     const showcase = screen.getByTestId('hero-product-showcase')
@@ -252,12 +252,12 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(screen.getByRole('heading', { name: 'Buy & Sell Local' })).toBeTruthy()
     expect(screen.getByRole('searchbox', { name: 'Search products' })).toBeTruthy()
 
-    const headings = ['Popular Products', 'Shop by Category', 'Featured for You', 'Recently Added']
+    const headings = ['Shop by Category', 'Featured for You', 'Popular Products', 'Recently Added']
       .map((title) => screen.getByRole('heading', { name: title }))
     expect(headings.map((heading) => heading.textContent)).toEqual([
-      'Popular Products',
       'Shop by Category',
       'Featured for You',
+      'Popular Products',
       'Recently Added',
     ])
     expect(headings.every((heading, index) => index === 0 || headings[index - 1].compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)

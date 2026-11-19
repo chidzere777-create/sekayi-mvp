@@ -1300,48 +1300,6 @@ function App() {
           </div>
         )}
 
-        <section className="popular" data-testid="product-listing-results">
-          <div className="section-title">
-            <h3>
-              {!browsing ? 'Popular Products' : debouncedSearch ? 'Search Results' : category !== 'All' ? category : 'All Products'}
-            </h3>
-            {browsing ? (
-              <button type="button" className="link-btn" onClick={clearBrowse}><ArrowLeft size={16} /> Back to popular</button>
-            ) : (
-              <button type="button" className="link-btn" onClick={() => { setCatLoading(true); setViewAll(true); setPage(0) }}>View all <ChevronRight size={16} /></button>
-            )}
-          </div>
-
-          {!browsing ? (
-            popularLoading ? <CardSkeletons count={6} /> :
-            popularError ? <StateBox title="Could not load products" text={popularError} action="Try again" onAction={refreshCatalogue} /> :
-            popular.length === 0 ? <StateBox title="More products coming soon" text="Browse Featured and Recently Added above for current listings." /> :
-            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
-          ) : showCatLoading ? <CardSkeletons count={6} /> :
-            catError ? <StateBox title="Could not load products" text={catError} action="Try again" onAction={refreshCatalogue} /> :
-            catItems.length === 0 ? (
-              <StateBox
-                icon={Search}
-                title={debouncedSearch ? `No products found for "${debouncedSearch}"` : 'No products in this category yet'}
-                text="Try a different word or category."
-                action="Clear filters"
-                onAction={clearBrowse}
-              />
-            ) : (
-              <>
-                <p className="result-count">{catTotal} product{catTotal === 1 ? '' : 's'}</p>
-                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
-                {totalPages > 1 && (
-                  <div className="pager">
-                    <button type="button" className="btn" disabled={page === 0} onClick={() => { setPage((n) => n - 1); window.scrollTo({ top: 0 }) }}><ChevronLeft size={16} /> Previous</button>
-                    <span>Page {page + 1} of {totalPages}</span>
-                    <button type="button" className="btn" disabled={page + 1 >= totalPages} onClick={() => { setPage((n) => n + 1); window.scrollTo({ top: 0 }) }}>Next <ChevronRight size={16} /></button>
-                  </div>
-                )}
-              </>
-            )}
-        </section>
-
         <section className="categories">
           <div className="section-title categories-title">
             <h3>Shop by Category</h3>
@@ -1397,6 +1355,48 @@ function App() {
             )}
           </section>
         )}
+
+        <section className="popular" data-testid="product-listing-results">
+          <div className="section-title">
+            <h3>
+              {!browsing ? 'Popular Products' : debouncedSearch ? 'Search Results' : category !== 'All' ? category : 'All Products'}
+            </h3>
+            {browsing ? (
+              <button type="button" className="link-btn" onClick={clearBrowse}><ArrowLeft size={16} /> Back to popular</button>
+            ) : (
+              <button type="button" className="link-btn" onClick={() => { setCatLoading(true); setViewAll(true); setPage(0) }}>View all <ChevronRight size={16} /></button>
+            )}
+          </div>
+
+          {!browsing ? (
+            popularLoading ? <CardSkeletons count={6} /> :
+            popularError ? <StateBox title="Could not load products" text={popularError} action="Try again" onAction={refreshCatalogue} /> :
+            popular.length === 0 ? <StateBox title="More products coming soon" text="Browse Featured and Recently Added above for current listings." /> :
+            <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
+          ) : showCatLoading ? <CardSkeletons count={6} /> :
+            catError ? <StateBox title="Could not load products" text={catError} action="Try again" onAction={refreshCatalogue} /> :
+            catItems.length === 0 ? (
+              <StateBox
+                icon={Search}
+                title={debouncedSearch ? `No products found for "${debouncedSearch}"` : 'No products in this category yet'}
+                text="Try a different word or category."
+                action="Clear filters"
+                onAction={clearBrowse}
+              />
+            ) : (
+              <>
+                <p className="result-count">{catTotal} product{catTotal === 1 ? '' : 's'}</p>
+                <div className="products">{catItems.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
+                {totalPages > 1 && (
+                  <div className="pager">
+                    <button type="button" className="btn" disabled={page === 0} onClick={() => { setPage((n) => n - 1); window.scrollTo({ top: 0 }) }}><ChevronLeft size={16} /> Previous</button>
+                    <span>Page {page + 1} of {totalPages}</span>
+                    <button type="button" className="btn" disabled={page + 1 >= totalPages} onClick={() => { setPage((n) => n + 1); window.scrollTo({ top: 0 }) }}>Next <ChevronRight size={16} /></button>
+                  </div>
+                )}
+              </>
+            )}
+        </section>
 
         {!browsing && (
           <section className="recently-added" aria-labelledby="recently-added-title">
