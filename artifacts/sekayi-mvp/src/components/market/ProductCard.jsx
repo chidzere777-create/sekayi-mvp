@@ -37,7 +37,7 @@ export default function ProductCard({ product, onOpen, onSellerOpen, sellerShopH
         <Thumb product={product} showPrice />
         <div className="card-body">
           <h4 title={product.name}>{product.name}</h4>
-          <p className="card-loc">
+          <p className="card-loc location-meta">
             <MapPin size={12} aria-hidden="true" />
             <span>{product.seller?.location || product.details || product.location}</span>
           </p>

@@ -44,7 +44,7 @@ export default function StorefrontPage({
             <div className="storefront-info">
               <p className="storefront-eyebrow">Sekayi storefront</p>
               <h1>{shop.name}</h1>
-              {shop.location && <p className="meta"><MapPin size={15} /> {shop.location}</p>}
+              {shop.location && <p className="meta location-meta"><MapPin size={15} /> {shop.location}</p>}
               {shop.product && <p className="storefront-description">{shop.product}</p>}
               <p className="storefront-count">{total} product{total === 1 ? '' : 's'} listed</p>
             </div>

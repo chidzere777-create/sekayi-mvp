@@ -1168,7 +1168,7 @@ function App() {
       {riders.map((rider) => (
         <div className="panel-card" key={rider.id}>
           <h4>{rider.name}</h4>
-          <p className="meta"><MapPin size={14} /> {rider.location}</p>
+          <p className="meta location-meta"><MapPin size={14} /> {rider.location}</p>
           <p className="meta"><Bike size={14} /> {rider.vehicle}</p>
           <div className="btn-row">
             <button type="button" className="btn primary" onClick={() => contactRider(rider)}><MessageCircle size={16} /> Contact</button>
@@ -1694,7 +1694,7 @@ function App() {
           {selectedProduct.seller && (
             <div className="panel-card">
               <p><strong>Seller:</strong> {selectedProduct.seller.name}</p>
-              <p className="meta"><MapPin size={14} /> {selectedProduct.seller.location}</p>
+              <p className="meta location-meta"><MapPin size={14} /> {selectedProduct.seller.location}</p>
               <a
                 className="link-btn"
                 href={sellerShopUrl(selectedProduct.seller.id)}
@@ -1721,7 +1721,7 @@ function App() {
             <div>
               <strong>{shareTarget.value.name}</strong>
               {shareTarget.kind === 'product' && <span>{money(shareTarget.value.price)}</span>}
-              {shareTarget.kind === 'shop' && shareTarget.value.location && <span>{shareTarget.value.location}</span>}
+              {shareTarget.kind === 'shop' && shareTarget.value.location && <span className="location-text">{shareTarget.value.location}</span>}
               <small>Sekayi · Zimbabwe</small>
             </div>
           </div>
@@ -1823,7 +1823,7 @@ function App() {
                 <h4>{seller.name}</h4>
                 {seller.product && <p className="muted">{seller.product}</p>}
                 <p className="meta">WhatsApp: {seller.whatsapp}</p>
-                <p className="meta"><MapPin size={14} /> {seller.location}</p>
+                <p className="meta location-meta"><MapPin size={14} /> {seller.location}</p>
                 <div className="stats">
                   <div><strong>{sellerProductsLoading ? '…' : sellerProducts.length}</strong><span>Products</span></div>
                   <div><strong>{sellerOrderCount}</strong><span>Orders</span></div>
@@ -2119,7 +2119,7 @@ function App() {
               <div className="panel-card">
                 <h4>{buyer.name}</h4>
                 <p className="meta">WhatsApp: {buyer.whatsapp}</p>
-                <p className="meta"><MapPin size={14} /> {buyer.location}</p>
+                <p className="meta location-meta"><MapPin size={14} /> {buyer.location}</p>
               </div>
               <div className="btn-row">
                 <button type="button" className="btn" onClick={() => { setBuyerForm({ name: buyer.name, whatsapp: buyer.whatsapp, location: buyer.location }); setEditingBuyer(true) }}><Pencil size={16} /> Edit Account</button>

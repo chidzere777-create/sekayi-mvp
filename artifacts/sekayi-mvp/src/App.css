@@ -239,6 +239,14 @@ main { max-width: 1100px; margin: 0 auto; }
 .form-error { color: var(--danger); font-size: 14px; font-weight: 600; }
 .panel-card { padding: 12px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 .meta { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 14px; }
+.location-meta { color: var(--sekayi-deep-turquoise); }
+.location-meta svg { color: var(--sekayi-turquoise); flex: none; }
+.location-text { display: inline-block; color: var(--sekayi-deep-turquoise); }
+.card-loc { color: var(--sekayi-deep-turquoise); }
+.card-loc svg { color: var(--sekayi-turquoise); flex: none; }
+:root[data-theme='dark'] .location-meta,
+:root[data-theme='dark'] .location-text,
+:root[data-theme='dark'] .card-loc { color: var(--sekayi-turquoise); }
 .stats { display: flex; gap: 10px; margin-top: 8px; }
 .stats div { flex: 1; padding: 10px; border-radius: 12px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; }
 .stats strong { font-family: var(--font-display); font-size: 22px; }
