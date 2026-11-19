@@ -1299,7 +1299,7 @@ function App() {
                   aria-pressed={category === key}
                   onClick={() => pickCategory(key)}
                 >
-                  <Icon size={22} aria-hidden="true" />
+                  <Icon size={14} aria-hidden="true" />
                   <span>{label}</span>
                 </button>
               ))}
