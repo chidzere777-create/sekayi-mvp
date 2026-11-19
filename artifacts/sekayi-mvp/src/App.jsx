@@ -12,8 +12,10 @@ import useRiders from './useRiders.js'
 import { trackEvent } from './analytics.js'
 import Modal from './components/market/Modal.jsx'
 import ProductCard, { CardSkeletons, Thumb, money, usableImage } from './components/market/ProductCard.jsx'
+import FeaturedProductCarousel from './components/market/FeaturedProductCarousel.jsx'
 import ShopCard from './components/market/ShopCard.jsx'
 import StorefrontPage from './components/market/StorefrontPage.jsx'
+import WelcomeSplash, { shouldShowWelcomeSplash } from './components/market/WelcomeSplash.jsx'
 import {
   Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
   Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react'
 
 const PAGE_SIZE = 20
+const FEATURED_PRODUCT_COUNT = 6
 export const CATEGORIES = [
   ['All', 'All Products', LayoutGrid],
   ['Groceries', 'Groceries', ShoppingBasket],
@@ -135,6 +138,7 @@ function StateBox({ icon: Icon = Package, title, text, action, onAction }) {
 
 function App() {
   const [theme, setTheme] = useState(initialTheme)
+  const [showWelcomeSplash, setShowWelcomeSplash] = useState(shouldShowWelcomeSplash)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [category, setCategory] = useState('All')
@@ -143,8 +147,13 @@ function App() {
   const [reloadKey, setReloadKey] = useState(0)
 
   const [popular, setPopular] = useState([])
+  const [featuredProducts, setFeaturedProducts] = useState([])
   const [popularLoading, setPopularLoading] = useState(true)
   const [popularError, setPopularError] = useState('')
+  const [recentProducts, setRecentProducts] = useState([])
+  const [recentLoading, setRecentLoading] = useState(true)
+  const [recentError, setRecentError] = useState('')
+  const [allCategoriesOpen, setAllCategoriesOpen] = useState(false)
   const [catItems, setCatItems] = useState([])
   const [catTotal, setCatTotal] = useState(0)
   const [catLoading, setCatLoading] = useState(false)
@@ -229,6 +238,26 @@ function App() {
   searchRef.current = search.trim()
   const browsing = viewAll || category !== 'All' || search.trim() !== ''
 
+  useEffect(() => {
+    if (shopRouteId !== null) {
+      setRecentLoading(false)
+      return undefined
+    }
+    const controller = new AbortController()
+    setRecentLoading(true)
+    setRecentError('')
+    marketplaceApi
+      .listProductsPage({ limit: PAGE_SIZE }, controller.signal)
+      .then((result) => setRecentProducts(result.items))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setRecentError(error.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRecentLoading(false)
+      })
+    return () => controller.abort()
+  }, [reloadKey, shopRouteId])
+
   // theme
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -256,8 +285,12 @@ function App() {
     setPopularLoading(true)
     setPopularError('')
     marketplaceApi
-      .listProductsPage({ popular: true, limit: PAGE_SIZE }, ctrl.signal)
-      .then((res) => setPopular(res.items))
+      .listProductsPage({ popular: true, limit: PAGE_SIZE + FEATURED_PRODUCT_COUNT }, ctrl.signal)
+      .then((res) => {
+        const items = res.items
+        setFeaturedProducts(items.slice(0, FEATURED_PRODUCT_COUNT))
+        setPopular(items.slice(FEATURED_PRODUCT_COUNT, FEATURED_PRODUCT_COUNT + PAGE_SIZE))
+      })
       .catch((error) => {
         if (error.name !== 'AbortError') setPopularError(error.message)
       })
@@ -920,7 +953,7 @@ function App() {
     }
   }
 
-  const addToCart = async () => {
+  const addProductToCart = async (product) => {
     if (orderBusy) return
     if (!buyer?.id) {
       alert('Please create a buyer account before adding items to your cart.')
@@ -928,15 +961,16 @@ function App() {
       return
     }
     try {
-      const nextCart = await marketplaceApi.addCartItem(buyer.id, { productId: Number(selectedProduct.id), quantity: 1 })
+      const nextCart = await marketplaceApi.addCartItem(buyer.id, { productId: Number(product.id), quantity: 1 })
       setCart(cartItemsFromResponse(nextCart))
       setCartId(nextCart.id)
-      trackEvent('cart_item_added', { category: selectedProduct.category })
+      trackEvent('cart_item_added', { category: product.category })
       alert('Product added to cart!')
     } catch (error) {
       alert(error.message)
     }
   }
+  const addToCart = () => addProductToCart(selectedProduct)
 
   const contactSeller = () => {
     const message = `Hello, I found your ${selectedProduct.name} on Sekayi. Is it still available?`
@@ -1020,6 +1054,10 @@ function App() {
 
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const cartTotal = cart.reduce((t, item) => t + Number(String(item.price).replace(/[^0-9.]/g, '')) * item.quantity, 0)
+  const homepageProductIds = new Set([...featuredProducts, ...popular].map((product) => product.id))
+  const recentlyAddedProducts = recentProducts
+    .filter((product) => !homepageProductIds.has(product.id))
+    .slice(0, 8)
   const totalPages = Math.max(1, Math.ceil(catTotal / PAGE_SIZE))
   const pendingSearch = search.trim() !== debouncedSearch
   const showCatLoading = catLoading || pendingSearch
@@ -1240,18 +1278,62 @@ function App() {
         )}
 
         <section className="categories">
-          <h3>Shop by Category</h3>
-          <div className="category-grid">
-            {CATEGORIES.map(([key, label, Icon]) => (
-              <button type="button" key={key} className={category === key ? 'active' : ''} aria-pressed={category === key} onClick={() => pickCategory(key)}>
-                <Icon size={22} aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            ))}
+          <div className="section-title categories-title">
+            <h3>Shop by Category</h3>
+            <button
+              type="button"
+              className="link-btn"
+              aria-expanded={allCategoriesOpen}
+              aria-controls="sekayi-category-list"
+              onClick={() => setAllCategoriesOpen((open) => !open)}
+            >
+              {allCategoriesOpen ? 'Show less' : 'See all'}
+            </button>
+          </div>
+          <div className={`category-scroller${allCategoriesOpen ? ' expanded' : ''}`}>
+            <div id="sekayi-category-list" className={`category-grid${allCategoriesOpen ? ' expanded' : ''}`}>
+              {CATEGORIES.map(([key, label, Icon]) => (
+                <button
+                  type="button"
+                  key={key}
+                  data-category={key}
+                  className={category === key ? 'active' : ''}
+                  aria-pressed={category === key}
+                  onClick={() => pickCategory(key)}
+                >
+                  <Icon size={22} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </section>
 
-        <section className="popular">
+        {!browsing && (
+          <section className="featured-section" aria-labelledby="featured-products-title">
+            <div className="section-title">
+              <h3 id="featured-products-title">Featured for You</h3>
+            </div>
+            {popularLoading ? (
+              <div className="featured-skeletons"><CardSkeletons count={2} /></div>
+            ) : popularError ? (
+              <StateBox title="Could not load featured products" text={popularError} action="Try again" onAction={refreshCatalogue} />
+            ) : featuredProducts.length === 0 ? (
+              <StateBox title="No featured products yet" text="New products from local sellers will appear here." />
+            ) : (
+              <FeaturedProductCarousel
+                products={featuredProducts}
+                onOpen={viewProduct}
+                onShare={beginProductShare}
+                onSellerOpen={openShop}
+                sellerShopHrefFor={(product) => product.sellerId ? sellerShopUrl(product.sellerId) : ''}
+                onAddToCart={addProductToCart}
+              />
+            )}
+          </section>
+        )}
+
+        <section className="popular" data-testid="product-listing-results">
           <div className="section-title">
             <h3>
               {!browsing ? 'Popular Products' : debouncedSearch ? 'Search Results' : category !== 'All' ? category : 'All Products'}
@@ -1292,6 +1374,36 @@ function App() {
               </>
             )}
         </section>
+        {!browsing && (
+          <section className="recently-added" aria-labelledby="recently-added-title">
+            <div className="section-title">
+              <h3 id="recently-added-title">Recently Added</h3>
+              <button type="button" className="link-btn" onClick={() => { setViewAll(true); setCategory('All'); setPage(0) }}>
+                View all <ChevronRight size={16} />
+              </button>
+            </div>
+            {recentLoading ? (
+              <CardSkeletons count={4} />
+            ) : recentError ? (
+              <StateBox title="Could not load recently added products" text={recentError} action="Try again" onAction={refreshCatalogue} />
+            ) : recentlyAddedProducts.length === 0 ? (
+              <StateBox title="You're all caught up" text="Explore the featured and popular products above for more local listings." />
+            ) : (
+              <div className="products" data-testid="recently-added-products">
+                {recentlyAddedProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onOpen={viewProduct}
+                    onShare={beginProductShare}
+                    onSellerOpen={openShop}
+                    sellerShopHref={product.sellerId ? sellerShopUrl(product.sellerId) : ''}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         {!browsing && (
           <section className="explore-shops" aria-labelledby="explore-shops-title">
             <div className="section-title">
@@ -1376,6 +1488,7 @@ function App() {
           <a className="about-footer-admin" href={`${import.meta.env.BASE_URL}admin/bulk-listings`}>Administrator access</a>
         </div>
       </footer>
+      {showWelcomeSplash && <WelcomeSplash onComplete={() => setShowWelcomeSplash(false)} />}
 
       <nav className="bottom-nav" aria-label="Primary">
         <button type="button" className="nav-item active" onClick={goHome}><Home size={20} /><span>Home</span></button>

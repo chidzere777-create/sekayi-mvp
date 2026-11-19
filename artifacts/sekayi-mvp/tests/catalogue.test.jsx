@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../src/App.jsx'
 import { marketplaceApi, productImageSrc } from '../src/api.js'
+import FeaturedProductCarousel from '../src/components/market/FeaturedProductCarousel.jsx'
 import { Thumb } from '../src/components/market/ProductCard.jsx'
+import WelcomeSplash, { shouldShowWelcomeSplash } from '../src/components/market/WelcomeSplash.jsx'
 import { lightweight, makeProducts, photos, seller } from '../../../tests/fixtures/catalogue.mjs'
 
 let products, shops, requests, pendingDetail, detailFailure, navigatorDescriptors
@@ -20,6 +22,8 @@ beforeEach(() => {
   navigatorDescriptors = new Map(['clipboard', 'share', 'canShare'].map((key) =>
     [key, Object.getOwnPropertyDescriptor(navigator, key)]))
   localStorage.clear()
+  sessionStorage.clear()
+  sessionStorage.setItem('sekayiWelcomeSeen', 'true')
   vi.stubGlobal('alert', vi.fn())
   vi.stubGlobal('scrollTo', vi.fn())
   // Fail closed: even unexpected requests cannot reach a live API.
@@ -68,6 +72,17 @@ beforeEach(() => {
       return respond(result, 200, { 'X-Total-Count': String(shops.length) })
     }
     if (path === '/sellers/1/orders/count') return respond({ count: 0 })
+    if (/^\/buyers\/\d+$/.test(path) && method === 'GET') {
+      return respond({ id: Number(path.split('/').pop()), name: 'Fixture Buyer', whatsapp: '000', location: 'Fixture Town' })
+    }
+    if (/^\/buyers\/\d+\/cart$/.test(path) && method === 'GET') {
+      return respond({ id: 1, items: [] })
+    }
+    if (/^\/buyers\/\d+\/cart\/items$/.test(path) && method === 'POST') {
+      const body = JSON.parse(options.body)
+      const product = products.find((item) => item.id === body.productId)
+      return respond({ id: 1, items: [{ productId: body.productId, quantity: body.quantity, product: lightweight(product) }] })
+    }
     const sellerPath = path.match(/^\/sellers\/(\d+)$/)
     if (sellerPath) {
       const id = Number(sellerPath[1])
@@ -107,6 +122,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   window.history.replaceState({}, '', '/')
+  sessionStorage.clear()
+  vi.useRealTimers()
   for (const [key, descriptor] of navigatorDescriptors) {
     if (descriptor) Object.defineProperty(navigator, key, descriptor)
     else delete navigator[key]
@@ -115,13 +132,102 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const cards = () => screen.queryAllByTestId(/^product-card-\d+$/)
+const cards = () => {
+  const listing = document.querySelector('[data-testid="product-listing-results"]')
+  return listing
+    ? within(listing).queryAllByTestId(/^product-card-\d+$/)
+    : screen.queryAllByTestId(/^product-card-\d+$/)
+}
 const ids = () => cards().map((card) => Number(card.dataset.testid.replace('product-card-', '')))
 async function loaded(expected) {
   await waitFor(() => expect(ids()).toEqual(expected))
 }
+const popularProductIds = () => Array.from({ length: 20 }, (_, i) => 81 - i)
 
 describe('catalogue rendered by the real App and API client', () => {
+  it('shows the welcome intro once per browsing session and completes it after two seconds', () => {
+    vi.useFakeTimers()
+    sessionStorage.removeItem('sekayiWelcomeSeen')
+    const complete = vi.fn()
+    render(<WelcomeSplash onComplete={complete} />)
+
+    expect(screen.getByRole('status', { name: 'Welcome to Sekayi' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Welcome to Sekayi' })).toBeTruthy()
+    expect(screen.getByText('Simple • Local • Trusted')).toBeTruthy()
+    expect(shouldShowWelcomeSplash()).toBe(false)
+
+    act(() => vi.advanceTimersByTime(1999))
+    expect(complete).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(complete).toHaveBeenCalledExactlyOnceWith()
+    vi.useRealTimers()
+  })
+
+  it('advances the carousel every four seconds and pauses during pointer interaction', () => {
+    vi.useFakeTimers()
+    const productsForCarousel = makeProducts().slice(0, 3).map(lightweight)
+    render(
+      <FeaturedProductCarousel
+        products={[...productsForCarousel, productsForCarousel[0]]}
+        onOpen={vi.fn()}
+        onShare={vi.fn()}
+        sellerShopHrefFor={() => ''}
+        onAddToCart={vi.fn()}
+      />,
+    )
+    const carousel = screen.getByTestId('featured-carousel')
+    const track = carousel.querySelector('.featured-track')
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 300 })
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 720 })
+    Object.defineProperty(track, 'scrollLeft', { configurable: true, writable: true, value: 0 })
+    track.style.columnGap = '12px'
+    track.scrollTo = vi.fn()
+    vi.spyOn(track.firstElementChild, 'getBoundingClientRect').mockReturnValue({ width: 144 })
+
+    expect(within(carousel).getAllByTestId(/^product-card-\d+$/)).toHaveLength(3)
+    fireEvent.mouseEnter(carousel)
+    act(() => vi.advanceTimersByTime(4000))
+    expect(track.scrollTo).not.toHaveBeenCalled()
+
+    fireEvent.mouseLeave(carousel)
+    act(() => vi.advanceTimersByTime(3999))
+    expect(track.scrollTo).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(track.scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 156, behavior: 'smooth' })
+    vi.useRealTimers()
+  })
+
+  it('keeps product, category, and shopping sections in the requested homepage order', async () => {
+    render(<App />)
+    await loaded(popularProductIds())
+    const headings = ['Shop by Category', 'Featured for You', 'Popular Products', 'Recently Added']
+      .map((title) => screen.getByRole('heading', { name: title }))
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      'Shop by Category',
+      'Featured for You',
+      'Popular Products',
+      'Recently Added',
+    ])
+    expect(headings.every((heading, index) => index === 0 || headings[index - 1].compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(within(screen.getByTestId('featured-carousel')).getAllByTestId(/^product-card-\d+$/)).toHaveLength(6)
+    expect(requests.some((request) => request.path === '/products' && request.query.get('limit') === '20' && !request.query.has('popular'))).toBe(true)
+  })
+
+  it('adds a featured product to the existing buyer cart without opening its details', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('sekayiBuyer', JSON.stringify({ id: 1, name: 'Fixture Buyer' }))
+    render(<App />)
+    await loaded(popularProductIds())
+
+    await user.click(screen.getByTestId('product-card-add-87'))
+    await waitFor(() => expect(requests.some((request) =>
+      request.path === '/buyers/1/cart/items' &&
+      request.method === 'POST' &&
+      JSON.parse(request.body).productId === 87)).toBe(true))
+    expect(screen.queryByRole('dialog', { name: 'Product', exact: true })).toBeNull()
+    expect(window.alert).toHaveBeenCalledWith('Product added to cart!')
+  })
+
   it('shows the About Sekayi footer after the homepage with working support links', () => {
     render(<App />)
     const main = screen.getByRole('main')
@@ -175,7 +281,7 @@ describe('catalogue rendered by the real App and API client', () => {
     window.umami = { track: vi.fn() }
     const user = userEvent.setup()
     render(<App />)
-    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    await loaded(popularProductIds())
     expect(window.umami.track).not.toHaveBeenCalled()
     await user.click(screen.getByTestId('product-card-87'))
     await screen.findByRole('dialog', { name: 'Product', exact: true })
@@ -188,9 +294,10 @@ describe('catalogue rendered by the real App and API client', () => {
   it('toggles the wishlist heart on every card without opening product details', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    await loaded(popularProductIds())
 
-    const hearts = screen.getAllByTestId(/^product-card-heart-/)
+    const listing = within(screen.getByTestId('product-listing-results'))
+    const hearts = listing.getAllByTestId(/^product-card-heart-/)
     expect(hearts).toHaveLength(cards().length)
     const heart = screen.getByTestId('product-card-heart-87')
     expect(heart.getAttribute('aria-label')).toBe('Add to wishlist')
@@ -206,8 +313,9 @@ describe('catalogue rendered by the real App and API client', () => {
 
     await user.click(screen.getByRole('button', { name: 'Electronics', exact: true }))
     await loaded(products.filter((product) => product.category === 'Electronics').slice(0, 20).map((product) => product.id))
-    expect(screen.getAllByTestId(/^product-card-heart-/)).toHaveLength(cards().length)
-    expect(screen.getAllByTestId(/^product-card-heart-/)).toHaveLength(20)
+    const filteredListing = within(screen.getByTestId('product-listing-results'))
+    expect(filteredListing.getAllByTestId(/^product-card-heart-/)).toHaveLength(cards().length)
+    expect(filteredListing.getAllByTestId(/^product-card-heart-/)).toHaveLength(20)
   })
 
   it.each([
@@ -239,8 +347,8 @@ describe('catalogue rendered by the real App and API client', () => {
 
   it('keeps buyer categories in the requested order after All Products', () => {
     render(<App />)
-    const categorySection = screen.getByRole('heading', { name: 'Shop by Category' }).parentElement
-    expect(within(categorySection).getAllByRole('button')
+    const categorySection = screen.getByRole('heading', { name: 'Shop by Category' }).closest('section')
+    expect(Array.from(categorySection.querySelectorAll('.category-grid button'))
       .map((button) => button.textContent.replace(/\s+/g, ' ').trim()))
       .toEqual([
         'All Products',
@@ -257,6 +365,19 @@ describe('catalogue rendered by the real App and API client', () => {
       ])
   })
 
+  it('expands and collapses the complete category list from See all', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const categorySection = screen.getByRole('heading', { name: 'Shop by Category' }).closest('section')
+    const categoryList = categorySection.querySelector('.category-grid')
+
+    await user.click(within(categorySection).getByRole('button', { name: 'See all' }))
+    expect(categoryList.classList.contains('expanded')).toBe(true)
+    expect(within(categorySection).getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe('true')
+    await user.click(within(categorySection).getByRole('button', { name: 'Show less' }))
+    expect(categoryList.classList.contains('expanded')).toBe(false)
+  })
+
   it('shows unique shops and opens the selected seller storefront', async () => {
     const secondShop = { id: 2, name: 'Second Shop', whatsapp: '263771111111', location: 'Harare', product: 'Garden goods' }
     shops = [secondShop, { ...seller }]
@@ -265,13 +386,13 @@ describe('catalogue rendered by the real App and API client', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    await loaded(popularProductIds())
     expect(await screen.findByText('Explore Shops')).toBeTruthy()
-    expect(screen.getByText('Second Shop')).toBeTruthy()
-    expect(within(document.querySelector('.shop-grid')).getByRole('heading', { name: 'Fixture Shop' })).toBeTruthy()
-    expect(within(document.querySelector('.shop-grid')).getAllByRole('heading', { name: 'Second Shop' })).toHaveLength(1)
+    const shopGrid = within(document.querySelector('.shop-grid'))
+    expect(shopGrid.getByRole('heading', { name: 'Fixture Shop' })).toBeTruthy()
+    expect(shopGrid.getAllByRole('heading', { name: 'Second Shop' })).toHaveLength(1)
 
-    const card = screen.getByText('Second Shop').closest('.shop-card')
+    const card = shopGrid.getByRole('heading', { name: 'Second Shop' }).closest('.shop-card')
     await user.click(within(card).getByRole('link', { name: 'View Shop' }))
     expect(await screen.findByRole('heading', { name: 'Second Shop' })).toBeTruthy()
     await waitFor(() => expect(ids()).toEqual([1, 2]))
@@ -285,7 +406,7 @@ describe('catalogue rendered by the real App and API client', () => {
   it('links a product-card seller name to the correct shop without opening product details', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    await loaded(popularProductIds())
 
     await user.click(screen.getAllByRole('link', { name: 'View Fixture Shop shop' })[0])
     expect(await screen.findByRole('heading', { name: 'Fixture Shop' })).toBeTruthy()
@@ -314,7 +435,9 @@ describe('catalogue rendered by the real App and API client', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     render(<App />)
 
-    const card = await screen.findByText('Second Shop').then((element) => element.closest('.shop-card'))
+    const card = await within(document.querySelector('.shop-grid'))
+      .findByRole('heading', { name: 'Second Shop' })
+      .then((element) => element.closest('.shop-card'))
     await user.click(within(card).getByRole('button', { name: 'Share Second Shop' }))
     const dialog = await screen.findByRole('dialog', { name: 'Share shop' })
     const whatsappText = new URL(within(dialog).getByRole('link', { name: /Share on WhatsApp/ }).href).searchParams.get('text')
@@ -342,7 +465,7 @@ describe('catalogue rendered by the real App and API client', () => {
     await user.click(screen.getByRole('button', { name: /View all shops/ }))
     await waitFor(() => expect(within(document.querySelector('.shop-grid')).getAllByRole('heading')).toHaveLength(12))
     expect(requests.some((request) => request.path === '/sellers' && request.query.get('limit') === '12' && request.query.get('offset') === '0')).toBe(true)
-    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await user.click(within(document.querySelector('.explore-shops')).getByRole('button', { name: /^Next/ }))
     await waitFor(() => expect(within(document.querySelector('.shop-grid')).getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Shop 13', 'Shop 14']))
     expect(requests.some((request) => request.path === '/sellers' && request.query.get('limit') === '12' && request.query.get('offset') === '12')).toBe(true)
   })
@@ -374,7 +497,7 @@ describe('catalogue rendered by the real App and API client', () => {
       value: { writeText },
     })
     render(<App />)
-    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    await loaded(popularProductIds())
 
     await user.click(screen.getByRole('button', { name: `Share ${product.name}` }))
     const shareDialog = await screen.findByRole('dialog', { name: 'Share product' })
@@ -402,7 +525,7 @@ describe('catalogue rendered by the real App and API client', () => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: share })
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: canShare })
     render(<App />)
-    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    await loaded(popularProductIds())
     const product = products[86]
 
     await user.click(screen.getByRole('button', { name: `Share ${product.name}` }))
@@ -431,19 +554,21 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(within(shareDialog).getByLabelText('Product link').value)
       .toBe(`${window.location.origin}/?product=${productId}`)
   })
-  it('requests and renders exactly 20 homepage selections, not the entire inventory', async () => {
+  it('uses one random product request for featured and popular sections, not the entire inventory', async () => {
     render(<App />)
-    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
-    const request = requests.find((r) => r.path === '/products')
-    expect(Object.fromEntries(request.query)).toEqual({ limit: '20', popular: 'true' })
-    expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull()
+    await loaded(popularProductIds())
+    const request = requests.find((r) => r.path === '/products' && r.query.get('popular') === 'true')
+    expect(Object.fromEntries(request.query)).toEqual({ limit: '26', popular: 'true' })
+    expect(within(screen.getByTestId('featured-carousel')).getAllByTestId(/^product-card-\d+$/)).toHaveLength(6)
+    expect(within(screen.getByTestId('product-listing-results')).getAllByTestId(/^product-card-\d+$/)).toHaveLength(20)
+    expect(within(screen.getByTestId('product-listing-results')).queryByRole('button', { name: /^Next/ })).toBeNull()
   })
 
   it.each(['all', 'search', 'category'])('reaches every later-page %s result without gaps or duplicates', async (mode) => {
     const user = userEvent.setup()
     render(<App />)
-    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
-    if (mode === 'all') await user.click(screen.getByRole('button', { name: /View all/ }))
+    await loaded(popularProductIds())
+    if (mode === 'all') await user.click(within(screen.getByTestId('product-listing-results')).getByRole('button', { name: /View all/ }))
     if (mode === 'search') await user.type(screen.getByRole('searchbox', { name: 'Search products' }), 'Camera')
     if (mode === 'category') await user.click(screen.getByRole('button', { name: 'Electronics', exact: true }))
     const total = mode === 'all' ? 87 : 67
@@ -474,7 +599,7 @@ describe('catalogue rendered by the real App and API client', () => {
   it('renders a lightweight thumbnail URL but fetches all three photos for detail', async () => {
     const user = userEvent.setup()
     render(<App />)
-    await loaded(Array.from({ length: 20 }, (_, i) => 87 - i))
+    await loaded(popularProductIds())
     const card = screen.getByTestId('product-card-87')
     expect(within(card).getByRole('img').getAttribute('src')).toBe('/api/products/87/image?v=1')
     await user.click(card)

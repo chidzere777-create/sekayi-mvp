@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Heart, MapPin, Package, Share2 } from 'lucide-react'
+import { Heart, MapPin, Package, Share2, ShoppingCart } from 'lucide-react'
 import { productImageSrc } from '../../api.js'
 
 export const usableImage = (src) =>
@@ -23,7 +23,7 @@ export function Thumb({ product, className = '', eager = false }) {
   )
 }
 
-export default function ProductCard({ product, onOpen, onShare, onSellerOpen, sellerShopHref }) {
+export default function ProductCard({ product, onOpen, onShare, onSellerOpen, sellerShopHref, onAddToCart }) {
   const [wishlisted, setWishlisted] = useState(false)
 
   return (
@@ -65,6 +65,20 @@ export default function ProductCard({ product, onOpen, onShare, onSellerOpen, se
         >
           {product.seller.name}
         </a>
+      )}
+      {onAddToCart && (
+        <button
+          type="button"
+          className="product-add-button"
+          data-testid={`product-card-add-${product.id}`}
+          onClick={(event) => {
+            event.stopPropagation()
+            onAddToCart(product)
+          }}
+        >
+          <ShoppingCart size={15} aria-hidden="true" />
+          Add to cart
+        </button>
       )}
       <button
         type="button"

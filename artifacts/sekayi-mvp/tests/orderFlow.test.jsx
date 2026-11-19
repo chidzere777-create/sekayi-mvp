@@ -73,6 +73,8 @@ beforeEach(() => {
     close: vi.fn(function close() { this.closed = true }),
   }
   localStorage.clear()
+  sessionStorage.clear()
+  sessionStorage.setItem('sekayiWelcomeSeen', 'true')
   localStorage.setItem('sekayiBuyer', JSON.stringify(buyer))
   vi.stubGlobal('alert', vi.fn())
   vi.stubGlobal('scrollTo', vi.fn())
@@ -116,6 +118,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
   vi.unstubAllGlobals()
 })
 
