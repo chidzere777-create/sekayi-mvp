@@ -288,8 +288,9 @@ function App() {
       .listProductsPage({ popular: true, limit: PAGE_SIZE + FEATURED_PRODUCT_COUNT }, ctrl.signal)
       .then((res) => {
         const items = res.items
-        setFeaturedProducts(items.slice(0, FEATURED_PRODUCT_COUNT))
-        setPopular(items.slice(FEATURED_PRODUCT_COUNT, FEATURED_PRODUCT_COUNT + PAGE_SIZE))
+        const featuredCount = Math.min(FEATURED_PRODUCT_COUNT, Math.ceil(items.length / 2))
+        setFeaturedProducts(items.slice(0, featuredCount))
+        setPopular(items.slice(featuredCount, featuredCount + PAGE_SIZE))
       })
       .catch((error) => {
         if (error.name !== 'AbortError') setPopularError(error.message)
@@ -1054,10 +1055,7 @@ function App() {
 
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const cartTotal = cart.reduce((t, item) => t + Number(String(item.price).replace(/[^0-9.]/g, '')) * item.quantity, 0)
-  const homepageProductIds = new Set([...featuredProducts, ...popular].map((product) => product.id))
-  const recentlyAddedProducts = recentProducts
-    .filter((product) => !homepageProductIds.has(product.id))
-    .slice(0, 8)
+  const recentlyAddedProducts = recentProducts.slice(0, 8)
   const totalPages = Math.max(1, Math.ceil(catTotal / PAGE_SIZE))
   const pendingSearch = search.trim() !== debouncedSearch
   const showCatLoading = catLoading || pendingSearch
@@ -1348,7 +1346,7 @@ function App() {
           {!browsing ? (
             popularLoading ? <CardSkeletons count={6} /> :
             popularError ? <StateBox title="Could not load products" text={popularError} action="Try again" onAction={refreshCatalogue} /> :
-            popular.length === 0 ? <StateBox title="No products yet" text="Sellers will list products here soon." /> :
+            popular.length === 0 ? <StateBox title="More products coming soon" text="Browse Featured and Recently Added above for current listings." /> :
             <div className="products">{popular.map((p) => <ProductCard key={p.id} product={p} onOpen={viewProduct} onShare={beginProductShare} onSellerOpen={openShop} sellerShopHref={p.sellerId ? sellerShopUrl(p.sellerId) : ''} />)}</div>
           ) : showCatLoading ? <CardSkeletons count={6} /> :
             catError ? <StateBox title="Could not load products" text={catError} action="Try again" onAction={refreshCatalogue} /> :
@@ -1387,7 +1385,7 @@ function App() {
             ) : recentError ? (
               <StateBox title="Could not load recently added products" text={recentError} action="Try again" onAction={refreshCatalogue} />
             ) : recentlyAddedProducts.length === 0 ? (
-              <StateBox title="You're all caught up" text="Explore the featured and popular products above for more local listings." />
+              <StateBox title="No recent products yet" text="New listings will appear here." />
             ) : (
               <div className="products" data-testid="recently-added-products">
                 {recentlyAddedProducts.map((product) => (

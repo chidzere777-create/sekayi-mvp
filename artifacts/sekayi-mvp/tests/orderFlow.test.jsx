@@ -124,7 +124,8 @@ afterEach(() => {
 
 async function showCart(user) {
   render(<App />)
-  await screen.findByTestId(`product-card-${product.id}`)
+  const featuredCarousel = await screen.findByTestId('featured-carousel')
+  await within(featuredCarousel).findByTestId(`product-card-${product.id}`)
   await waitFor(() => expect(requests.some((request) => request.path === `/buyers/${buyer.id}/cart`)).toBe(true))
   await waitFor(() =>
     expect(within(screen.getByRole('navigation', { name: 'Desktop primary' }))

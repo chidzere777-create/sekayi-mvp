@@ -435,9 +435,13 @@ describe('catalogue rendered by the real App and API client', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     render(<App />)
 
-    const card = await within(document.querySelector('.shop-grid'))
-      .findByRole('heading', { name: 'Second Shop' })
-      .then((element) => element.closest('.shop-card'))
+    await screen.findByRole('heading', { name: 'Explore Shops' })
+    await waitFor(() =>
+      expect(within(document.querySelector('.shop-grid')).getByRole('heading', { name: 'Second Shop' })).toBeTruthy(),
+    )
+    const card = within(document.querySelector('.shop-grid'))
+      .getByRole('heading', { name: 'Second Shop' })
+      .closest('.shop-card')
     await user.click(within(card).getByRole('button', { name: 'Share Second Shop' }))
     const dialog = await screen.findByRole('dialog', { name: 'Share shop' })
     const whatsappText = new URL(within(dialog).getByRole('link', { name: /Share on WhatsApp/ }).href).searchParams.get('text')
@@ -562,6 +566,16 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(within(screen.getByTestId('featured-carousel')).getAllByTestId(/^product-card-\d+$/)).toHaveLength(6)
     expect(within(screen.getByTestId('product-listing-results')).getAllByTestId(/^product-card-\d+$/)).toHaveLength(20)
     expect(within(screen.getByTestId('product-listing-results')).queryByRole('button', { name: /^Next/ })).toBeNull()
+  })
+
+  it('splits a small catalogue between featured and popular without emptying Recently Added', async () => {
+    products = makeProducts().slice(0, 6)
+    render(<App />)
+    await waitFor(() =>
+      expect(within(screen.getByTestId('featured-carousel')).getAllByTestId(/^product-card-\d+$/)).toHaveLength(3),
+    )
+    expect(within(screen.getByTestId('product-listing-results')).getAllByTestId(/^product-card-\d+$/)).toHaveLength(3)
+    expect(within(screen.getByTestId('recently-added-products')).getAllByTestId(/^product-card-\d+$/)).toHaveLength(6)
   })
 
   it.each(['all', 'search', 'category'])('reaches every later-page %s result without gaps or duplicates', async (mode) => {
