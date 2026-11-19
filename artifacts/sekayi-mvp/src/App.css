@@ -331,4 +331,15 @@ main { max-width: 1100px; margin: 0 auto; }
   .featured-banner-view { padding: 5px 6px; font-size: 10px; }
   .featured-banner-actions { gap: 4px; }
 }
+@media (max-width: 699px) {
+  .home-layout .hero { padding-bottom: 20px; }
+  .home-layout .categories,
+  .home-layout .popular,
+  .home-layout .featured-section,
+  .home-layout .recently-added { padding-top: 18px; padding-bottom: 18px; }
+  .home-layout .categories .categories-title,
+  .home-layout .featured-section > .section-title,
+  .home-layout .popular > .section-title,
+  .home-layout .recently-added > .section-title { margin-bottom: 6px; }
+}
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
