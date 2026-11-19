@@ -1218,7 +1218,7 @@ function App() {
 
   return (
     <div className="app">
-      <header className={`header${headerSearchOpen && shopRouteId === null ? ' search-open' : ''}`}>
+      <header className={`header${shopRouteId === null ? ' home-header' : ''}${headerSearchOpen && shopRouteId === null ? ' search-open' : ''}`}>
         <div className="logo">
           <img className="bear" src={`${import.meta.env.BASE_URL}sekayi-logo.png`} alt="Sekayi" />
           <p className="tagline">Simple • Local • Trusted</p>
@@ -1227,7 +1227,7 @@ function App() {
           {shopRouteId === null && (
             <button
               type="button"
-              className="icon-btn"
+              className="icon-btn header-search-toggle"
               aria-label={headerSearchOpen ? 'Close search' : 'Open search'}
               aria-expanded={headerSearchOpen}
               aria-controls="sekayi-header-search"
@@ -1651,7 +1651,7 @@ function App() {
       </footer>
       {showWelcomeSplash && <WelcomeSplash onComplete={() => setShowWelcomeSplash(false)} />}
 
-      <nav className="bottom-nav" aria-label="Primary">
+      <nav className={`bottom-nav${shopRouteId === null ? ' home-bottom-nav' : ''}`} aria-label="Primary">
         <button type="button" className="nav-item active" onClick={goHome}><Home size={20} /><span>Home</span></button>
         <button type="button" className="nav-item" onClick={() => setShowSellerForm(true)}><Store size={20} /><span>Sell</span></button>
         <button type="button" className="nav-item" onClick={() => setShowRiderForm(true)}><Bike size={20} /><span>Rider</span></button>
