@@ -1,0 +1,179 @@
+:root {
+  --workers-orange: #E87524;
+  --workers-orange-light: #FFF0E5;
+  --workers-orange-deep: #C65A16;
+}
+
+.workers-hero .button,
+.worker-results .filter-reset:hover,
+.service-chips button.active .service-chip-icon,
+.worker-detail .request-aside .button,
+.employment-actions .button,
+.job-apply-aside .button,
+.form-panel .form-submit,
+.success-panel > .button,
+.join-workers:not(.employment-join) .button {
+  background: var(--workers-orange);
+  border-color: var(--workers-orange);
+}
+
+.workers-hero .button:hover,
+.worker-detail .request-aside .button:hover,
+.employment-actions .button:hover,
+.job-apply-aside .button:hover,
+.form-panel .form-submit:hover,
+.success-panel > .button:hover,
+.join-workers:not(.employment-join) .button:hover {
+  background: var(--workers-orange-deep);
+}
+
+.workers-hero .button-quiet {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.worker-category,
+.worker-card-foot,
+.service-chips button.active .service-chip-label,
+.workers-hero h1 em,
+.employment-hero h1 em,
+.orange-intro,
+.job-category,
+.job-arrow {
+  color: var(--workers-orange-deep);
+}
+
+.worker-card .orange-tag,
+.worker-detail .orange-tag,
+.worker-card .skill-row span {
+  color: var(--workers-orange-deep);
+  background: var(--workers-orange-light);
+  border-color: var(--line);
+}
+
+.worker-grid .worker-card {
+  padding: 8px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.worker-card .worker-card-visual {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-family: var(--app-font-serif);
+  font-size: clamp(28px, 6vw, 48px);
+  font-weight: 800;
+  background: var(--workers-orange-light);
+  color: var(--workers-orange-deep);
+}
+
+.worker-card-main { min-width: 0; }
+.worker-card h3 { margin: 8px 0 3px; }
+.worker-card .worker-card-top { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.worker-card .worker-card-foot { border-color: var(--line); }
+.worker-card .skill-row { flex-wrap: wrap; }
+.worker-card .skill-row span { border-radius: 999px; }
+.service-chips {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  grid-template-columns: none;
+  width: 100%;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.service-chips::-webkit-scrollbar { display: none; }
+.service-chips button {
+  display: flex;
+  flex: 0 0 78px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-height: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+}
+.service-chips button .service-chip-icon { width: 42px; height: 42px; color: var(--workers-orange-deep); }
+.service-categories .service-chips button .service-chip-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.service-chips button.active .service-chip-icon { color: #fff; }
+.service-chips button .service-chip-label { display: block; width: 100%; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.worker-filters .field-search:focus-within,
+.worker-filters select:focus-visible { outline-color: var(--workers-orange); }
+.worker-detail .request-aside .button { color: #fff; }
+
+/* Workers and Employment share the Sekayi shell; keep module accents scoped to their own UI. */
+.employment-join .button,
+.dashboard-tabs a[href="/employment/dashboard"].selected,
+.dashboard-tabs a[href="/employment/employer-dashboard"].selected {
+  background: var(--workers-orange-light);
+  border-color: var(--workers-orange);
+  color: var(--workers-orange-deep);
+}
+.employment-join .button:hover {
+  background: var(--workers-orange-light);
+  color: var(--workers-orange-deep);
+}
+.form-panel .form-submit:hover,
+.success-panel > .button:hover,
+.join-workers:not(.employment-join) .button:hover { color: #fff; }
+.form-panel input:focus,
+.form-panel select:focus,
+.form-panel textarea:focus { border-color: var(--workers-orange); box-shadow: 0 0 0 2px color-mix(in srgb, var(--workers-orange) 18%, transparent); }
+.join-workers:not(.employment-join) .eyebrow { color: var(--workers-orange-deep); }
+.job-mark { background: var(--workers-orange-light); color: var(--workers-orange-deep); }
+.job-location svg { color: var(--workers-orange-deep); }
+.workers-card { background: var(--workers-orange-light); }
+.worker-art .person-body { background: var(--workers-orange); }
+.topbar .main-nav a[href$="/workers/services"].active:after {
+  background: var(--workers-orange);
+}
+.mobile-dock a[href$="/workers/services"].active {
+  color: var(--workers-orange-deep);
+}
+.workers-card .module-icon.worker {
+  color: var(--workers-orange-deep);
+  background: var(--workers-orange-light);
+}
+.workers-card h3 span,
+.workers-card .module-bottom {
+  color: var(--workers-orange-deep);
+}
+.workers-card .module-no {
+  color: var(--workers-orange-deep);
+}
+
+@media (min-width: 700px) {
+  .worker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+}
+@media (min-width: 1000px) {
+  .worker-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+}
+@media (max-width: 699px) {
+  .worker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .worker-grid .worker-card { padding: 7px; }
+  .worker-card .worker-card-visual { border-radius: 10px; font-size: clamp(24px, 10vw, 40px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-chips,
+  .worker-grid,
+  .worker-card { scroll-behavior: auto; transition-duration: .01ms; }
+}

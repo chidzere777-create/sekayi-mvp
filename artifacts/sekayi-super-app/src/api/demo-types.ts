@@ -1,0 +1,22 @@
+export type DemoUser = { id: string; name: string; email: string; phone: string; roles: string[] };
+export type Product = { id: string; name: string; category: string; description: string; price: number; seller: string; art: string };
+export type Worker = { id: string; name: string; category: string; location: string; skills: string[]; available: boolean; initials: string; rate: string };
+export type Job = { id: string; title: string; category: string; location: string; employer: string; salary: string; type: string };
+export type DemoBooking = { quoteId: string; customerName: string; date: string; time: string; notes: string };
+export type DemoIdentity = Pick<DemoUser, 'id' | 'name' | 'email' | 'phone' | 'roles'>;
+export type DemoStore = {
+  user: DemoUser | null;
+  signIn: (name: string, email: string, phone: string, roles: string[]) => void;
+  logout: () => void;
+  saved: string[];
+  toggleSaved: (id: string) => void;
+  applications: string[];
+  apply: (id: string) => boolean;
+  requestSent: boolean;
+  setRequestSent: (value: boolean) => void;
+  booking: DemoBooking | null;
+  saveBooking: (booking: DemoBooking) => void;
+  clearBooking: () => void;
+  notice: string;
+  notify: (message: string) => void;
+};

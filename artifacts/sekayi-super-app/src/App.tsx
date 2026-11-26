@@ -1,42 +1,21 @@
-import { useMemo, useState, type ReactNode, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Route, Switch, Link, Router as WouterRouter, useLocation } from 'wouter';
-import { ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Hammer, Heart, Home, Leaf, MapPin, Search, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, UserRound, UsersRound, Wrench } from 'lucide-react';
-
-type DemoUser = { id: string; name: string; email: string; phone: string; roles: string[] };
-type Product = { id: string; name: string; category: string; description: string; price: number; seller: string; art: string };
-type Worker = { id: string; name: string; category: string; location: string; skills: string[]; available: boolean; initials: string; rate: string };
-type Job = { id: string; title: string; category: string; location: string; employer: string; salary: string; type: string };
-type DemoBooking = { quoteId: string; customerName: string; date: string; time: string; notes: string };
+import { ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Hammer, Heart, Leaf, MapPin, Search, ShieldCheck, ShoppingBag, Sparkles, UserRound, Wrench } from 'lucide-react';
+import type { DemoBooking, DemoUser, Job, Product } from './api/demo-types';
+import { marketDemo } from './api/market';
+import { employmentDemo } from './api/employment';
+import { workerCategories } from './api/workers';
+import { SekayiBrand, SekayiLayout } from './components/sekayi-layout';
+import { ButtonLink, Empty, Eyebrow, Field, FormPanel, PageIntro } from './components/app-primitives';
+import { WorkerDirectoryPage } from './components/workers/WorkerDirectoryPage';
+import { WorkerProfileDetailPage } from './components/workers/WorkerProfileDetailPage';
+import { WorkerBookingPage, WorkerRequestPage } from './components/workers/WorkerServiceFlowPages';
+import { WorkerProviderDashboardPage } from './components/workers/WorkerProviderDashboardPage';
 
 const roles = ['Buyer', 'Seller', 'Rider', 'Service Provider', 'Customer', 'Job Seeker', 'Employer'];
-const categories = ['Electrical', 'Plumbing', 'Building & Construction', 'Carpentry', 'Cleaning', 'Mechanics', 'Gardening', 'Beauty & Personal Care'];
-const products: Product[] = [
-  { id: '1', name: 'Handwoven market basket', category: 'Home & living', description: 'A sturdy, locally made basket woven by hand in Mbare. Each piece has its own character.', price: 18, seller: 'Tariro Crafts', art: 'basket' },
-  { id: '2', name: 'Everyday cotton shirt', category: 'Fashion', description: 'Soft, breathable cotton shirt made for warm Harare afternoons.', price: 24, seller: 'Moyo Studio', art: 'shirt' },
-  { id: '3', name: 'Garden tomato seedlings', category: 'Garden', description: 'Healthy, ready-to-plant seedlings from a small Chitungwiza nursery.', price: 4.5, seller: 'Green Patch Nursery', art: 'seedling' },
-  { id: '4', name: 'Ceramic tea set', category: 'Home & living', description: 'A simple two-piece ceramic set, finished in a warm cream glaze.', price: 32, seller: 'Clay & Kin', art: 'ceramic' },
-];
-const workers: Worker[] = [
-  { id: 'tendai-m', name: 'Tendai M.', category: 'Electrical', location: 'Avondale, Harare', skills: ['Wiring', 'Fault finding', 'Lighting'], available: true, initials: 'TM', rate: 'From $15 / visit' },
-  { id: 'ruvimbo-p', name: 'Ruvimbo P.', category: 'Plumbing', location: 'Glen Norah, Harare', skills: ['Leaks', 'Pipes', 'Tap fitting'], available: true, initials: 'RP', rate: 'From $12 / visit' },
-  { id: 'farai-c', name: 'Farai C.', category: 'Carpentry', location: 'Waterfalls, Harare', skills: ['Furniture repair', 'Cabinetry'], available: false, initials: 'FC', rate: 'Quotes on request' },
-  { id: 'nyasha-d', name: 'Nyasha D.', category: 'Cleaning', location: 'Borrowdale, Harare', skills: ['Home cleaning', 'Move-out'], available: true, initials: 'ND', rate: 'From $10 / hour' },
-  { id: 'simba-k', name: 'Simba K.', category: 'Mechanics', location: 'Mbare, Harare', skills: ['Servicing', 'Diagnostics'], available: true, initials: 'SK', rate: 'From $20 / job' },
-  { id: 'chipo-t', name: 'Chipo T.', category: 'Gardening', location: 'Chitungwiza', skills: ['Lawn care', 'Pruning'], available: true, initials: 'CT', rate: 'From $12 / visit' },
-  { id: 'kuda-b', name: 'Kuda B.', category: 'Building & Construction', location: 'Kuwadzana, Harare', skills: ['Tiling', 'Painting', 'Repairs'], available: true, initials: 'KB', rate: 'Quotes on request' },
-  { id: 'melissa-n', name: 'Melissa N.', category: 'Beauty & Personal Care', location: 'Eastlea, Harare', skills: ['Braids', 'Natural hair'], available: true, initials: 'MN', rate: 'From $18 / style' },
-];
-const jobs: Job[] = [
-  { id: 'j1', title: 'Customer care assistant', category: 'Customer service', location: 'Harare', employer: 'Mbare Fresh Market (demo)', salary: '$350–$450 / month', type: 'Full time' },
-  { id: 'j2', title: 'Junior electrical technician', category: 'Skilled trades', location: 'Bulawayo', employer: 'Brightline Works (demo)', salary: 'Negotiable', type: 'Full time' },
-  { id: 'j3', title: 'Shop floor associate', category: 'Retail', location: 'Mutare', employer: 'Eastern Goods (demo)', salary: '$280 / month', type: 'Full time' },
-  { id: 'j4', title: 'Delivery rider', category: 'Logistics', location: 'Chitungwiza', employer: 'Kurumidza Local (demo)', salary: '$220–$300 / month', type: 'Contract' },
-  { id: 'j5', title: 'Bookkeeping assistant', category: 'Administration', location: 'Gweru', employer: 'Mupfumi Services (demo)', salary: 'Negotiable', type: 'Part time' },
-];
-const sampleQuotes = [
-  { id: 'tendai', name: 'Tendai M.', initials: 'TM', service: 'Electrical · Avondale', amount: 25 },
-  { id: 'kuda', name: 'Kuda B.', initials: 'KB', service: 'Repairs · Kuwadzana', amount: 30 },
-];
+const products = marketDemo.listProducts();
+const jobs = employmentDemo.listJobs();
+const categories = workerCategories;
 
 const readStore = (key: string, fallback: any) => {
   try { const val = localStorage.getItem(`sekayi-${key}`); return val ? JSON.parse(val) : fallback; } catch { return fallback; }
@@ -77,21 +56,6 @@ function useDemoStore() {
 }
 type Store = ReturnType<typeof useDemoStore>;
 
-function Brand({ compact = false }: { compact?: boolean }) {
-  return <Link href="/" className={`brand${compact ? ' compact' : ''}`} data-testid="link-home"><img className="brand-logo" src={`${import.meta.env.BASE_URL}sekayi-logo.png`} alt="Sekayi"/>{!compact && <small className="brand-tagline">Simple • Local • Trusted</small>}</Link>;
-}
-function Header({ store }: { store: Store }) {
-  const [loc] = useLocation();
-  return <header className={`topbar${loc === '/' ? ' home-header' : ''}`}><div className="nav-inner"><span className="header-balance" aria-hidden="true"/><Brand/><nav className="main-nav" aria-label="Main navigation"><Link className={loc === '/' ? 'active market-link' : 'market-link'} href="/">Home</Link><Link className={loc.startsWith('/market') ? 'active market-link' : 'market-link'} href="/market">Market</Link><Link className={loc.startsWith('/workers') ? 'active worker-link' : 'worker-link'} href="/workers/services">Workers</Link><Link className={loc.startsWith('/employment') ? 'active worker-link' : 'worker-link'} href="/employment">Employment</Link></nav><div className="nav-actions"><Link className="account-link" aria-label={store.user ? `Open ${store.user.name}'s account` : 'Sign in to Sekayi'} href={store.user ? '/account' : '/login'}><UserRound size={17}/><span>{store.user ? store.user.name.split(' ')[0] : 'My account'}</span></Link><Link className="join-button" href={store.user ? '/account' : '/register'}>{store.user ? 'Account' : 'Join Sekayi'}<ArrowUpRight size={15}/></Link></div></div></header>;
-}
-function Layout({ store, children }: { store: Store; children: ReactNode }) {
-  const [loc] = useLocation();
-  return <><Header store={store}/><main className={`main-shell${loc === '/' ? ' home-shell' : ''}`}>{children}</main><footer className="footer"><div className="footer-inner"><Brand compact/><span>One platform. One account. More ways to move forward.</span><small>Independent demonstration · Not a live marketplace</small></div></footer><nav className="mobile-dock" aria-label="Quick navigation"><Link className={loc === '/' ? 'active' : ''} href="/"><Home/><span>Home</span></Link><Link className={loc.startsWith('/market') ? 'active market-active' : ''} href="/market"><ShoppingBag/><span>Market</span></Link><Link className={loc.startsWith('/workers') ? 'active worker-active' : ''} href="/workers/services"><Wrench/><span>Workers</span></Link><Link className={loc.startsWith('/employment') ? 'active worker-active' : ''} href="/employment"><BriefcaseBusiness/><span>Work</span></Link><Link className={loc === '/account' ? 'active' : ''} href={store.user ? '/account' : '/login'}><UserRound/><span>Account</span></Link></nav>{store.notice && <div className="toast-message" role="status"><CheckCircle2 size={18}/>{store.notice}</div>}</>;
-}
-function Eyebrow({ children, color = '' }: { children: ReactNode; color?: string }) { return <span className={`eyebrow ${color}`}>{children}</span>; }
-function ButtonLink({ href, children, secondary = false, className = '' }: { href: string; children: ReactNode; secondary?: boolean; className?: string }) {
-  return <Link href={href} className={`button ${secondary ? 'button-quiet' : ''} ${className}`}>{children}<ArrowRight size={16}/></Link>;
-}
 function HomePage({ store }: { store: Store }) {
   const [query, setQuery] = useState('');
   const [, setLocation] = useLocation();
@@ -108,9 +72,6 @@ function HomePage({ store }: { store: Store }) {
     <section className="trust-strip"><ShieldCheck size={21}/><span><strong>A prototype built for local life.</strong> All listings and interactions here are fictional demonstrations — designed to show what's possible.</span><Link href="/account">How it works <ArrowRight size={15}/></Link></section>
   </div>;
 }
-function PageIntro({ kicker, title, detail, color = '' }: { kicker: string; title: React.ReactNode; detail: string; color?: string }) {
-  return <div className={`page-intro ${color}`}><Eyebrow>{kicker}</Eyebrow><h1>{title}</h1><p>{detail}</p></div>;
-}
 function ProductCard({ product, store }: { product: Product; store: Store }) {
   return <article className="product-card"><Link href={`/market/${product.id}`} className={`product-visual ${product.art}`} aria-label={`View ${product.name}`}><span className="demo-tag">DEMO LISTING</span><div className="product-drawing">{product.art === 'seedling' ? <Leaf size={44}/> : product.art === 'ceramic' ? <span className="ceramic-shape"/> : product.art === 'shirt' ? <span className="shirt-shape"/> : <span className="basket-shape"/>}</div><span className="product-price-badge">${product.price.toFixed(product.price % 1 ? 2 : 0)}</span><ArrowUpRight className="product-view" size={18}/></Link><div className="product-meta"><span>{product.category}</span><button onClick={() => store.toggleSaved(product.id)} aria-label={store.saved.includes(product.id) ? 'Remove saved item' : 'Save item'} className={`heart-button ${store.saved.includes(product.id) ? 'is-saved' : ''}`}><Heart size={17} fill={store.saved.includes(product.id) ? 'currentColor' : 'none'}/></button></div><Link href={`/market/${product.id}`} className="product-name">{product.name}</Link><div className="product-seller">By {product.seller} · Demo seller</div></article>;
 }
@@ -123,101 +84,8 @@ function ProductDetail({ store }: { store: Store }) {
   const [loc] = useLocation(); const id = loc.split('/').pop() || ''; const p = products.find(x => x.id === id) || products[0];
   return <><Link href="/market" className="back-link"><ArrowLeft size={15}/>Back to Market</Link><section className="detail-layout"><div className={`detail-visual product-visual ${p.art}`}><span className="demo-tag">DEMO LISTING</span><div className="product-drawing">{p.art === 'seedling' ? <Leaf size={70}/> : p.art === 'ceramic' ? <span className="ceramic-shape"/> : p.art === 'shirt' ? <span className="shirt-shape"/> : <span className="basket-shape"/>}</div></div><div className="detail-copy"><Eyebrow color="purple-intro">{p.category} · Fictional seller</Eyebrow><h1>{p.name}</h1><div className="detail-price">${p.price.toFixed(p.price % 1 ? 2 : 0)} <small>USD demonstration price</small></div><p>{p.description}</p><div className="seller-panel"><span className="seller-avatar">{p.seller.slice(0, 1)}</span><span><strong>{p.seller}</strong><small>Demo seller · Zimbabwe</small></span><ShieldCheck size={18}/></div><button className="button full-button" onClick={() => store.notify('Purchase is not enabled in this demonstration.')}><ShoppingBag size={16}/>Ask about this item <ArrowRight size={16}/></button><button className="save-wide" onClick={() => store.toggleSaved(p.id)}><Heart size={16} fill={store.saved.includes(p.id) ? 'currentColor' : 'none'}/>{store.saved.includes(p.id) ? 'Saved to your account' : 'Save this find'}</button><div className="inline-disclaimer">Demonstration only · No live seller or checkout.</div></div></section><h2 className="related-title">More local finds</h2><div className="product-grid related">{products.filter(x => x.id !== p.id).slice(0, 3).map(x => <ProductCard key={x.id} product={x} store={store}/>)}</div></>;
 }
-function WorkerCard({ worker, index }: { worker: Worker; index: number }) {
-  return <Link href={`/workers/services/${worker.id}`} className="worker-card"><div className={`worker-avatar avatar-${index % 4}`}>{worker.initials}</div><div className="worker-card-main"><div className="worker-card-top"><span className="demo-tag orange-tag">DEMO PROFILE</span><span className={worker.available ? 'availability available' : 'availability'}><i/>{worker.available ? 'Available' : 'Away'}</span></div><h3>{worker.name}</h3><p className="worker-category">{worker.category}</p><span className="worker-location"><MapPin size={14}/>{worker.location}</span><div className="skill-row">{worker.skills.slice(0, 3).map(skill => <span key={skill}>{skill}</span>)}</div><div className="worker-card-foot"><span>{worker.rate}</span><span className="circle-arrow"><ArrowUpRight size={16}/></span></div></div></Link>;
-}
-function WorkersPage() {
-  const [search, setSearch] = useState(''); const [category, setCategory] = useState('All services'); const [location, setLocation] = useState('All Harare');
-  const filtered = workers.filter(w => (category === 'All services' || category === w.category) && (location === 'All Harare' || w.location.toLowerCase().includes(location.toLowerCase())) && `${w.name} ${w.category} ${w.location} ${w.skills.join(' ')}`.toLowerCase().includes(search.toLowerCase()));
-  return <><div className="workers-hero"><div className="workers-hero-copy"><Eyebrow color="orange-intro">SEKAYIWORKERS · SERVICES</Eyebrow><h1>Find skilled people.<br/><em>Get work done.</em></h1><p>Good work starts with the right person. Meet local service providers around Harare.</p><div className="workers-hero-actions"><ButtonLink href="/workers/request">Request a service</ButtonLink><ButtonLink href="/workers/register" secondary>Offer your skills</ButtonLink></div><small>Browse freely · All profiles shown are fictional demos</small></div><div className="workers-hero-art"><div className="worker-halo"/><div className="hero-portrait"><div className="portrait-head"/><div className="portrait-body"/><span className="portrait-tool"><Wrench size={26}/></span></div><div className="hero-note note-top"><CheckCircle2 size={16}/>Local skills, nearby</div><div className="hero-note note-bottom"><MapPin size={15}/>Harare & beyond</div></div></div>
-  <div className="worker-switch"><div><Eyebrow>ONE WORKERS MODULE</Eyebrow><h2>What brings you here?</h2></div><Link href="/employment" className="employment-switch"><span className="switch-icon"><BriefcaseBusiness size={20}/></span><span><small>LOOKING FOR A ROLE?</small><strong>Explore employment</strong></span><ArrowUpRight size={17}/></Link></div>
-   <section className="service-categories"><div className="section-heading tight"><div><Eyebrow>START WITH A SKILL</Eyebrow><h2>Services around you</h2></div><span className="section-aside">Eight local trades & services</span></div><div className="service-chips">{categories.map((c, i) => <button type="button" key={c} className={category === c ? 'active' : ''} aria-pressed={category === c} onClick={() => { setCategory(c); document.getElementById('worker-results')?.scrollIntoView({ behavior: 'smooth' }); }}><span className="service-chip-icon">{String(i + 1).padStart(2, '0')}</span><span className="service-chip-label">{c}</span></button>)}</div></section>
-  <section className="worker-results" id="worker-results"><div className="catalog-heading"><div><Eyebrow>DEMO PROVIDERS · HARARE</Eyebrow><h2>{category === 'All services' ? 'People ready to help' : category} <span>({filtered.length})</span></h2></div><Link href="/workers/dashboard" className="text-link">Provider dashboard <ArrowUpRight size={15}/></Link></div><div className="worker-filters"><label className="field-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search a service or skill" aria-label="Search providers"/></label><label className="select-wrap"><MapPin size={16}/><select value={location} onChange={e => setLocation(e.target.value)} aria-label="Filter location"><option>All Harare</option><option>Harare</option><option>Chitungwiza</option><option>Glen Norah</option><option>Borrowdale</option></select></label><button className="filter-reset" onClick={() => { setSearch(''); setCategory('All services'); setLocation('All Harare'); }}><SlidersHorizontal size={15}/>Reset</button></div>{filtered.length ? <div className="worker-grid">{filtered.map((w, i) => <WorkerCard key={w.id} worker={w} index={i}/>)}</div> : <Empty title="No providers found" copy="Try a different search, location or service category." onReset={() => { setSearch(''); setCategory('All services'); setLocation('All Harare'); }}/>}</section><section className="join-workers"><span className="join-icon"><UsersRound size={22}/></span><div><Eyebrow>YOUR SKILL HAS A PLACE HERE</Eyebrow><h2>Ready to get discovered?</h2><p>Create a demonstration provider profile and see how your work could show up on Sekayi.</p></div><ButtonLink href="/workers/register">Create a provider profile</ButtonLink></section></>;
-}
-function WorkerDetail({ store }: { store: Store }) {
-  const [loc] = useLocation(); const id = loc.split('/').pop() || ''; const w = workers.find(x => x.id === id) || workers[0]; const index = workers.indexOf(w);
-  return <><Link href="/workers/services" className="back-link"><ArrowLeft size={15}/>All services</Link><section className="worker-detail"><div className="worker-detail-main"><div className="worker-profile-heading"><div className={`worker-avatar big-avatar avatar-${index % 4}`}>{w.initials}</div><div><span className="demo-tag orange-tag">FICTIONAL DEMO PROFILE</span><h1>{w.name}</h1><p>{w.category} <span>·</span> {w.location}</p></div></div><p className="detail-description">{w.name.split(' ')[0]} offers {w.category.toLowerCase()} support around {w.location.split(',')[0]}. Their sample profile gives you a feel for how local skills can be found through SekayiWorkers.</p><h3>Skills & services</h3><div className="skill-row detail-skills">{w.skills.map(s => <span key={s}>{s}</span>)}</div><div className="provider-facts"><div><span>Availability</span><strong className={w.available ? 'green' : ''}><i className="availability-dot"/> {w.available ? 'Available for requests' : 'Currently away'}</strong></div><div><span>Location</span><strong>{w.location}</strong></div><div><span>Typical rate</span><strong>{w.rate}</strong></div></div><div className="verification-note"><ShieldCheck size={19}/><span><strong>Demo profile</strong><small>This fictional profile is not identity-verified. No real provider or endorsement is implied.</small></span></div></div><aside className="request-aside"><Eyebrow>TAKE THE NEXT STEP</Eyebrow><h2>Need a hand with something?</h2><p>Send a sample request and explore how a local service journey could work.</p><ButtonLink href="/workers/request">Request this service</ButtonLink><div className="aside-rate"><span>Indicative pricing</span><strong>{w.rate}</strong><small>Sample only · agree a price directly in a real service.</small></div><button className="save-wide" onClick={() => store.notify('Contact is simulated in this demo. No message was sent.')}><UserRound size={16}/>Show contact options</button></aside></section></>;
-}
 function WorkerRegister({ store }: { store: Store }) {
   return <><PageIntro kicker="SEKAYIWORKERS · GET DISCOVERED" color="orange-intro" title={<>Your skills.<br/><em>More within reach.</em></>} detail="Build a sample service-provider profile to see how customers could find your work."/><FormPanel title="Create a provider profile" intro="This stays on this device only. No public profile is created." onSubmit={e => { e.preventDefault(); const data = Object.fromEntries(new FormData(e.currentTarget).entries()); localStorage.setItem('sekayi-providerProfile', JSON.stringify(data)); store.notify('Your fictional provider profile has been saved on this device.'); }} submit="Preview my profile"><div className="form-grid"><Field name="provider-name" label="Name for your profile" placeholder="e.g. Tawanda M." required/><Field name="provider-phone" label="Phone number" placeholder="+263 77 000 0000" required/><label className="form-field"><span>Service category</span><select name="service-category" required defaultValue=""><option value="" disabled>Choose a service</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label><label className="form-field"><span>Base location</span><select name="base-location" required defaultValue="Harare"><option>Harare</option><option>Chitungwiza</option><option>Bulawayo</option><option>Mutare</option><option>Gweru</option></select></label><Field name="provider-skills" label="Skills (comma separated)" placeholder="e.g. wiring, lighting, repairs"/><Field name="provider-rate" label="Typical rate" placeholder="e.g. From $15 / visit"/></div><label className="check-row"><input type="checkbox" required/><span>I understand this is a local-only prototype profile, not a live listing.</span></label></FormPanel><div className="demo-disclaimer"><ShieldCheck size={17}/><span>All worker profiles and verification indicators in this prototype are fictional demonstrations.</span></div></>;
-}
-function RequestPage({ store }: { store: Store }) {
-  const [submitted, setSubmitted] = useState(store.requestSent);
-  const [selectedQuote, setSelectedQuote] = useState(() => localStorage.getItem('sekayi-selectedQuote') || '');
-  const selectQuote = (quoteId: string) => {
-    setSelectedQuote(quoteId);
-    localStorage.setItem('sekayi-selectedQuote', quoteId);
-  };
-  return <>
-    <PageIntro kicker="SEKAYIWORKERS · SERVICE REQUEST" color="orange-intro" title={<>Tell us what<br/><em>needs doing.</em></>} detail="A few details help match a request with the right local skills. This is a simulated demo journey."/>
-    {submitted ? (
-      <section className="success-panel">
-        <span className="success-icon"><CheckCircle2 size={27}/></span>
-        <Eyebrow>REQUEST RECEIVED · DEMO</Eyebrow>
-        <h2>Your request is in good hands.</h2>
-        <p>Compare these fictional estimates, choose one, then continue to the booking demonstration.</p>
-        {sampleQuotes.map((quote, index) => (
-          <button
-            type="button"
-            key={quote.id}
-            className={`quote-preview quote-choice${selectedQuote === quote.id ? ' selected' : ''}`}
-            aria-pressed={selectedQuote === quote.id}
-            onClick={() => selectQuote(quote.id)}
-          >
-            <span className="quote-provider"><span className={`quote-avatar${index ? ' alt' : ''}`}>{quote.initials}</span><span><strong>{quote.name}</strong><small>{quote.service}</small></span></span>
-            <span className="quote-amount">${quote.amount} <small>estimate</small></span>
-          </button>
-        ))}
-        <p className="quote-note">Sample quotes only · no provider has been contacted or booked.</p>
-        {selectedQuote
-          ? <ButtonLink href="/workers/booking">Review demo booking</ButtonLink>
-          : <p className="quote-note">Select an estimate to continue to the booking demo.</p>}
-        <ButtonLink href="/workers/services" secondary>Browse more providers</ButtonLink>
-        <button type="button" className="link-back" onClick={() => { setSubmitted(false); store.setRequestSent(false); store.clearBooking(); localStorage.removeItem('sekayi-selectedQuote'); }}>Start another request</button>
-      </section>
-    ) : (
-      <FormPanel
-        title="Request a service"
-        intro="No account required to explore. Details are stored only in this browser."
-        onSubmit={e => {
-          e.preventDefault();
-          const data = Object.fromEntries(new FormData(e.currentTarget).entries());
-          localStorage.removeItem('sekayi-selectedQuote');
-          store.clearBooking();
-          localStorage.setItem('sekayi-serviceRequest', JSON.stringify(data));
-          setSubmitted(true);
-          store.setRequestSent(true);
-          store.notify('Your demo request was created.');
-        }}
-        submit="See sample quotes"
-      >
-        <div className="form-grid">
-          <Field label="Your name" placeholder="e.g. Rudo M." name="customer-name" required/>
-          <Field label="Phone number" placeholder="+263 77 000 0000" name="customer-phone" required/>
-          <label className="form-field"><span>What do you need?</span><select name="category" defaultValue="" required><option value="" disabled>Select a service</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
-          <label className="form-field"><span>Where are you?</span><select name="location" defaultValue="Harare" required><option>Harare</option><option>Glen Norah</option><option>Waterfalls</option><option>Borrowdale</option><option>Chitungwiza</option><option>Bulawayo</option><option>Mutare</option></select></label>
-          <label className="form-field full"><span>Describe the job</span><textarea name="description" placeholder="A few details about what needs doing…" minLength={8} required/></label>
-          <label className="form-field"><span>When works for you?</span><select name="timing"><option>As soon as possible</option><option>Within a week</option><option>I'm flexible</option></select></label>
-        </div>
-      </FormPanel>
-    )}
-  </>;
-}
-function BookingDemo({ store }: { store: Store }) {
-  const selectedQuoteId = localStorage.getItem('sekayi-selectedQuote') || '';
-  const quote = sampleQuotes.find(item => item.id === selectedQuoteId);
-  const [confirmed, setConfirmed] = useState<DemoBooking | null>(() => store.booking?.quoteId === selectedQuoteId ? store.booking : null);
-  const [, setLocation] = useLocation();
-  if (!quote) {
-    return <><PageIntro kicker="SEKAYIWORKERS · BOOKING DEMO" color="orange-intro" title={<>A local service,<br/><em>one clear next step.</em></>} detail="Choose a sample estimate before viewing the booking demonstration."/><Empty title="Choose an estimate first" copy="Submit a service request and select one of the sample quotes to continue." onReset={() => setLocation('/workers/request')}/></>;
-  }
-  if (confirmed) {
-    return <><PageIntro kicker="SEKAYIWORKERS · BOOKING DEMO" color="orange-intro" title={<>A plan is taking<br/><em>shape.</em></>} detail="This local-only confirmation demonstrates how a service booking could look."/><section className="success-panel"><span className="success-icon"><CheckCircle2 size={27}/></span><Eyebrow>BOOKING CONFIRMED · DEMO</Eyebrow><h2>{quote.name} is your selected provider.</h2><p>{confirmed.customerName} · {confirmed.date} · {confirmed.time}</p><div className="quote-preview"><span className="quote-provider"><span className="quote-avatar">{quote.initials}</span><span><strong>{quote.name}</strong><small>{quote.service}</small></span></span><span className="quote-amount">${quote.amount} <small>estimate</small></span></div><p className="quote-note">No real provider was contacted and no booking was made. This confirmation is stored only in this browser.</p><ButtonLink href="/workers/services">Back to services</ButtonLink></section></>;
-  }
-  return <><PageIntro kicker="SEKAYIWORKERS · BOOKING DEMO" color="orange-intro" title={<>Make a plan<br/><em>that works.</em></>} detail="Review your chosen sample estimate and try the local booking flow. Nothing is sent to a real provider."/><section className="success-panel booking-panel"><div className="quote-preview"><span className="quote-provider"><span className="quote-avatar">{quote.initials}</span><span><strong>{quote.name}</strong><small>{quote.service}</small></span></span><span className="quote-amount">${quote.amount} <small>estimate</small></span></div><FormPanel title="Choose a time" intro="The details below stay in this browser." onSubmit={e => { e.preventDefault(); const values = new FormData(e.currentTarget); const next = { quoteId: quote.id, customerName: String(values.get('customer-name')), date: String(values.get('date')), time: String(values.get('time')), notes: String(values.get('notes') || '') }; store.saveBooking(next); setConfirmed(next); }} submit="Confirm demo booking"><div className="form-grid"><Field name="customer-name" label="Your name" placeholder="e.g. Rudo M." required/><Field name="date" label="Preferred date" placeholder="" type="date" required/><label className="form-field"><span>Preferred time</span><select name="time" defaultValue="Morning"><option>Morning</option><option>Afternoon</option><option>Evening</option></select></label><label className="form-field full"><span>Anything the provider should know?</span><textarea name="notes" placeholder="Optional details…"/></label></div></FormPanel><button type="button" className="link-back" onClick={() => setLocation('/workers/request')}>Choose a different estimate</button></section></>;
-}
-function WorkerDashboard({ store }: { store: Store }) {
-  return <><PageIntro kicker="SEKAYIWORKERS · PROVIDER SPACE" color="orange-intro" title={<>Your work,<br/><em>all together.</em></>} detail={store.user ? `Welcome, ${store.user.name.split(' ')[0]}. Here's your local demonstration workspace.` : 'A sample dashboard showing how providers could manage requests and bookings.'}/>{store.user ? <div className="dashboard-welcome"><span className="welcome-avatar">{store.user.name.slice(0,1)}</span><div><strong>{store.user.name}</strong><small>Demo account · {store.user.roles.join(', ') || 'Sekayi member'}</small></div><Link href="/account">Account settings <ArrowRight size={15}/></Link></div> : <div className="account-prompt"><p>Sign in with your local demo account to personalise this workspace.</p><ButtonLink href="/login">Sign in</ButtonLink></div>}<div className="dash-metrics"><div><span>Profile views</span><strong>27</strong><small>Sample activity this month</small></div><div><span>New requests</span><strong>3</strong><small>2 waiting for your reply</small></div><div><span>Bookings</span><strong>4</strong><small>Fictional demo records</small></div></div><div className="dashboard-list"><div className="catalog-heading"><div><Eyebrow>YOUR DEMONSTRATION INBOX</Eyebrow><h2>Service requests</h2></div><ButtonLink href="/workers/request" secondary>Create request</ButtonLink></div>{[['Replace a faulty kitchen tap', 'Plumbing · Glen Norah', 'Today · Awaiting quote'], ['Fix two hallway light fittings', 'Electrical · Avondale', 'Yesterday · 2 quotes'], ['Trim front garden hedge', 'Gardening · Chitungwiza', 'Mon · Booking demo']].map((r, i) => <div className="dash-row" key={r[0]}><span className={`row-icon row-${i}`}><Wrench size={17}/></span><div><strong>{r[0]}</strong><small>{r[1]}</small></div><span className="request-status">{r[2]}</span><button aria-label="View request" onClick={() => store.notify('Request details are part of the local dashboard demo.')}><ChevronRight size={17}/></button></div>)}</div><div className="demo-disclaimer"><CircleHelp size={17}/><span>Counts, requests, and booking statuses are fictional examples — no real booking is made.</span></div></>;
 }
 function EmploymentPage({ store }: { store: Store }) {
   const [search, setSearch] = useState(''); const [category, setCategory] = useState('All categories'); const [location, setLocation] = useState('All Zimbabwe');
@@ -256,17 +124,8 @@ function AccountPage({ store }: { store: Store }) {
 function AuthPage({ store, register = false }: { store: Store; register?: boolean }) {
   const [, setLocation] = useLocation(); const [selected, setSelected] = useState<string[]>(register ? ['Buyer'] : []);
   const toggle = (role: string) => setSelected(current => current.includes(role) ? current.filter(r => r !== role) : [...current, role]);
-  const submit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const form = new FormData(e.currentTarget); store.signIn(String(form.get('name') || 'Sekayi member'), String(form.get('email')), String(form.get('phone') || ''), selected.length ? selected : ['Buyer']); setLocation('/account'); };
-  return <><div className="auth-layout"><div className="auth-art"><Brand/><Eyebrow>ONE SEKAYI ACCOUNT</Eyebrow><h1>{register ? <>A little closer<br/>to <em>everything.</em></> : <>Welcome back<br/>to <em>Sekayi.</em></>}</h1><p>{register ? 'Your local life, work and discoveries start right here.' : 'Your familiar place across all things local.'}</p><div className="auth-art-shape"><div/><span>Simple<br/>Local<br/>Trusted</span></div><small>Demonstration authentication · Not production security</small></div><form className="auth-form" onSubmit={submit}><Link href="/" className="back-link"><ArrowLeft size={15}/>Back to Sekayi home</Link><Eyebrow>{register ? 'CREATE AN ACCOUNT' : 'SIGN IN'}</Eyebrow><h2>{register ? 'Join Sekayi' : 'Good to see you.'}</h2><p>{register ? 'One account. Choose every role that fits you.' : 'Use any email and password to explore the local demo.'}</p>{register && <Field label="Your name" placeholder="e.g. Rudo Moyo" name="name" required/>}<Field label="Email address" placeholder="you@example.com" name="email" type="email" required/><Field label="Password" placeholder="At least 6 characters" name="password" type="password" minLength={6} required/>{register && <><Field label="Phone (optional)" placeholder="+263 77 000 0000" name="phone"/><div className="role-select-label"><span>Your roles <small>Choose all that apply</small></span></div><div className="role-select-grid">{roles.map(role => <button type="button" key={role} onClick={() => toggle(role)} className={selected.includes(role) ? 'selected' : ''}>{selected.includes(role) && <Check size={14}/>} {role}</button>)}</div></>}<button className="button full-button auth-submit">{register ? 'Create my demo account' : 'Sign in to Sekayi'}<ArrowRight size={16}/></button><div className="auth-toggle">{register ? 'Already part of Sekayi?' : 'New to Sekayi?'} <Link href={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></div><div className="auth-warning"><ShieldCheck size={16}/><span>Demo only. No credentials leave this browser, and no real authentication is performed.</span></div></form></div></>;
-}
-function Field({ label, placeholder, type = 'text', name, id, required = false, minLength }: { label: string; placeholder: string; type?: string; name?: string; id?: string; required?: boolean; minLength?: number }) {
-  return <label className="form-field"><span>{label}</span><input id={id} name={name} type={type} placeholder={placeholder} required={required} minLength={minLength}/></label>;
-}
-function FormPanel({ title, intro, children, submit, onSubmit }: { title: string; intro: string; children: ReactNode; submit: string; onSubmit: (e: FormEvent<HTMLFormElement>) => void }) {
-  return <form className="form-panel" onSubmit={onSubmit}><div className="form-panel-heading"><div><Eyebrow>DEMONSTRATION FORM</Eyebrow><h2>{title}</h2><p>{intro}</p></div><span className="form-panel-icon"><CheckCircle2 size={21}/></span></div>{children}<button className="button form-submit">{submit}<ArrowRight size={16}/></button></form>;
-}
-function Empty({ title, copy, onReset }: { title: string; copy: string; onReset: () => void }) {
-  return <div className="empty-state"><span><Search size={21}/></span><h3>{title}</h3><p>{copy}</p><button onClick={onReset}>Show everything <ArrowRight size={15}/></button></div>;
+  const submit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const form = new FormData(e.currentTarget); store.signIn(String(form.get('name') || 'Sekayi member'), String(form.get('email')), String(form.get('phone') || ''), selected.length ? selected : ['Buyer']); setLocation('/'); };
+  return <><div className="auth-layout"><div className="auth-art"><SekayiBrand/><Eyebrow>ONE SEKAYI ACCOUNT</Eyebrow><h1>{register ? <>A little closer<br/>to <em>everything.</em></> : <>Welcome back<br/>to <em>Sekayi.</em></>}</h1><p>{register ? 'Your local life, work and discoveries start right here.' : 'Your familiar place across all things local.'}</p><div className="auth-art-shape"><div/><span>Simple<br/>Local<br/>Trusted</span></div><small>Demonstration authentication · Not production security</small></div><form className="auth-form" onSubmit={submit}><Link href="/" className="back-link"><ArrowLeft size={15}/>Back to Sekayi home</Link><Eyebrow>{register ? 'CREATE AN ACCOUNT' : 'SIGN IN'}</Eyebrow><h2>{register ? 'Join Sekayi' : 'Good to see you.'}</h2><p>{register ? 'One account. Choose every role that fits you.' : 'Use any email and password to explore the local demo.'}</p>{register && <Field label="Your name" placeholder="e.g. Rudo Moyo" name="name" required/>}<Field label="Email address" placeholder="you@example.com" name="email" type="email" required/><Field label="Password" placeholder="At least 6 characters" name="password" type="password" minLength={6} required/>{register && <><Field label="Phone (optional)" placeholder="+263 77 000 0000" name="phone"/><div className="role-select-label"><span>Your roles <small>Choose all that apply</small></span></div><div className="role-select-grid">{roles.map(role => <button type="button" key={role} onClick={() => toggle(role)} className={selected.includes(role) ? 'selected' : ''}>{selected.includes(role) && <Check size={14}/>} {role}</button>)}</div></>}<button className="button full-button auth-submit">{register ? 'Create my demo account' : 'Sign in to Sekayi'}<ArrowRight size={16}/></button><div className="auth-toggle">{register ? 'Already part of Sekayi?' : 'New to Sekayi?'} <Link href={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></div><div className="auth-warning"><ShieldCheck size={16}/><span>Demo only. No credentials leave this browser, and no real authentication is performed.</span></div></form></div></>;
 }
 function NotFound() { return <div className="not-found"><Eyebrow>NOT THIS WAY</Eyebrow><h1>We can't find<br/><em>that page.</em></h1><p>Let's get you back to the Sekayi home.</p><ButtonLink href="/">Back to Sekayi home</ButtonLink></div>; }
 function AppRoutes({ store }: { store: Store }) {
@@ -274,12 +133,12 @@ function AppRoutes({ store }: { store: Store }) {
     <Route path="/" component={() => <HomePage store={store}/>}/>
     <Route path="/market" component={() => <MarketPage store={store}/>}/>
     <Route path="/market/:id" component={() => <ProductDetail store={store}/>}/>
-    <Route path="/workers/services" component={WorkersPage}/>
-    <Route path="/workers/services/:id" component={() => <WorkerDetail store={store}/>}/>
+    <Route path="/workers/services" component={WorkerDirectoryPage}/>
+    <Route path="/workers/services/:id" component={() => <WorkerProfileDetailPage store={store}/>}/>
     <Route path="/workers/register" component={() => <WorkerRegister store={store}/>}/>
-    <Route path="/workers/request" component={() => <RequestPage store={store}/>}/>
-    <Route path="/workers/booking" component={() => <BookingDemo store={store}/>}/>
-    <Route path="/workers/dashboard" component={() => <WorkerDashboard store={store}/>}/>
+    <Route path="/workers/request" component={() => <WorkerRequestPage store={store}/>}/>
+    <Route path="/workers/booking" component={() => <WorkerBookingPage store={store}/>}/>
+    <Route path="/workers/dashboard" component={() => <WorkerProviderDashboardPage store={store}/>}/>
     <Route path="/employment" component={() => <EmploymentPage store={store}/>}/>
     <Route path="/employment/register" component={() => <EmploymentRegister store={store}/>}/>
     <Route path="/employment/dashboard" component={() => <EmploymentDashboard store={store}/>}/>
@@ -293,6 +152,6 @@ function AppRoutes({ store }: { store: Store }) {
 }
 function App() {
   const store = useDemoStore();
-  return <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Layout store={store}><AppRoutes store={store}/></Layout></WouterRouter>;
+  return <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><SekayiLayout store={store}><AppRoutes store={store}/></SekayiLayout></WouterRouter>;
 }
 export default App;
