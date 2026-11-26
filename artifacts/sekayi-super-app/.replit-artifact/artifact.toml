@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/sekayi-super-app/"
+title = "Sekayi Super-App Prototype"
+description = "A self-contained visual prototype for the Sekayi digital ecosystem, bringing marketplace shopping, local services, employment discovery, and a simulated shared account into one mobile-first application."
+version = "1.0.0"
+id = "artifacts/sekayi-super-app"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/sekayi-super-app/" ]
+localPort = 24234
+
+[services.development]
+run = "pnpm --filter @workspace/sekayi-super-app run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sekayi-super-app", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/sekayi-super-app/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24234"
+BASE_PATH = "/sekayi-super-app/"
