@@ -1,0 +1,191 @@
+import {
+  ArrowLeft,
+  MapPin,
+  BriefcaseBusiness,
+  Clock3,
+  Building2,
+  UserRound,
+} from "lucide-react";
+import VerificationBadge from "./VerificationBadge.jsx";
+
+function supplied(value) {
+  return value || "Not supplied";
+}
+
+export default function ProviderProfile({ provider, preview = false, onBack }) {
+  const skills = Array.isArray(provider.skills) ? provider.skills : [];
+  const areas = Array.isArray(provider.serviceAreas)
+    ? provider.serviceAreas
+    : [];
+  const modes = Array.isArray(provider.deliveryModes)
+    ? provider.deliveryModes
+    : [];
+  const qualifications = Array.isArray(provider.qualifications)
+    ? provider.qualifications
+    : [];
+
+  return (
+    <section
+      className="workers-profile-view"
+      aria-labelledby="workers-profile-title"
+    >
+      <div className="workers-profile-toolbar">
+        <button
+          className="workers-back-button"
+          data-testid="button-back-to-provider-directory"
+          type="button"
+          onClick={onBack}
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Back to directory
+        </button>
+        {preview && (
+          <span className="workers-preview-label">
+            Generic profile layout preview
+          </span>
+        )}
+      </div>
+      <div className="workers-profile-hero">
+        <div className="workers-profile-identity">
+          <span className="workers-profile-avatar" aria-hidden="true">
+            {provider.identity?.image ? (
+              <img src={provider.identity.image} alt="" />
+            ) : (
+              <UserRound size={32} aria-hidden="true" />
+            )}
+          </span>
+          <div>
+            <p className="workers-profile-kicker">
+              {supplied(provider.providerType)}
+            </p>
+            <h2 id="workers-profile-title">
+              {supplied(provider.identity?.name)}
+            </h2>
+            <p className="workers-profile-location">
+              <MapPin size={16} aria-hidden="true" />
+              {supplied(provider.generalLocation)}
+            </p>
+          </div>
+        </div>
+        {provider.verificationStatus && (
+          <VerificationBadge status={provider.verificationStatus} compact />
+        )}
+      </div>
+
+      <div className="workers-profile-grid">
+        <div className="workers-profile-main-column">
+          <section className="workers-profile-section">
+            <p className="workers-profile-kicker">Introduction</p>
+            <h3>About this provider</h3>
+            <p>{supplied(provider.introduction)}</p>
+          </section>
+          <section className="workers-profile-section">
+            <p className="workers-profile-kicker">What they do</p>
+            <h3>Skills & services</h3>
+            {skills.length ? (
+              <ul className="workers-profile-skills">
+                {skills.map((skill, index) => (
+                  <li
+                    key={`${skill.categoryId || "skill"}-${skill.serviceName || index}`}
+                  >
+                    <strong>
+                      {supplied(skill.serviceName || skill.categoryName)}
+                    </strong>
+                    <span>{supplied(skill.categoryName)}</span>
+                    {skill.subcategory && <small>{skill.subcategory}</small>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="workers-profile-not-supplied">
+                Skills and services not supplied.
+              </p>
+            )}
+          </section>
+          <section className="workers-profile-section">
+            <p className="workers-profile-kicker">Coverage</p>
+            <h3>Service areas</h3>
+            <dl className="workers-profile-facts">
+              <div>
+                <dt>Primary location</dt>
+                <dd>{supplied(provider.primaryLocation)}</dd>
+              </div>
+              <div>
+                <dt>Additional areas</dt>
+                <dd>{areas.length ? areas.join(", ") : "Not supplied"}</dd>
+              </div>
+              <div>
+                <dt>Service delivery</dt>
+                <dd>{modes.length ? modes.join(", ") : "Not supplied"}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+        <aside className="workers-profile-side-column">
+          <section className="workers-profile-section workers-profile-information">
+            <p className="workers-profile-kicker">Professional information</p>
+            <h3>Experience & details</h3>
+            <p>
+              <BriefcaseBusiness size={16} aria-hidden="true" />{" "}
+              {provider.experience
+                ? `${provider.experience} years’ experience`
+                : "Experience not supplied"}
+            </p>
+            <p>
+              <Building2 size={16} aria-hidden="true" />{" "}
+              {supplied(provider.businessInformation)}
+            </p>
+            <p>
+              <Clock3 size={16} aria-hidden="true" />{" "}
+              {supplied(provider.availability)}
+            </p>
+            <div className="workers-qualification-list">
+              <strong>Qualifications</strong>
+              {qualifications.length ? (
+                <ul>
+                  {qualifications.map((item, index) => (
+                    <li key={`${item}-${index}`}>{item}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Not supplied</p>
+              )}
+            </div>
+          </section>
+          <VerificationBadge status={provider.verificationStatus} />
+          <section className="workers-profile-actions">
+            <p className="workers-profile-kicker">Future actions</p>
+            <h3>Connect with a provider</h3>
+            <p>
+              These actions are planned for a later stage and are not available
+              in this preview.
+            </p>
+            <button
+              data-testid="button-request-service-placeholder"
+              type="button"
+              disabled
+            >
+              Request a Service <span>Coming later</span>
+            </button>
+            <button
+              data-testid="button-request-quotation-placeholder"
+              type="button"
+              disabled
+            >
+              Request a Quotation <span>Coming later</span>
+            </button>
+            <button
+              data-testid="button-contact-provider-placeholder"
+              type="button"
+              disabled
+            >
+              Contact Provider <span>Coming later</span>
+            </button>
+            <small>
+              No request, message or contact details are collected here.
+            </small>
+          </section>
+        </aside>
+      </div>
+    </section>
+  );
+}

@@ -1,86 +1,279 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import WorkersApp from '../src/modules/workers/WorkersApp.jsx'
-import { SERVICE_CATEGORIES } from '../src/modules/workers/serviceCategories.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import WorkersApp from "../src/modules/workers/WorkersApp.jsx";
+import { SERVICE_CATEGORIES } from "../src/modules/workers/serviceCategories.js";
+import ProviderCard from "../src/modules/workers/ProviderCard.jsx";
+import ProviderProfile from "../src/modules/workers/ProviderProfile.jsx";
+import {
+  PROFILE_PREVIEW,
+  providerMatches,
+} from "../src/modules/workers/providerData.js";
 
 beforeEach(() => {
-  localStorage.clear()
-  document.documentElement.removeAttribute('data-theme')
-  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
-})
+  localStorage.clear();
+  document.documentElement.removeAttribute("data-theme");
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: false })),
+  );
+});
 
 afterEach(() => {
-  cleanup()
-  document.documentElement.removeAttribute('data-theme')
-  vi.unstubAllGlobals()
-})
+  cleanup();
+  document.documentElement.removeAttribute("data-theme");
+  vi.unstubAllGlobals();
+});
 
-describe('SekayiWorkers initial shell', () => {
-  it('shows Sekayi branding and the Harare services discovery page', () => {
-    render(<WorkersApp />)
+describe("SekayiWorkers initial shell", () => {
+  it("shows Sekayi branding and the Harare services discovery page", () => {
+    render(<WorkersApp />);
 
-    expect(screen.getByRole('img', { name: 'Sekayi' })).toBeTruthy()
-    expect(screen.getByText('Simple • Local • Trusted')).toBeTruthy()
-    expect(screen.getByText('Work • Skills • Opportunities')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Find local services in Harare' })).toBeTruthy()
-    expect(screen.getByRole('combobox', { name: 'Service area' }).value).toBe('Harare')
-    expect(screen.getByText(/Provider listings aren’t connected yet/)).toBeTruthy()
-    expect(screen.getByText(/does not show provider names, ratings, reviews or availability/)).toBeTruthy()
-  })
+    expect(screen.getByRole("img", { name: "Sekayi" })).toBeTruthy();
+    expect(screen.getByText("Simple • Local • Trusted")).toBeTruthy();
+    expect(screen.getByText("Work • Skills • Opportunities")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Find local services in Harare" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Service area" }).value).toBe(
+      "Harare",
+    );
+    expect(screen.getByRole("status", { name: "" }).textContent).toMatch(
+      /No provider listings yet/,
+    );
+    expect(
+      screen.getByText(
+        /No names, ratings, reviews, prices or availability are being inferred/,
+      ),
+    ).toBeTruthy();
+  });
 
-  it('renders the 12 approved categories in PRD order and supports multi-skill profiles in the directory plan', () => {
-    render(<WorkersApp />)
+  it("renders the 12 approved categories in PRD order and supports multi-skill profiles in the directory plan", () => {
+    render(<WorkersApp />);
 
-    const categoryButtons = screen.getByRole('group', { name: 'Approved service categories' }).querySelectorAll('button')
-    expect(Array.from(categoryButtons, (button) => button.querySelector('.workers-category-name').textContent))
-      .toEqual(SERVICE_CATEGORIES.map((category) => category.name))
-    expect(SERVICE_CATEGORIES.every((category) => Array.isArray(category.subcategories))).toBe(true)
-    expect(screen.getByText(/multiple skills and service areas/i)).toBeTruthy()
-  })
+    const categoryButtons = screen
+      .getByRole("group", { name: "Approved service categories" })
+      .querySelectorAll("button");
+    expect(
+      Array.from(
+        categoryButtons,
+        (button) => button.querySelector(".workers-category-name").textContent,
+      ),
+    ).toEqual(SERVICE_CATEGORIES.map((category) => category.name));
+    expect(
+      SERVICE_CATEGORIES.every((category) =>
+        Array.isArray(category.subcategories),
+      ),
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: /Preview profile layout/ }),
+    ).toBeTruthy();
+  });
 
-  it('filters approved category names without implying that provider search is live', async () => {
-    const user = userEvent.setup()
-    render(<WorkersApp />)
+  it("filters providers by the selected category while keeping the approved category list intact", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
 
-    await user.type(screen.getByRole('searchbox', { name: 'Search service categories' }), 'plumbing')
-    await user.click(screen.getByRole('button', { name: 'Search', exact: true }))
+    await user.click(
+      screen.getByRole("button", { name: /Plumbing & Water Systems/ }),
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Plumbing & Water Systems providers",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        /There are no provider records to show for Plumbing & Water Systems in Harare/,
+      ),
+    ).toBeTruthy();
+  });
 
-    expect(screen.getByRole('button', { name: /Plumbing & Water Systems/ })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Building & Construction/ })).toBeNull()
-    expect(screen.getByText(/no live provider records/i)).toBeTruthy()
+  it("searches provider or service terms, shows honest empty results and supports reset", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
 
-    await user.click(screen.getByRole('button', { name: /Plumbing & Water Systems/ }))
-    expect(screen.getByRole('heading', { name: 'Plumbing & Water Systems' })).toBeTruthy()
-  })
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search providers or services" }),
+      "unlisted skill",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Search", exact: true }),
+    );
 
-  it('shows a clear message when no approved category matches the search', async () => {
-    const user = userEvent.setup()
-    render(<WorkersApp />)
+    expect(screen.getByText("Search: “unlisted skill”")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "" }).textContent).toMatch(
+      /No provider listings yet/,
+    );
+    await user.click(screen.getByRole("button", { name: /Reset filters/ }));
+    expect(screen.queryByText("Search: “unlisted skill”")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Service area" }).value).toBe(
+      "Harare",
+    );
+  });
 
-    await user.type(screen.getByRole('searchbox', { name: 'Search service categories' }), 'unlisted skill')
-    await user.click(screen.getByRole('button', { name: 'Search', exact: true }))
+  it("opens a generic profile layout without representing a provider account", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
+    await user.click(
+      screen.getByRole("button", { name: "Preview profile layout" }),
+    );
+    expect(screen.getByText("Generic profile layout preview")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Not supplied" })).toBeTruthy();
+    expect(screen.getByText("Skills and services not supplied.")).toBeTruthy();
+    expect(screen.getByText(/No verification status supplied/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /No request, message or contact details are collected here/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Request a Service/ }).disabled,
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: /Request a Quotation/ }).disabled,
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: /Contact Provider/ }).disabled,
+    ).toBe(true);
+    await user.click(screen.getByRole("button", { name: /Back to directory/ }));
+    expect(
+      screen.getByRole("heading", { name: "Service providers" }),
+    ).toBeTruthy();
+  });
 
-    expect(screen.getByText(/No approved service category matches/)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Clear search' }))
-    expect(screen.getByText('12 categories')).toBeTruthy()
-  })
+  it("matches multiple skills across categories and location areas", () => {
+    const record = {
+      identity: { name: "Test fixture only" },
+      introduction: "Fixture introduction",
+      primaryLocation: "Harare",
+      serviceAreas: ["Chitungwiza"],
+      skills: [
+        {
+          categoryId: SERVICE_CATEGORIES[0].id,
+          categoryName: SERVICE_CATEGORIES[0].name,
+          serviceName: "Blockwork",
+        },
+        {
+          categoryId: SERVICE_CATEGORIES[2].id,
+          categoryName: SERVICE_CATEGORIES[2].name,
+          serviceName: "Pipe repairs",
+          subcategory: "Emergency call-outs",
+        },
+      ],
+    };
+    expect(
+      providerMatches(record, {
+        search: "pipe",
+        categoryId: SERVICE_CATEGORIES[2].id,
+        location: "Harare",
+      }),
+    ).toBe(true);
+    expect(
+      providerMatches(record, {
+        search: "emergency",
+        categoryId: SERVICE_CATEGORIES[0].id,
+        location: "Harare",
+      }),
+    ).toBe(false);
+  });
 
-  it('provides clear Market return links and preserves the shared theme preference', async () => {
-    const user = userEvent.setup()
-    render(<WorkersApp />)
+  it("renders data-driven multi-skill profiles and only the supplied verification level", () => {
+    const record = {
+      ...PROFILE_PREVIEW,
+      providerType: "Individual professional",
+      identity: { name: "Test fixture only", image: null },
+      introduction: "Fixture description.",
+      generalLocation: "Harare",
+      primaryLocation: "Harare",
+      skills: [
+        {
+          categoryId: SERVICE_CATEGORIES[0].id,
+          categoryName: SERVICE_CATEGORIES[0].name,
+          serviceName: "Blockwork",
+        },
+        {
+          categoryId: SERVICE_CATEGORIES[2].id,
+          categoryName: SERVICE_CATEGORIES[2].name,
+          serviceName: "Pipe repairs",
+          subcategory: "Water line repair",
+        },
+      ],
+      serviceAreas: ["Chitungwiza", "Norton"],
+      deliveryModes: ["Travels to customers"],
+      experience: 6,
+      qualifications: ["Trade certificate"],
+      businessInformation: "Fixture business details",
+      availability: "Availability fixture",
+      verificationStatus: "identity-verified",
+    };
+    render(<ProviderProfile provider={record} />);
+    expect(
+      screen.getByRole("heading", { name: "Test fixture only" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Blockwork")).toBeTruthy();
+    expect(screen.getByText("Pipe repairs")).toBeTruthy();
+    expect(screen.getByText("Water line repair")).toBeTruthy();
+    expect(screen.getByText("Chitungwiza, Norton")).toBeTruthy();
+    expect(screen.getAllByText("Identity Verified")).toHaveLength(2);
+    expect(screen.getAllByText("Completed")).toHaveLength(1);
+    expect(screen.getAllByText("Status not supplied")).toHaveLength(2);
+    expect(
+      screen.getByText(
+        /Identity verification does not guarantee service quality/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Request a Service/ }).disabled,
+    ).toBe(true);
+  });
 
-    const returnLinks = screen.getAllByRole('link', { name: 'Return to SekayiMarket' })
-    expect(returnLinks).toHaveLength(2)
-    expect(returnLinks.map((link) => link.getAttribute('href'))).toEqual(['/', '/'])
+  it("provider cards display supplied data and do not invent metrics", () => {
+    const record = {
+      id: "fixture",
+      providerType: "Business",
+      identity: { name: "Fixture listing", image: null },
+      introduction: "Only used by this test.",
+      skills: [
+        {
+          categoryId: SERVICE_CATEGORIES[0].id,
+          categoryName: SERVICE_CATEGORIES[0].name,
+          serviceName: "Masonry",
+        },
+      ],
+      generalLocation: "Harare",
+      serviceAreas: ["Norton"],
+      verificationStatus: null,
+    };
+    render(<ProviderCard provider={record} />);
+    expect(screen.getByText("Fixture listing")).toBeTruthy();
+    expect(screen.getByText("Masonry")).toBeTruthy();
+    expect(screen.getByText("Service coverage: Norton")).toBeTruthy();
+    expect(screen.queryByText(/rating|reviews|price|jobs/i)).toBeNull();
+  });
 
-    const themeToggle = screen.getByRole('button', { name: 'Switch to dark mode' })
-    await user.click(themeToggle)
+  it("provides clear Market return links and preserves the shared theme preference", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
+
+    const returnLinks = screen.getAllByRole("link", {
+      name: "Return to SekayiMarket",
+    });
+    expect(returnLinks).toHaveLength(2);
+    expect(returnLinks.map((link) => link.getAttribute("href"))).toEqual([
+      "/",
+      "/",
+    ]);
+
+    const themeToggle = screen.getByRole("button", {
+      name: "Switch to dark mode",
+    });
+    await user.click(themeToggle);
 
     await waitFor(() => {
-      expect(document.documentElement.dataset.theme).toBe('dark')
-      expect(localStorage.getItem('sekayiTheme')).toBe('dark')
-    })
-  })
-})
+      expect(document.documentElement.dataset.theme).toBe("dark");
+      expect(localStorage.getItem("sekayiTheme")).toBe("dark");
+    });
+  });
+});
