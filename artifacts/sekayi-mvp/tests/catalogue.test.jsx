@@ -155,6 +155,17 @@ const openHeaderSearch = async (user) => {
 }
 
 describe('catalogue rendered by the real App and API client', () => {
+  it('offers SekayiWorkers from the existing marketplace side menu', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+
+    expect(
+      screen.getByRole('button', { name: 'SekayiWorkers — Work • Skills • Opportunities' }),
+    ).toBeTruthy()
+  })
+
   it('shows the welcome intro once per browsing session and completes it after 3.5 seconds', () => {
     vi.useFakeTimers()
     sessionStorage.removeItem('sekayiWelcomeSeen')

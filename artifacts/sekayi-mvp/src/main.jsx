@@ -1,16 +1,15 @@
 import React, { Suspense, lazy } from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './App.jsx'
 import './index.css'
 
+import { resolveSekayiSurface } from './appRouting.js'
+
+const MarketApp = lazy(() => import('./App.jsx'))
 const AdminAuthApp = lazy(() => import('./AdminAuthApp.jsx'))
+const WorkersApp = lazy(() => import('./modules/workers/WorkersApp.jsx'))
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '')
 const pathname = window.location.pathname
-const isAdminAuthPath = [
-  `${basePath}/admin/`,
-  `${basePath}/sign-in`,
-  `${basePath}/sign-up`,
-].some((prefix) => pathname.startsWith(prefix))
+const activeSurface = resolveSekayiSurface(pathname, basePath)
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -38,9 +37,11 @@ class ErrorBoundary extends React.Component {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
-      {isAdminAuthPath
+      {activeSurface === 'admin-auth'
         ? <Suspense fallback={<p className="admin-auth-loading">Loading administrator access…</p>}><AdminAuthApp /></Suspense>
-        : <App />}
+        : activeSurface === 'workers'
+          ? <Suspense fallback={<p className="workers-loading">Loading SekayiWorkers…</p>}><WorkersApp /></Suspense>
+          : <Suspense fallback={<p className="market-loading">Loading SekayiMarket…</p>}><MarketApp /></Suspense>}
     </ErrorBoundary>
   </React.StrictMode>,
 )

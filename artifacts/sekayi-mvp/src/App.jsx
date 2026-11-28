@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './App.css'
+import { getWorkersHref } from './appRouting.js'
 import { cartItemsFromResponse, marketplaceApi, productImageSrc } from './api.js'
 import {
   clearCheckoutAttempt,
@@ -19,7 +20,7 @@ import WelcomeSplash, { shouldShowWelcomeSplash } from './components/market/Welc
 import {
   Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
   Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
-  Share2, Sun, Trash2, Trees, User, UtensilsCrossed, X, ZoomIn, ZoomOut, ArrowLeft,
+  Share2, Sun, Trash2, Trees, User, UtensilsCrossed, X, ZoomIn, ZoomOut, ArrowLeft, Briefcase,
 } from 'lucide-react'
 
 const PAGE_SIZE = 20
@@ -1214,6 +1215,7 @@ function App() {
     [ShoppingCart, 'My Cart', () => setShowCart(true)],
     [Bike, 'Rider', () => setShowRiderForm(true)],
     [Store, 'Sell on Sekayi', () => setShowSellerForm(true)],
+    [Briefcase, 'SekayiWorkers — Work • Skills • Opportunities', () => window.location.assign(getWorkersHref(import.meta.env.BASE_URL))],
   ]
 
   return (
