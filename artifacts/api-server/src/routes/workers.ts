@@ -1792,6 +1792,7 @@ router.post(
             recipientId: workersRequestRecipients.id,
             requestId: workersServiceRequests.id,
             requestStatus: workersServiceRequests.status,
+            recipientStatus: workersRequestRecipients.status,
             requestTitle: workersServiceRequests.title,
             customerAccountId: workersServiceRequests.customerAccountId,
           })
@@ -1813,6 +1814,9 @@ router.post(
         }
         if (target.requestStatus !== "open" && target.requestStatus !== "quoted") {
           throw new WorkersHttpError(409, "This service request is no longer accepting quotations.");
+        }
+        if (target.recipientStatus === "declined" || target.recipientStatus === "withdrawn") {
+          throw new WorkersHttpError(409, "This provider is no longer eligible to quote on this request.");
         }
 
         const priorQuotes = await tx
@@ -1947,6 +1951,7 @@ router.post(
             quoteId: workersQuotes.id,
             quotePublicId: workersQuotes.publicId,
             quoteStatus: workersQuotes.status,
+            validUntil: workersQuotes.validUntil,
             providerId: workersRequestRecipients.providerId,
             providerOwnerAccountId: workersProviders.ownerAccountId,
           })
@@ -1969,6 +1974,18 @@ router.post(
         }
         if (quoteRow.quoteStatus !== "sent") {
           throw new WorkersHttpError(409, "Only an active quotation can be accepted.");
+        }
+        if (quoteRow.validUntil && quoteRow.validUntil <= new Date()) {
+          await tx
+            .update(workersQuotes)
+            .set({ status: "expired", updatedAt: new Date() })
+            .where(
+              and(
+                eq(workersQuotes.id, quoteRow.quoteId),
+                eq(workersQuotes.status, "sent"),
+              ),
+            );
+          return { expired: true as const };
         }
 
         const allRecipients = await tx
@@ -2030,6 +2047,11 @@ router.post(
 
         return createdBooking;
       });
+
+      if ("expired" in booking) {
+        res.status(409).json({ error: "This quotation has expired." });
+        return;
+      }
 
       res.status(201).json({
         id: booking.publicId,

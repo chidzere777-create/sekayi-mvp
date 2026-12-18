@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import express from "express";
-import { db, workersProviders } from "@workspace/db";
+import { db, workersBookings, workersProviders, workersQuotes } from "@workspace/db";
 import {
   CreateQuoteBody,
   CreateProviderBody,
@@ -99,6 +99,33 @@ function buildApp() {
   });
   app.use(workersRouter);
   return app;
+}
+
+function queryResult(rows: unknown[]) {
+  const query: any = {
+    from() { return query; },
+    innerJoin() { return query; },
+    where() { return query; },
+    orderBy() { return query; },
+    limit: async () => rows,
+    then(resolve: any, reject: any) {
+      return Promise.resolve(rows).then(resolve, reject);
+    },
+  };
+  return query;
+}
+
+function mockWorkersAccountQueries() {
+  let selectCall = 0;
+  const rows = [
+    [{ sessionId: 2, id: 1, publicId: "account-1" }],
+    [{ role: "customer" }],
+    [{ id: 7, ownerAccountId: 1, publicName: "Provider 7" }],
+  ];
+  (db as any).select = vi.fn(() => queryResult(rows[selectCall++] ?? []));
+  (db as any).update = vi.fn(() => ({
+    set: () => ({ where: async () => [] }),
+  }));
 }
 
 afterEach(() => {
@@ -735,5 +762,194 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     const response = await expressRequest(app, "GET", "/workers/providers");
     expect(response.status).toBe(503);
     expect(response.body.error).toMatch(/disabled/i);
+  });
+});
+
+describe("SekayiWorkers quote lifecycle", () => {
+  const requestPublicId = "11111111-1111-4111-8111-111111111111";
+  const quotePublicId = "22222222-2222-4222-8222-222222222222";
+  const headers = {
+    host: "localhost",
+    origin: "http://localhost",
+    cookie: "sekayi_account_session=opaque",
+  };
+
+  it("marks an expired sent quote expired and does not create a booking", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    mockWorkersAccountQueries();
+    const quoteUpdates: Array<{ table: unknown; values: unknown }> = [];
+    const insertedTables: unknown[] = [];
+    const tx = {
+      execute: async () => ({
+        rows: [{ id: 10, customer_account_id: 1, status: "quoted", title: "Solar repair" }],
+      }),
+      select: vi.fn()
+        .mockReturnValueOnce(queryResult([{
+          quoteId: 42,
+          quotePublicId,
+          quoteStatus: "sent",
+          validUntil: new Date("2020-01-01T00:00:00.000Z"),
+          providerId: 7,
+          providerOwnerAccountId: 9,
+        }]))
+        .mockReturnValueOnce(queryResult([{ id: 3 }])),
+      update: (table: unknown) => ({
+        set: (values: unknown) => {
+          quoteUpdates.push({ table, values });
+          return { where: async () => [] };
+        },
+      }),
+      insert: (table: unknown) => {
+        insertedTables.push(table);
+        return {
+          values: () => ({
+            returning: async () => [{
+              publicId: "33333333-3333-4333-8333-333333333333",
+              status: "confirmed",
+            }],
+          }),
+        };
+      },
+    };
+    (db as any).transaction = vi.fn(async (run: (transaction: any) => unknown) => run(tx));
+
+    const response = await expressRequest(
+      buildApp(),
+      "POST",
+      `/workers/service-requests/${requestPublicId}/quotes/${quotePublicId}/accept`,
+      {},
+      headers,
+    );
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/quotation has expired/i);
+    expect(quoteUpdates).toContainEqual({ table: workersQuotes, values: expect.objectContaining({ status: "expired" }) });
+    expect(insertedTables).not.toContain(workersBookings);
+  });
+
+  it("accepts unexpired sent quotes with or without an expiry", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    for (const validUntil of [null, new Date(Date.now() + 60 * 60 * 1000)]) {
+      mockWorkersAccountQueries();
+      const booking = {
+        publicId: "33333333-3333-4333-8333-333333333333",
+        status: "confirmed",
+        scheduledStartAt: null,
+        serviceTimezone: "Africa/Harare",
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      };
+      const insertedTables: unknown[] = [];
+      const tx = {
+        execute: async () => ({
+          rows: [{ id: 10, customer_account_id: 1, status: "quoted", title: "Solar repair" }],
+        }),
+        select: vi.fn()
+          .mockReturnValueOnce(queryResult([{
+            quoteId: 42,
+            quotePublicId,
+            quoteStatus: "sent",
+            validUntil,
+            providerId: 7,
+            providerOwnerAccountId: 9,
+          }]))
+          .mockReturnValueOnce(queryResult([{ id: 3 }])),
+        update: () => ({ set: () => ({ where: async () => [] }) }),
+        insert: (table: unknown) => {
+          insertedTables.push(table);
+          return { values: () => ({ returning: async () => [booking] }) };
+        },
+      };
+      (db as any).transaction = vi.fn(async (run: (transaction: any) => unknown) => run(tx));
+
+      const response = await expressRequest(
+        buildApp(),
+        "POST",
+        `/workers/service-requests/${requestPublicId}/quotes/${quotePublicId}/accept`,
+        {},
+        headers,
+      );
+
+      expect(response.status).toBe(201);
+      expect(response.body.status).toBe("confirmed");
+      expect(insertedTables).toContain(workersBookings);
+    }
+  });
+
+  it("rejects quote submissions for declined or withdrawn recipients", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    for (const recipientStatus of ["declined", "withdrawn"]) {
+      mockWorkersAccountQueries();
+      const insertedTables: unknown[] = [];
+      const tx = {
+        select: () => queryResult([{
+          recipientId: 5,
+          requestId: 10,
+          requestStatus: "quoted",
+          recipientStatus,
+          requestTitle: "Solar repair",
+          customerAccountId: 2,
+        }]),
+        insert: (table: unknown) => {
+          insertedTables.push(table);
+          return { values: () => ({ returning: async () => [] }) };
+        },
+      };
+      (db as any).transaction = vi.fn(async (run: (transaction: any) => unknown) => run(tx));
+
+      const response = await expressRequest(
+        buildApp(),
+        "POST",
+        `/workers/me/provider/requests/${requestPublicId}/quotes`,
+        { summary: "Solar repair service", amount: 50 },
+        headers,
+      );
+
+      expect(response.status).toBe(409);
+      expect(response.body.error).toMatch(/no longer eligible/i);
+      expect(insertedTables).toEqual([]);
+    }
+  });
+
+  it("allows a quote from an invited recipient", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    mockWorkersAccountQueries();
+    const createdQuote = {
+      publicId: quotePublicId,
+      version: 1,
+      summary: "Solar repair service",
+      amount: "50.00",
+      currencyCode: "USD",
+      validUntil: null,
+      status: "sent",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    };
+    const tx = {
+      select: vi.fn()
+        .mockReturnValueOnce(queryResult([{
+          recipientId: 5,
+          requestId: 10,
+          requestStatus: "open",
+          recipientStatus: "invited",
+          requestTitle: "Solar repair",
+          customerAccountId: 2,
+        }]))
+        .mockReturnValueOnce(queryResult([])),
+      update: () => ({ set: () => ({ where: async () => [] }) }),
+      insert: () => ({
+        values: () => ({ returning: async () => [createdQuote] }),
+      }),
+    };
+    (db as any).transaction = vi.fn(async (run: (transaction: any) => unknown) => run(tx));
+
+    const response = await expressRequest(
+      buildApp(),
+      "POST",
+      `/workers/me/provider/requests/${requestPublicId}/quotes`,
+      { summary: "Solar repair service", amount: 50 },
+      headers,
+    );
+
+    expect(response.status).toBe(201);
+    expect(response.body.status).toBe("sent");
   });
 });
