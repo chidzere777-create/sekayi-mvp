@@ -1731,39 +1731,60 @@ router.post(
         return;
       }
 
-      const [target] = await db
-        .select({
-          recipientId: workersRequestRecipients.id,
-          requestStatus: workersServiceRequests.status,
-        })
-        .from(workersRequestRecipients)
-        .innerJoin(
-          workersServiceRequests,
-          eq(workersRequestRecipients.requestId, workersServiceRequests.id),
-        )
-        .where(
-          and(
-            eq(workersServiceRequests.publicId, requestPublicId),
-            eq(workersRequestRecipients.providerId, provider.id),
-          ),
-        )
-        .limit(1);
+      const result = await db.transaction(async (tx) => {
+        const [target] = await tx
+          .select({
+            recipientId: workersRequestRecipients.id,
+            requestId: workersRequestRecipients.requestId,
+          })
+          .from(workersRequestRecipients)
+          .innerJoin(
+            workersServiceRequests,
+            eq(workersRequestRecipients.requestId, workersServiceRequests.id),
+          )
+          .where(
+            and(
+              eq(workersServiceRequests.publicId, requestPublicId),
+              eq(workersRequestRecipients.providerId, provider.id),
+            ),
+          )
+          .limit(1);
 
-      if (!target) {
-        res.status(404).json({ error: "Service request not found." });
-        return;
-      }
-      if (target.requestStatus !== "open" && target.requestStatus !== "quoted") {
-        res.status(409).json({ error: "This service request is already closed or booked." });
-        return;
-      }
+        if (!target) {
+          throw new WorkersHttpError(404, "Service request not found.");
+        }
 
-      await db
-        .update(workersRequestRecipients)
-        .set({ status: "declined", respondedAt: new Date() })
-        .where(eq(workersRequestRecipients.id, target.recipientId));
+        // Serialize declines with quote acceptance on the same request row.
+        const lockedResult = await tx.execute(
+          sql`SELECT status FROM workers_service_requests WHERE id = ${target.requestId} FOR UPDATE`,
+        );
+        const lockedRequest = lockedResult.rows[0] as { status: string } | undefined;
+        if (!lockedRequest) {
+          throw new WorkersHttpError(404, "Service request not found.");
+        }
+        if (lockedRequest.status !== "open" && lockedRequest.status !== "quoted") {
+          throw new WorkersHttpError(409, "This service request is already closed or booked.");
+        }
 
-      res.json({ status: "declined" });
+        await tx
+          .update(workersRequestRecipients)
+          .set({ status: "declined", respondedAt: new Date() })
+          .where(eq(workersRequestRecipients.id, target.recipientId));
+
+        await tx
+          .update(workersQuotes)
+          .set({ status: "withdrawn", updatedAt: new Date() })
+          .where(
+            and(
+              eq(workersQuotes.recipientId, target.recipientId),
+              eq(workersQuotes.status, "sent"),
+            ),
+          );
+
+        return { status: "declined" as const };
+      });
+
+      res.json(result);
     } catch (error) {
       handleWorkersError(req, res, error);
     }
@@ -1952,6 +1973,7 @@ router.post(
             quotePublicId: workersQuotes.publicId,
             quoteStatus: workersQuotes.status,
             validUntil: workersQuotes.validUntil,
+            recipientStatus: workersRequestRecipients.status,
             providerId: workersRequestRecipients.providerId,
             providerOwnerAccountId: workersProviders.ownerAccountId,
           })
@@ -1971,6 +1993,9 @@ router.post(
 
         if (!quoteRow) {
           throw new WorkersHttpError(404, "Quotation not found for this service request.");
+        }
+        if (quoteRow.recipientStatus === "declined" || quoteRow.recipientStatus === "withdrawn") {
+          throw new WorkersHttpError(409, "This provider is no longer available for this request.");
         }
         if (quoteRow.quoteStatus !== "sent") {
           throw new WorkersHttpError(409, "Only an active quotation can be accepted.");

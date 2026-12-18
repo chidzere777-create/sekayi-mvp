@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import express from "express";
-import { db, workersBookings, workersProviders, workersQuotes } from "@workspace/db";
+import {
+  db,
+  workersBookings,
+  workersProviders,
+  workersQuotes,
+  workersRequestRecipients,
+} from "@workspace/db";
 import {
   CreateQuoteBody,
   CreateProviderBody,
@@ -951,5 +957,107 @@ describe("SekayiWorkers quote lifecycle", () => {
 
     expect(response.status).toBe(201);
     expect(response.body.status).toBe("sent");
+  });
+
+  it("declines transactionally and withdraws the provider's sent quotes", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    mockWorkersAccountQueries();
+    const updates: Array<{ table: unknown; values: unknown }> = [];
+    const tx = {
+      select: () => queryResult([{ recipientId: 5, requestId: 10 }]),
+      execute: vi.fn(async () => ({ rows: [{ status: "quoted" }] })),
+      update: (table: unknown) => ({
+        set: (values: unknown) => {
+          updates.push({ table, values });
+          return { where: async () => [] };
+        },
+      }),
+    };
+    (db as any).transaction = vi.fn(async (run: (transaction: any) => unknown) => run(tx));
+
+    const response = await expressRequest(
+      buildApp(),
+      "POST",
+      `/workers/me/provider/requests/${requestPublicId}/decline`,
+      {},
+      headers,
+    );
+
+    expect(response.status).toBe(200);
+    expect(tx.execute).toHaveBeenCalledOnce();
+    expect(updates).toContainEqual({
+      table: workersRequestRecipients,
+      values: expect.objectContaining({ status: "declined" }),
+    });
+    expect(updates).toContainEqual({
+      table: workersQuotes,
+      values: expect.objectContaining({ status: "withdrawn" }),
+    });
+  });
+
+  it("rejects accepting a sent quote when its recipient has declined", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    mockWorkersAccountQueries();
+    const insertedTables: unknown[] = [];
+    const tx = {
+      execute: async () => ({
+        rows: [{ id: 10, customer_account_id: 1, status: "quoted", title: "Solar repair" }],
+      }),
+      select: () => queryResult([{
+        quoteId: 42,
+        quotePublicId,
+        quoteStatus: "sent",
+        validUntil: null,
+        recipientStatus: "declined",
+        providerId: 7,
+        providerOwnerAccountId: 9,
+      }]),
+      update: () => ({ set: () => ({ where: async () => [] }) }),
+      insert: (table: unknown) => {
+        insertedTables.push(table);
+        return { values: () => ({ returning: async () => [] }) };
+      },
+    };
+    (db as any).transaction = vi.fn(async (run: (transaction: any) => unknown) => run(tx));
+
+    const response = await expressRequest(
+      buildApp(),
+      "POST",
+      `/workers/service-requests/${requestPublicId}/quotes/${quotePublicId}/accept`,
+      {},
+      headers,
+    );
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/provider is no longer available/i);
+    expect(insertedTables).not.toContain(workersBookings);
+  });
+
+  it("does not decline after the request has been booked", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    mockWorkersAccountQueries();
+    const updates: unknown[] = [];
+    const tx = {
+      select: () => queryResult([{ recipientId: 5, requestId: 10 }]),
+      execute: async () => ({ rows: [{ status: "booked" }] }),
+      update: (table: unknown) => ({
+        set: () => {
+          updates.push(table);
+          return { where: async () => [] };
+        },
+      }),
+    };
+    (db as any).transaction = vi.fn(async (run: (transaction: any) => unknown) => run(tx));
+
+    const response = await expressRequest(
+      buildApp(),
+      "POST",
+      `/workers/me/provider/requests/${requestPublicId}/decline`,
+      {},
+      headers,
+    );
+
+    expect(response.status).toBe(409);
+    expect(updates).toEqual([]);
   });
 });
