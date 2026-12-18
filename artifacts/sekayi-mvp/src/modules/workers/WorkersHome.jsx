@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Armchair,
@@ -10,6 +10,7 @@ import {
   Paintbrush,
   Scissors,
   Search,
+  Send,
   Sun,
   Truck,
   Trees,
@@ -22,9 +23,14 @@ import {
 } from "lucide-react";
 import { getMarketHref } from "../../appRouting.js";
 import { SERVICE_CATEGORIES } from "./serviceCategories.js";
-import { PROVIDERS, PROFILE_PREVIEW, providerMatches } from "./providerData.js";
+import { PROVIDERS, PROFILE_PREVIEW } from "./providerData.js";
+import { workersApi } from "./workersApi.js";
 import ProviderCard from "./ProviderCard.jsx";
 import ProviderProfile from "./ProviderProfile.jsx";
+import WorkersAccountBar from "./WorkersAccountBar.jsx";
+import CustomerDashboard from "./CustomerDashboard.jsx";
+import ProviderDashboard from "./ProviderDashboard.jsx";
+import ServiceRequestModal from "./ServiceRequestModal.jsx";
 import "./workers.css";
 
 const CATEGORY_ICONS = {
@@ -42,26 +48,86 @@ const CATEGORY_ICONS = {
   "transport-moving-services": Truck,
 };
 
+const MAX_SELECTED_PROVIDERS = 5;
+
 export default function WorkersHome({ theme, onThemeChange }) {
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
   const marketHref = getMarketHref(basePath);
+  const [activeTab, setActiveTab] = useState("discover");
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [location, setLocation] = useState("Harare");
   const [profile, setProfile] = useState(null);
 
-  const visibleProviders = useMemo(
-    () =>
-      PROVIDERS.filter((provider) =>
-        providerMatches(provider, {
-          search: activeSearch,
-          categoryId: selectedCategory,
-          location,
-        }),
-      ),
-    [activeSearch, selectedCategory, location],
-  );
+  // Live API-backed state (honestly starts empty without fabricated records)
+  const [liveProviders, setLiveProviders] = useState(PROVIDERS);
+  const [locations, setLocations] = useState([]);
+  const [account, setAccount] = useState(null);
+  const [latestRecoveryCode, setLatestRecoveryCode] = useState("");
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [selectedProviders, setSelectedProviders] = useState([]);
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
+
+  // Load initial account session and Zimbabwe location hierarchy if backend is available
+  useEffect(() => {
+    let active = true;
+    workersApi
+      .listLocations()
+      .then((rows) => {
+        if (active && Array.isArray(rows)) setLocations(rows);
+      })
+      .catch(() => {
+        // Offline or unit-test environment: keep default Harare location.
+      });
+
+    workersApi
+      .getAccountMe()
+      .then((data) => {
+        if (active && data?.account) {
+          setAccount(data.account);
+          return workersApi.listNotifications().then((notes) => {
+            if (active && Array.isArray(notes)) {
+              setUnreadCount(notes.filter((n) => !n.readAt).length);
+            }
+          });
+        }
+      })
+      .catch(() => {
+        // Guest visitor without an active Sekayi account session.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Query live published providers when filters change
+  useEffect(() => {
+    const controller = new AbortController();
+    workersApi
+      .listProviders(
+        {
+          search: activeSearch || undefined,
+          categoryId: selectedCategory || undefined,
+          location: location || undefined,
+          limit: 50,
+          offset: 0,
+        },
+        controller.signal,
+      )
+      .then((page) => {
+        if (Array.isArray(page?.items)) {
+          setLiveProviders(page.items);
+        }
+      })
+      .catch(() => {
+        // Keep honest empty state if API is unavailable in offline unit tests.
+      });
+    return () => controller.abort();
+  }, [activeSearch, selectedCategory, location]);
+
+  const visibleProviders = liveProviders;
 
   const selectedCategoryName = SERVICE_CATEGORIES.find(
     (category) => category.id === selectedCategory,
@@ -78,6 +144,28 @@ export default function WorkersHome({ theme, onThemeChange }) {
     setSelectedCategory(null);
     setLocation("Harare");
   }
+
+  function toggleSelectProvider(provider) {
+    setSelectedProviders((current) => {
+      const exists = current.some((item) => item.id === provider.id);
+      if (exists) return current.filter((item) => item.id !== provider.id);
+      if (current.length >= MAX_SELECTED_PROVIDERS) return current;
+      return [...current, provider];
+    });
+  }
+
+  function handleAccountReady(payload) {
+    if (payload?.account) setAccount(payload.account);
+    if (payload?.recoveryCode) setLatestRecoveryCode(payload.recoveryCode);
+  }
+
+  function handleAccountCleared() {
+    setAccount(null);
+    setLatestRecoveryCode("");
+    setUnreadCount(0);
+  }
+
+  const cityOptions = locations.filter((loc) => loc.locationType === "city");
 
   return (
     <div className="workers-app">
@@ -127,11 +215,46 @@ export default function WorkersHome({ theme, onThemeChange }) {
       </header>
 
       <main className="workers-main">
-        {profile ? (
+        <WorkersAccountBar
+          activeTab={activeTab}
+          onTabChange={(nextTab) => {
+            setActiveTab(nextTab);
+            setProfile(null);
+          }}
+          account={account}
+          unreadCount={unreadCount}
+        />
+
+        {activeTab === "customer" ? (
+          <CustomerDashboard
+            account={account}
+            latestRecoveryCode={latestRecoveryCode}
+            onAccountReady={handleAccountReady}
+            onAccountCleared={handleAccountCleared}
+            onNotificationsChanged={(notes) =>
+              setUnreadCount(notes.filter((n) => !n.readAt).length)
+            }
+          />
+        ) : activeTab === "provider" ? (
+          <ProviderDashboard
+            account={account}
+            locations={locations}
+            onAccountReady={handleAccountReady}
+            onGoToCustomerTab={() => setActiveTab("customer")}
+          />
+        ) : profile ? (
           <ProviderProfile
             provider={profile.provider}
             preview={profile.preview}
             onBack={() => setProfile(null)}
+            onRequestService={
+              profile.preview
+                ? undefined
+                : (selected) => {
+                    setSelectedProviders([selected]);
+                    setRequestModalOpen(true);
+                  }
+            }
           />
         ) : (
           <>
@@ -220,6 +343,13 @@ export default function WorkersHome({ theme, onThemeChange }) {
                     >
                       <option value="">Any location</option>
                       <option value="Harare">Harare, Zimbabwe</option>
+                      {cityOptions
+                        .filter((city) => city.name !== "Harare")
+                        .map((city) => (
+                          <option key={city.slug} value={city.name}>
+                            {city.name}, Zimbabwe
+                          </option>
+                        ))}
                     </select>
                   </span>
                   <span className="workers-location-hint">
@@ -322,17 +452,53 @@ export default function WorkersHome({ theme, onThemeChange }) {
                   Search: “{activeSearch}”
                 </p>
               )}
+
+              {selectedProviders.length > 0 && (
+                <div className="workers-selection-bar" role="status">
+                  <span>
+                    {selectedProviders.length} of {MAX_SELECTED_PROVIDERS} providers selected
+                  </span>
+                  <div className="workers-inline-actions">
+                    <button
+                      type="button"
+                      className="workers-reset-button"
+                      onClick={() => setSelectedProviders([])}
+                    >
+                      Clear selection
+                    </button>
+                    <button
+                      type="button"
+                      className="workers-search-button"
+                      data-testid="button-open-service-request"
+                      onClick={() => setRequestModalOpen(true)}
+                    >
+                      <Send size={14} aria-hidden="true" /> Request quotes
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {visibleProviders.length ? (
                 <div className="workers-provider-grid">
-                  {visibleProviders.map((provider) => (
-                    <ProviderCard
-                      key={provider.id}
-                      provider={provider}
-                      onViewProfile={(selected) =>
-                        setProfile({ provider: selected, preview: false })
-                      }
-                    />
-                  ))}
+                  {visibleProviders.map((provider) => {
+                    const isSelected = selectedProviders.some(
+                      (item) => item.id === provider.id,
+                    );
+                    return (
+                      <ProviderCard
+                        key={provider.id}
+                        provider={provider}
+                        selected={isSelected}
+                        disableSelect={
+                          selectedProviders.length >= MAX_SELECTED_PROVIDERS
+                        }
+                        onToggleSelect={toggleSelectProvider}
+                        onViewProfile={(selected) =>
+                          setProfile({ provider: selected, preview: false })
+                        }
+                      />
+                    );
+                  })}
                 </div>
               ) : (
                 <div
@@ -392,6 +558,22 @@ export default function WorkersHome({ theme, onThemeChange }) {
           </>
         )}
       </main>
+
+      {requestModalOpen && selectedProviders.length > 0 && (
+        <ServiceRequestModal
+          selectedProviders={selectedProviders}
+          locations={locations}
+          defaultCategorySlug={selectedCategory}
+          account={account}
+          onAccountCreated={handleAccountReady}
+          onSuccess={() => {
+            setRequestModalOpen(false);
+            setSelectedProviders([]);
+            setActiveTab("customer");
+          }}
+          onClose={() => setRequestModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -1,7 +1,13 @@
 import { MapPin, UserRound } from "lucide-react";
 import VerificationBadge from "./VerificationBadge.jsx";
 
-export default function ProviderCard({ provider, onViewProfile }) {
+export default function ProviderCard({
+  provider,
+  onViewProfile,
+  selected = false,
+  onToggleSelect,
+  disableSelect = false,
+}) {
   const skills = Array.isArray(provider.skills) ? provider.skills : [];
   const name = provider.identity?.name || "Not supplied";
 
@@ -56,14 +62,28 @@ export default function ProviderCard({ provider, onViewProfile }) {
       {provider.verificationStatus && (
         <VerificationBadge status={provider.verificationStatus} compact />
       )}
-      <button
-        className="workers-profile-link"
-        data-testid={`button-view-provider-profile-${provider.id || name}`}
-        type="button"
-        onClick={() => onViewProfile?.(provider)}
-      >
-        View profile
-      </button>
+      <div className="workers-card-actions">
+        <button
+          className="workers-profile-link"
+          data-testid={`button-view-provider-profile-${provider.id || name}`}
+          type="button"
+          onClick={() => onViewProfile?.(provider)}
+        >
+          View profile
+        </button>
+        {onToggleSelect && (
+          <button
+            className={`workers-select-button${selected ? " is-selected" : ""}`}
+            data-testid={`button-select-provider-${provider.id || name}`}
+            type="button"
+            aria-pressed={selected}
+            disabled={!selected && disableSelect}
+            onClick={() => onToggleSelect(provider)}
+          >
+            {selected ? "Selected" : "Select"}
+          </button>
+        )}
+      </div>
     </article>
   );
 }

@@ -1,0 +1,570 @@
+import { useEffect, useState } from "react";
+import { Plus, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { SERVICE_CATEGORIES } from "./serviceCategories.js";
+import { workersApi } from "./workersApi.js";
+
+export default function ProviderDashboard({
+  account,
+  locations,
+  onAccountReady,
+  onGoToCustomerTab,
+}) {
+  const [provider, setProvider] = useState(null);
+  const [requests, setRequests] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  // Profile form fields
+  const [providerType, setProviderType] = useState("individual");
+  const [publicName, setPublicName] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [introduction, setIntroduction] = useState("");
+  const [availability, setAvailability] = useState("");
+  const [generalLocationSlug, setGeneralLocationSlug] = useState("harare");
+  const [privatePhone, setPrivatePhone] = useState("");
+  const [privateEmail, setPrivateEmail] = useState("");
+
+  // Skills & service areas
+  const [skills, setSkills] = useState([]);
+  const [newSkillCategory, setNewSkillCategory] = useState(SERVICE_CATEGORIES[0].id);
+  const [newSkillName, setNewSkillName] = useState("");
+  const [newSkillYears, setNewSkillYears] = useState("");
+  const [selectedAreaSlugs, setSelectedAreaSlugs] = useState(["harare"]);
+
+  // Quote draft per requestId
+  const [quoteDrafts, setQuoteDrafts] = useState({});
+
+  const selectableLocations = locations.filter(
+    (loc) => loc.locationType === "city" || loc.locationType === "suburb",
+  );
+
+  async function loadProviderWorkspace(hasAccount = Boolean(account)) {
+    if (!hasAccount) {
+      setProvider(null);
+      setRequests([]);
+      setBookings([]);
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const profile = await workersApi.getMyProvider();
+      setProvider(profile);
+      setProviderType(profile.providerTypeCode || "individual");
+      setPublicName(profile.identity?.name || "");
+      setBusinessName(profile.businessName || "");
+      setIntroduction(profile.introduction || "");
+      setAvailability(profile.availability || "");
+      const hydratedSlug =
+        profile.generalLocationSlug ||
+        locations.find((loc) => loc.id === profile.generalLocationId)?.slug ||
+        "harare";
+      setGeneralLocationSlug(hydratedSlug);
+      setPrivatePhone(profile.privatePhone || "");
+      setPrivateEmail(profile.privateEmail || "");
+      setSkills(
+        (profile.skills || []).map((skill) => ({
+          categorySlug: skill.categoryId,
+          skillName: skill.serviceName,
+          experienceYears: skill.experienceYears ?? null,
+        })),
+      );
+      setSelectedAreaSlugs(
+        (profile.serviceAreaDetails || []).map((area) => area.slug),
+      );
+
+      const [reqRows, bookingRows] = await Promise.all([
+        workersApi.listMyProviderRequests(),
+        workersApi.listMyProviderBookings(),
+      ]);
+      setRequests(reqRows);
+      setBookings(bookingRows);
+    } catch (err) {
+      if (err.status === 404) {
+        setProvider(null);
+      } else {
+        setError(err.message || "Unable to load Provider Studio.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadProviderWorkspace();
+  }, [account?.publicId]);
+
+  async function handleSaveProfile(event) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    try {
+      let createdAccount = null;
+      if (!account) {
+        createdAccount = await workersApi.createAccount();
+      }
+      const payload = {
+        providerType,
+        publicName: publicName.trim(),
+        businessName: businessName.trim() || null,
+        introduction: introduction.trim(),
+        availability: availability.trim(),
+        generalLocationSlug,
+        privatePhone: privatePhone.trim() || null,
+        privateEmail: privateEmail.trim() || null,
+      };
+      if (!provider) {
+        await workersApi.createMyProvider(payload);
+        if (createdAccount) onAccountReady(createdAccount);
+        setMessage("Draft provider profile created. Add your skills and service areas, then submit for review.");
+      } else {
+        await workersApi.updateMyProvider(payload);
+        setMessage("Provider profile saved.");
+      }
+      await loadProviderWorkspace(true);
+    } catch (err) {
+      setError(err.message || "Unable to save provider profile.");
+    }
+  }
+
+  async function handleSubmitForReview() {
+    setError("");
+    setMessage("");
+    try {
+      await workersApi.updateMyProvider({ status: "pending_review" });
+      setMessage("Profile submitted for administrator review.");
+      await loadProviderWorkspace();
+    } catch (err) {
+      setError(err.message || "Unable to submit profile for review.");
+    }
+  }
+
+  async function handleSaveSkills() {
+    setError("");
+    setMessage("");
+    try {
+      await workersApi.replaceMySkills(skills);
+      setMessage("Skills saved.");
+      await loadProviderWorkspace();
+    } catch (err) {
+      setError(err.message || "Unable to save skills.");
+    }
+  }
+
+  function handleAddSkill() {
+    if (!newSkillName.trim()) return;
+    setSkills((prev) => [
+      ...prev,
+      {
+        categorySlug: newSkillCategory,
+        skillName: newSkillName.trim(),
+        experienceYears: newSkillYears ? Number(newSkillYears) : null,
+      },
+    ]);
+    setNewSkillName("");
+    setNewSkillYears("");
+  }
+
+  async function handleSaveAreas() {
+    setError("");
+    setMessage("");
+    try {
+      await workersApi.replaceMyServiceAreas(
+        selectedAreaSlugs.map((slug, idx) => ({
+          locationSlug: slug,
+          coverageType: idx === 0 ? "primary" : "serves",
+        })),
+      );
+      setMessage("Service coverage areas saved.");
+      await loadProviderWorkspace();
+    } catch (err) {
+      setError(err.message || "Unable to save service areas.");
+    }
+  }
+
+  async function handleSendQuote(event, requestId) {
+    event.preventDefault();
+    const draft = quoteDrafts[requestId] || { amount: "", currencyCode: "USD", summary: "" };
+    setError("");
+    setMessage("");
+    try {
+      await workersApi.createQuote(requestId, {
+        amount: Number(draft.amount),
+        currencyCode: draft.currencyCode || "USD",
+        summary: draft.summary.trim(),
+      });
+      setMessage("Quotation sent to customer.");
+      await loadProviderWorkspace();
+    } catch (err) {
+      setError(err.message || "Unable to send quotation.");
+    }
+  }
+
+  async function handleProviderBookingStatus(bookingId, status) {
+    setError("");
+    setMessage("");
+    try {
+      await workersApi.updateProviderBookingStatus(bookingId, status);
+      setMessage(`Booking marked ${status.replace("_", " ")}.`);
+      await loadProviderWorkspace();
+    } catch (err) {
+      setError(err.message || "Unable to update booking.");
+    }
+  }
+
+  return (
+    <section className="workers-section workers-dashboard" aria-labelledby="workers-provider-studio-title">
+      <div className="workers-section-heading">
+        <div>
+          <p className="workers-section-kicker">Provider Studio</p>
+          <h2 id="workers-provider-studio-title">
+            {provider ? `Manage ${provider.identity?.name}` : "Register as a service provider"}
+          </h2>
+        </div>
+        {provider && <span className="workers-status-pill">{provider.status.replace("_", " ")}</span>}
+      </div>
+
+      {!account && (
+        <p className="workers-directory-description">
+          Creating a provider profile automatically creates a server-verified Sekayi account (or you can{" "}
+          <button type="button" className="workers-inline-link" onClick={onGoToCustomerTab}>
+            recover an existing account
+          </button>
+          ).
+        </p>
+      )}
+
+      {error && <p className="workers-error-banner" role="alert">{error}</p>}
+      {message && <p className="workers-success-banner" role="status">{message}</p>}
+      {loading && <p className="workers-directory-description">Loading provider workspace…</p>}
+
+      <div className="workers-dashboard-stack">
+        <form className="workers-subpanel workers-form-stack" onSubmit={handleSaveProfile}>
+          <h3>Profile details</h3>
+          <div className="workers-form-row">
+            <label className="workers-form-field">
+              <span>Provider type</span>
+              <select value={providerType} onChange={(e) => setProviderType(e.target.value)}>
+                <option value="individual">Individual professional</option>
+                <option value="business">Business</option>
+              </select>
+            </label>
+            <label className="workers-form-field">
+              <span>Public display name</span>
+              <input
+                type="text"
+                value={publicName}
+                onChange={(e) => setPublicName(e.target.value)}
+                placeholder="Name shown in directory"
+                minLength={2}
+                maxLength={120}
+                required
+              />
+            </label>
+          </div>
+
+          {providerType === "business" && (
+            <label className="workers-form-field">
+              <span>Business name</span>
+              <input
+                type="text"
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                placeholder="Registered or trading business name"
+                maxLength={120}
+              />
+            </label>
+          )}
+
+          <div className="workers-form-row">
+            <label className="workers-form-field">
+              <span>Primary general area</span>
+              <select
+                value={generalLocationSlug}
+                onChange={(e) => setGeneralLocationSlug(e.target.value)}
+              >
+                {selectableLocations.length ? (
+                  selectableLocations.map((loc) => (
+                    <option key={loc.slug} value={loc.slug}>
+                      {loc.name}
+                    </option>
+                  ))
+                ) : (
+                  <option value="harare">Harare</option>
+                )}
+              </select>
+            </label>
+            <label className="workers-form-field">
+              <span>Availability</span>
+              <input
+                type="text"
+                value={availability}
+                onChange={(e) => setAvailability(e.target.value)}
+                placeholder="e.g. Mon–Sat, 08:00–17:00"
+              />
+            </label>
+          </div>
+
+          <label className="workers-form-field">
+            <span>Introduction</span>
+            <textarea
+              rows={3}
+              value={introduction}
+              onChange={(e) => setIntroduction(e.target.value)}
+              placeholder="Summarize your skills and service approach."
+            />
+          </label>
+
+          <div className="workers-form-row">
+            <label className="workers-form-field">
+              <span>Private phone (hidden from public directory)</span>
+              <input
+                type="tel"
+                value={privatePhone}
+                onChange={(e) => setPrivatePhone(e.target.value)}
+                placeholder="Revealed only for confirmed bookings"
+              />
+            </label>
+            <label className="workers-form-field">
+              <span>Private email (never shown publicly)</span>
+              <input
+                type="email"
+                value={privateEmail}
+                onChange={(e) => setPrivateEmail(e.target.value)}
+                placeholder="Optional private email"
+              />
+            </label>
+          </div>
+
+          <div className="workers-inline-actions">
+            <button type="submit" className="workers-search-button" data-testid="button-save-provider-profile">
+              {provider ? "Save profile" : "Create draft profile"}
+            </button>
+            {provider && (provider.status === "draft" || provider.status === "changes_requested") && (
+              <button
+                type="button"
+                className="workers-profile-link"
+                onClick={handleSubmitForReview}
+              >
+                <ShieldCheck size={15} aria-hidden="true" /> Submit for review
+              </button>
+            )}
+          </div>
+        </form>
+
+        {provider && (
+          <>
+            <div className="workers-subpanel workers-form-stack">
+              <h3>Skills & categories</h3>
+              <div className="workers-form-row">
+                <select
+                  aria-label="Skill category"
+                  value={newSkillCategory}
+                  onChange={(e) => setNewSkillCategory(e.target.value)}
+                >
+                  {SERVICE_CATEGORIES.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={newSkillName}
+                  onChange={(e) => setNewSkillName(e.target.value)}
+                  placeholder="Specific skill (e.g. Solar installation)"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={80}
+                  value={newSkillYears}
+                  onChange={(e) => setNewSkillYears(e.target.value)}
+                  placeholder="Years"
+                />
+                <button type="button" className="workers-reset-button" onClick={handleAddSkill}>
+                  <Plus size={14} aria-hidden="true" /> Add
+                </button>
+              </div>
+              <ul className="workers-chip-edit-list">
+                {skills.map((skill, idx) => (
+                  <li key={`${skill.categorySlug}-${skill.skillName}-${idx}`} className="workers-skill-chip">
+                    {skill.skillName} ({skill.categorySlug})
+                    <button
+                      type="button"
+                      aria-label={`Remove ${skill.skillName}`}
+                      onClick={() => setSkills((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      <Trash2 size={12} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div>
+                <button type="button" className="workers-profile-link" onClick={handleSaveSkills}>
+                  Save skills
+                </button>
+              </div>
+            </div>
+
+            <div className="workers-subpanel workers-form-stack">
+              <h3>Service coverage areas</h3>
+              <div className="workers-area-checkboxes">
+                {selectableLocations.map((loc) => {
+                  const checked = selectedAreaSlugs.includes(loc.slug);
+                  return (
+                    <label key={loc.slug} className="workers-checkbox-pill">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedAreaSlugs((prev) =>
+                            checked ? prev.filter((item) => item !== loc.slug) : [...prev, loc.slug],
+                          )
+                        }
+                      />
+                      <span>{loc.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div>
+                <button type="button" className="workers-profile-link" onClick={handleSaveAreas}>
+                  Save coverage areas
+                </button>
+              </div>
+            </div>
+
+            <div className="workers-subpanel">
+              <h3>Incoming service requests ({requests.length})</h3>
+              {!requests.length ? (
+                <p className="workers-directory-description">
+                  Requests sent to your published profile will appear here.
+                </p>
+              ) : (
+                <ul className="workers-record-list">
+                  {requests.map((reqItem) => {
+                    const draft = quoteDrafts[reqItem.requestId] || {
+                      amount: "",
+                      currencyCode: "USD",
+                      summary: "",
+                    };
+                    return (
+                      <li key={reqItem.requestId} className="workers-record-card">
+                        <div className="workers-record-header">
+                          <strong>{reqItem.title}</strong>
+                          <span className="workers-status-pill">{reqItem.recipientStatus}</span>
+                        </div>
+                        <p className="workers-record-meta">
+                          {reqItem.categoryName} · {reqItem.generalLocation} (exact address stays private until booked)
+                        </p>
+                        <p>{reqItem.description}</p>
+
+                        {(reqItem.requestStatus === "open" || reqItem.requestStatus === "quoted") && (
+                          <form
+                            className="workers-quote-form"
+                            onSubmit={(event) => handleSendQuote(event, reqItem.requestId)}
+                          >
+                            <select
+                              value={draft.currencyCode}
+                              onChange={(e) =>
+                                setQuoteDrafts((prev) => ({
+                                  ...prev,
+                                  [reqItem.requestId]: { ...draft, currencyCode: e.target.value },
+                                }))
+                              }
+                            >
+                              <option value="USD">USD</option>
+                              <option value="ZWG">ZWG</option>
+                              <option value="ZAR">ZAR</option>
+                            </select>
+                            <input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              required
+                              placeholder="Amount"
+                              value={draft.amount}
+                              onChange={(e) =>
+                                setQuoteDrafts((prev) => ({
+                                  ...prev,
+                                  [reqItem.requestId]: { ...draft, amount: e.target.value },
+                                }))
+                              }
+                            />
+                            <input
+                              type="text"
+                              required
+                              minLength={3}
+                              placeholder="Scope & quote summary"
+                              value={draft.summary}
+                              onChange={(e) =>
+                                setQuoteDrafts((prev) => ({
+                                  ...prev,
+                                  [reqItem.requestId]: { ...draft, summary: e.target.value },
+                                }))
+                              }
+                            />
+                            <button type="submit" className="workers-search-button">
+                              <Send size={14} aria-hidden="true" /> Send quote
+                            </button>
+                          </form>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div className="workers-subpanel">
+              <h3>My provider bookings ({bookings.length})</h3>
+              {!bookings.length ? (
+                <p className="workers-directory-description">
+                  Accepted quotations become bookings here.
+                </p>
+              ) : (
+                <ul className="workers-record-list">
+                  {bookings.map((booking) => (
+                    <li key={booking.id} className="workers-record-card">
+                      <div className="workers-record-header">
+                        <strong>{booking.requestTitle}</strong>
+                        <span className="workers-status-pill">{booking.status}</span>
+                      </div>
+                      <p className="workers-record-meta">
+                        {booking.currencyCode} {booking.amount.toFixed(2)} · {booking.locationName}
+                        {booking.exactAddress ? ` · Address: ${booking.exactAddress}` : ""}
+                      </p>
+                      <div className="workers-inline-actions">
+                        {booking.status === "confirmed" && (
+                          <button
+                            type="button"
+                            className="workers-search-button"
+                            onClick={() => handleProviderBookingStatus(booking.id, "in_progress")}
+                          >
+                            Start work
+                          </button>
+                        )}
+                        {booking.status === "in_progress" && (
+                          <button
+                            type="button"
+                            className="workers-search-button"
+                            onClick={() => handleProviderBookingStatus(booking.id, "completed")}
+                          >
+                            Mark completed
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

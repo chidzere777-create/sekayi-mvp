@@ -12,7 +12,12 @@ function supplied(value) {
   return value || "Not supplied";
 }
 
-export default function ProviderProfile({ provider, preview = false, onBack }) {
+export default function ProviderProfile({
+  provider,
+  preview = false,
+  onBack,
+  onRequestService,
+}) {
   const skills = Array.isArray(provider.skills) ? provider.skills : [];
   const areas = Array.isArray(provider.serviceAreas)
     ? provider.serviceAreas
@@ -153,36 +158,57 @@ export default function ProviderProfile({ provider, preview = false, onBack }) {
           </section>
           <VerificationBadge status={provider.verificationStatus} />
           <section className="workers-profile-actions">
-            <p className="workers-profile-kicker">Future actions</p>
-            <h3>Connect with a provider</h3>
-            <p>
-              These actions are planned for a later stage and are not available
-              in this preview.
+            <p className="workers-profile-kicker">
+              {onRequestService && !preview ? "Service request" : "Future actions"}
             </p>
-            <button
-              data-testid="button-request-service-placeholder"
-              type="button"
-              disabled
-            >
-              Request a Service <span>Coming later</span>
-            </button>
-            <button
-              data-testid="button-request-quotation-placeholder"
-              type="button"
-              disabled
-            >
-              Request a Quotation <span>Coming later</span>
-            </button>
-            <button
-              data-testid="button-contact-provider-placeholder"
-              type="button"
-              disabled
-            >
-              Contact Provider <span>Coming later</span>
-            </button>
-            <small>
-              No request, message or contact details are collected here.
-            </small>
+            <h3>Connect with a provider</h3>
+            {onRequestService && !preview ? (
+              <>
+                <p>
+                  Send a direct request to this provider (or select up to 5 providers from the
+                  directory). Your exact address stays private until you confirm a booking.
+                </p>
+                <button
+                  className="workers-action-enabled"
+                  data-testid="button-request-service-live"
+                  type="button"
+                  onClick={() => onRequestService(provider)}
+                >
+                  Request a Service <span>Direct</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <p>
+                  These actions are planned for a later stage and are not available
+                  in this preview.
+                </p>
+                <button
+                  data-testid="button-request-service-placeholder"
+                  type="button"
+                  disabled
+                >
+                  Request a Service <span>Coming later</span>
+                </button>
+                <button
+                  data-testid="button-request-quotation-placeholder"
+                  type="button"
+                  disabled
+                >
+                  Request a Quotation <span>Coming later</span>
+                </button>
+                <button
+                  data-testid="button-contact-provider-placeholder"
+                  type="button"
+                  disabled
+                >
+                  Contact Provider <span>Coming later</span>
+                </button>
+                <small>
+                  No request, message or contact details are collected here.
+                </small>
+              </>
+            )}
           </section>
         </aside>
       </div>

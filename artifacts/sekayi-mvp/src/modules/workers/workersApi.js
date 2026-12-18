@@ -1,0 +1,111 @@
+const API_BASE = `${(import.meta.env.BASE_URL || "/").replace(/\/$/, "")}/api/workers`;
+
+async function request(path, options = {}, withTotal = false) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+    credentials: "same-origin",
+    ...options,
+  });
+
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const body = await response.json();
+      message = body.error || message;
+    } catch {
+      // Keep status message when response is not JSON.
+    }
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+
+  if (response.status === 204) return null;
+  const body = await response.json();
+  return withTotal
+    ? {
+        items: body,
+        total: Number(response.headers.get("X-Total-Count") ?? body.length),
+      }
+    : body;
+}
+
+const json = (method, body) => ({
+  method,
+  body: JSON.stringify(body),
+});
+
+export const workersApi = {
+  // Account & sessions
+  createAccount: () => request("/account", { method: "POST" }),
+  getAccountMe: () => request("/account/me"),
+  recoverAccount: (recoveryCode) =>
+    request("/account/recover", json("POST", { recoveryCode })),
+  logoutAccount: () => request("/account/logout", { method: "POST" }),
+
+  // Public discovery
+  listCategories: () => request("/categories"),
+  listLocations: () => request("/locations"),
+  listProviders: (params = {}, signal) => {
+    const query = new URLSearchParams();
+    if (params.search) query.set("search", params.search);
+    if (params.categoryId) query.set("categoryId", params.categoryId);
+    if (params.location) query.set("location", params.location);
+    if (params.limit !== undefined) query.set("limit", String(params.limit));
+    if (params.offset !== undefined) query.set("offset", String(params.offset));
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    return request(`/providers${suffix}`, { signal }, true);
+  },
+  getProvider: (providerId) => request(`/providers/${encodeURIComponent(providerId)}`),
+
+  // Provider ownership & profile
+  getMyProvider: () => request("/me/provider"),
+  createMyProvider: (body) => request("/me/provider", json("POST", body)),
+  updateMyProvider: (body) => request("/me/provider", json("PATCH", body)),
+  replaceMySkills: (skills) => request("/me/provider/skills", json("PUT", { skills })),
+  replaceMyServiceAreas: (areas) =>
+    request("/me/provider/service-areas", json("PUT", { areas })),
+  createVerificationCase: (body) =>
+    request("/me/provider/verification-cases", json("POST", body)),
+  listMyProviderRequests: () => request("/me/provider/requests"),
+  declineProviderRequest: (requestId) =>
+    request(`/me/provider/requests/${encodeURIComponent(requestId)}/decline`, {
+      method: "POST",
+    }),
+  createQuote: (requestId, body) =>
+    request(
+      `/me/provider/requests/${encodeURIComponent(requestId)}/quotes`,
+      json("POST", body),
+    ),
+  listMyProviderBookings: () => request("/me/provider/bookings"),
+  updateProviderBookingStatus: (bookingId, status) =>
+    request(
+      `/me/provider/bookings/${encodeURIComponent(bookingId)}/status`,
+      json("PATCH", { status }),
+    ),
+
+  // Customer requests, quotes, bookings & reviews
+  createServiceRequest: (body) => request("/service-requests", json("POST", body)),
+  listMyServiceRequests: () => request("/me/service-requests"),
+  acceptQuote: (requestId, quoteId, scheduledStartAt = null) =>
+    request(
+      `/service-requests/${encodeURIComponent(requestId)}/quotes/${encodeURIComponent(quoteId)}/accept`,
+      json("POST", scheduledStartAt ? { scheduledStartAt } : {}),
+    ),
+  listMyBookings: () => request("/me/bookings"),
+  updateCustomerBookingStatus: (bookingId, status) =>
+    request(
+      `/me/bookings/${encodeURIComponent(bookingId)}/status`,
+      json("PATCH", { status }),
+    ),
+  createReview: (bookingId, body) =>
+    request(`/bookings/${encodeURIComponent(bookingId)}/reviews`, json("POST", body)),
+
+  // Notifications
+  listNotifications: () => request("/me/notifications"),
+  markNotificationRead: (notificationId) =>
+    request(`/me/notifications/${notificationId}/read`, { method: "PATCH" }),
+};

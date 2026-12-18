@@ -6,6 +6,8 @@ import WorkersApp from "../src/modules/workers/WorkersApp.jsx";
 import { SERVICE_CATEGORIES } from "../src/modules/workers/serviceCategories.js";
 import ProviderCard from "../src/modules/workers/ProviderCard.jsx";
 import ProviderProfile from "../src/modules/workers/ProviderProfile.jsx";
+import ProviderDashboard from "../src/modules/workers/ProviderDashboard.jsx";
+import { workersApi } from "../src/modules/workers/workersApi.js";
 import {
   PROFILE_PREVIEW,
   providerMatches,
@@ -275,5 +277,75 @@ describe("SekayiWorkers initial shell", () => {
       expect(document.documentElement.dataset.theme).toBe("dark");
       expect(localStorage.getItem("sekayiTheme")).toBe("dark");
     });
+  });
+
+  it("lets visitors navigate between Discover, My Requests & Account, and Provider Studio", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
+
+    await user.click(screen.getByTestId("tab-workers-customer"));
+    expect(
+      screen.getByRole("heading", { name: "My Requests, Quotes & Bookings" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Create Sekayi account/ }),
+    ).toBeTruthy();
+
+    await user.click(screen.getByTestId("tab-workers-provider"));
+    expect(
+      screen.getByRole("heading", { name: "Register as a service provider" }),
+    ).toBeTruthy();
+
+    await user.click(screen.getByTestId("tab-workers-discover"));
+    expect(
+      screen.getByRole("heading", { name: "Find local services in Harare" }),
+    ).toBeTruthy();
+  });
+
+  it("renders skills, service areas, and submit-for-review immediately after guest provider creation", async () => {
+    const user = userEvent.setup();
+    const createdProfile = {
+      id: "11111111-1111-4111-8111-111111111111",
+      providerTypeCode: "individual",
+      identity: { name: "Tariro Plumbing" },
+      businessName: "",
+      introduction: "Harare plumbing repairs.",
+      availability: "Mon-Sat",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "+263771000111",
+      privateEmail: "",
+      status: "draft",
+      skills: [],
+      serviceAreaDetails: [],
+    };
+    const onAccountReady = vi.fn();
+    vi.spyOn(workersApi, "createAccount").mockResolvedValue({
+      account: { publicId: "acct-1", roles: ["customer"] },
+      recoveryCode: "test-recovery-code-123456",
+    });
+    vi.spyOn(workersApi, "createMyProvider").mockResolvedValue(createdProfile);
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(createdProfile);
+    vi.spyOn(workersApi, "listMyProviderRequests").mockResolvedValue([]);
+    vi.spyOn(workersApi, "listMyProviderBookings").mockResolvedValue([]);
+
+    render(
+      <ProviderDashboard
+        account={null}
+        locations={[{ id: 3, slug: "harare", name: "Harare", locationType: "city" }]}
+        onAccountReady={onAccountReady}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/Public display name/i), "Tariro Plumbing");
+    await user.click(screen.getByTestId("button-save-provider-profile"));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Skills & categories" })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Service coverage areas" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Submit for review/i })).toBeTruthy();
+    });
+    expect(onAccountReady).toHaveBeenCalledTimes(1);
   });
 });
