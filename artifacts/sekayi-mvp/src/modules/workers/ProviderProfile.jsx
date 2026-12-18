@@ -28,6 +28,8 @@ export default function ProviderProfile({
   const qualifications = Array.isArray(provider.qualifications)
     ? provider.qualifications
     : [];
+  const publicContact = provider.publicContact || null;
+  const whatsappNumber = publicContact?.whatsapp?.replace(/\D/g, "") || "";
 
   return (
     <section
@@ -158,15 +160,43 @@ export default function ProviderProfile({
           </section>
           <VerificationBadge status={provider.verificationStatus} />
           <section className="workers-profile-actions">
-            <p className="workers-profile-kicker">
-              {onRequestService && !preview ? "Service request" : "Future actions"}
-            </p>
-            <h3>Connect with a provider</h3>
+            <p className="workers-profile-kicker">Direct contact</p>
+            <h3>Contact provider</h3>
+            {publicContact?.phone || publicContact?.whatsapp ? (
+              <div className="workers-direct-contact-actions">
+                {publicContact.phone && (
+                  <a
+                    className="workers-action-enabled"
+                    href={`tel:${publicContact.phone}`}
+                    data-testid="link-provider-phone"
+                  >
+                    Call {publicContact.phone}
+                  </a>
+                )}
+                {whatsappNumber && (
+                  <a
+                    className="workers-action-enabled"
+                    href={`https://wa.me/${whatsappNumber}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid="link-provider-whatsapp"
+                  >
+                    Message on WhatsApp
+                  </a>
+                )}
+                <small className="workers-unverified-contact-note">
+                  Contact details were supplied by the provider and have not
+                  been verified by Sekayi.
+                </small>
+              </div>
+            ) : (
+              <p>No direct contact details are available for this provider.</p>
+            )}
             {onRequestService && !preview ? (
               <>
                 <p>
-                  Send a direct request to this provider (or select up to 5 providers from the
-                  directory). Your exact address stays private until you confirm a booking.
+                  You can also send a service request through Sekayi. Your exact
+                  address stays private until you confirm a booking.
                 </p>
                 <button
                   className="workers-action-enabled"
@@ -180,8 +210,8 @@ export default function ProviderProfile({
             ) : (
               <>
                 <p>
-                  These actions are planned for a later stage and are not available
-                  in this preview.
+                  Requests, quotations, bookings, payments and reviews are
+                  unavailable in this pilot.
                 </p>
                 <button
                   data-testid="button-request-service-placeholder"
@@ -197,15 +227,9 @@ export default function ProviderProfile({
                 >
                   Request a Quotation <span>Coming later</span>
                 </button>
-                <button
-                  data-testid="button-contact-provider-placeholder"
-                  type="button"
-                  disabled
-                >
-                  Contact Provider <span>Coming later</span>
-                </button>
                 <small>
-                  No request, message or contact details are collected here.
+                  Contact details are shown only when the provider has chosen
+                  to publish them.
                 </small>
               </>
             )}

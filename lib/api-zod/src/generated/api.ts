@@ -1088,3 +1088,243 @@ export const UpdateOrderStatusResponse = zod.object({
 })
 
 
+/**
+ * @summary Browse published service providers
+ */
+export const listPublicWorkersProvidersQuerySearchMax = 120;
+
+export const listPublicWorkersProvidersQueryCategoryIdMax = 80;
+
+export const listPublicWorkersProvidersQueryLocationMax = 80;
+
+export const listPublicWorkersProvidersQueryLimitDefault = 20;
+export const listPublicWorkersProvidersQueryLimitMax = 50;
+
+export const listPublicWorkersProvidersQueryOffsetDefault = 0;
+export const listPublicWorkersProvidersQueryOffsetMin = 0;
+
+
+
+export const ListPublicWorkersProvidersQueryParams = zod.object({
+  "search": zod.coerce.string().max(listPublicWorkersProvidersQuerySearchMax).optional(),
+  "categoryId": zod.coerce.string().max(listPublicWorkersProvidersQueryCategoryIdMax).optional(),
+  "location": zod.coerce.string().max(listPublicWorkersProvidersQueryLocationMax).optional(),
+  "limit": zod.coerce.number().int().min(1).max(listPublicWorkersProvidersQueryLimitMax).default(listPublicWorkersProvidersQueryLimitDefault),
+  "offset": zod.coerce.number().int().min(listPublicWorkersProvidersQueryOffsetMin).default(listPublicWorkersProvidersQueryOffsetDefault)
+})
+
+export const ListPublicWorkersProvidersResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "providerType": zod.enum(['Individual professional', 'Business']),
+  "providerTypeCode": zod.enum(['individual', 'business']),
+  "identity": zod.object({
+  "name": zod.string(),
+  "image": zod.string().nullable()
+}),
+  "businessName": zod.string(),
+  "introduction": zod.string(),
+  "generalLocation": zod.string(),
+  "primaryLocation": zod.string(),
+  "serviceAreas": zod.array(zod.string()),
+  "serviceAreaDetails": zod.array(zod.object({
+  "locationId": zod.number().int(),
+  "slug": zod.string(),
+  "name": zod.string(),
+  "coverageType": zod.enum(['primary', 'serves'])
+})),
+  "skills": zod.array(zod.object({
+  "categoryId": zod.string(),
+  "categoryName": zod.string(),
+  "subcategory": zod.string().nullable(),
+  "serviceName": zod.string(),
+  "experienceYears": zod.number().int().nullable()
+})),
+  "deliveryModes": zod.array(zod.string()),
+  "experience": zod.number().int().nullish(),
+  "qualifications": zod.array(zod.string()),
+  "businessInformation": zod.string().optional(),
+  "availability": zod.string().optional(),
+  "verificationStatus": zod.union([zod.literal('profession-verified'),zod.literal('identity-verified'),zod.literal('registered'),zod.literal(null)]).nullable(),
+  "reviewSummary": zod.object({
+  "count": zod.number().int(),
+  "averageRating": zod.number().nullable()
+}),
+  "publicContact": zod.object({
+  "phone": zod.string().nullish(),
+  "whatsapp": zod.string().nullish(),
+  "verified": zod.literal(false).optional()
+}).nullable()
+})
+export const ListPublicWorkersProvidersResponse = zod.array(ListPublicWorkersProvidersResponseItem)
+
+
+/**
+ * Repeated submissions by the same owner return the existing profile without replacing its saved data.
+ * @summary Create or recover the signed-in account's provider application
+ */
+export const createWorkersProviderApplicationBodyProviderTypeDefault = `individual`;
+export const createWorkersProviderApplicationBodyPublicNameMin = 2;
+export const createWorkersProviderApplicationBodyPublicNameMax = 120;
+
+export const createWorkersProviderApplicationBodyBusinessNameMax = 120;
+
+export const createWorkersProviderApplicationBodyIntroductionMax = 1500;
+
+export const createWorkersProviderApplicationBodyBusinessInformationMax = 1000;
+
+export const createWorkersProviderApplicationBodyAvailabilityMax = 300;
+
+export const createWorkersProviderApplicationBodyDeliveryModesItemMax = 80;
+
+export const createWorkersProviderApplicationBodyDeliveryModesMax = 6;
+
+export const createWorkersProviderApplicationBodyQualificationsItemMax = 160;
+
+export const createWorkersProviderApplicationBodyQualificationsMax = 15;
+
+export const createWorkersProviderApplicationBodyGeneralLocationSlugMax = 80;
+
+
+export const createWorkersProviderApplicationBodyPrivatePhoneMax = 40;
+
+export const createWorkersProviderApplicationBodyPrivateEmailMax = 160;
+
+export const createWorkersProviderApplicationBodyPublicPhoneMax = 40;
+
+export const createWorkersProviderApplicationBodyPublicWhatsAppMax = 40;
+
+export const createWorkersProviderApplicationBodyPublicContactOptInDefault = false;
+export const createWorkersProviderApplicationBodyWebsiteMax = 0;
+
+
+
+export const CreateWorkersProviderApplicationBody = zod.object({
+  "providerType": zod.enum(['individual', 'business']).default(createWorkersProviderApplicationBodyProviderTypeDefault),
+  "publicName": zod.string().min(createWorkersProviderApplicationBodyPublicNameMin).max(createWorkersProviderApplicationBodyPublicNameMax),
+  "businessName": zod.string().max(createWorkersProviderApplicationBodyBusinessNameMax).nullish().describe('Required when providerType is business.'),
+  "introduction": zod.string().max(createWorkersProviderApplicationBodyIntroductionMax).optional(),
+  "businessInformation": zod.string().max(createWorkersProviderApplicationBodyBusinessInformationMax).optional(),
+  "availability": zod.string().max(createWorkersProviderApplicationBodyAvailabilityMax).optional(),
+  "deliveryModes": zod.array(zod.string().max(createWorkersProviderApplicationBodyDeliveryModesItemMax)).max(createWorkersProviderApplicationBodyDeliveryModesMax).optional(),
+  "qualifications": zod.array(zod.string().max(createWorkersProviderApplicationBodyQualificationsItemMax)).max(createWorkersProviderApplicationBodyQualificationsMax).optional(),
+  "generalLocationSlug": zod.string().max(createWorkersProviderApplicationBodyGeneralLocationSlugMax).optional(),
+  "generalLocationId": zod.number().int().min(1).optional(),
+  "privatePhone": zod.string().max(createWorkersProviderApplicationBodyPrivatePhoneMax).nullish().describe('Owner-only contact field; never included in public discovery responses.'),
+  "privateEmail": zod.string().email().max(createWorkersProviderApplicationBodyPrivateEmailMax).nullish().describe('Owner-only contact field; never included in public discovery responses.'),
+  "publicPhone": zod.string().max(createWorkersProviderApplicationBodyPublicPhoneMax).nullish().describe('Zimbabwe phone number shown only after explicit consent and administrator publication.'),
+  "publicWhatsApp": zod.string().max(createWorkersProviderApplicationBodyPublicWhatsAppMax).nullish().describe('Zimbabwe WhatsApp number shown only after explicit consent and administrator publication.'),
+  "publicContactOptIn": zod.boolean().default(createWorkersProviderApplicationBodyPublicContactOptInDefault),
+  "website": zod.string().max(createWorkersProviderApplicationBodyWebsiteMax).optional().describe('Spam honeypot field; must be empty.')
+})
+
+export const CreateWorkersProviderApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "providerType": zod.enum(['Individual professional', 'Business']),
+  "providerTypeCode": zod.enum(['individual', 'business']),
+  "identity": zod.object({
+  "name": zod.string(),
+  "image": zod.string().nullable()
+}),
+  "businessName": zod.string(),
+  "introduction": zod.string(),
+  "generalLocation": zod.string(),
+  "primaryLocation": zod.string(),
+  "serviceAreas": zod.array(zod.string()),
+  "serviceAreaDetails": zod.array(zod.object({
+  "locationId": zod.number().int(),
+  "slug": zod.string(),
+  "name": zod.string(),
+  "coverageType": zod.enum(['primary', 'serves'])
+})),
+  "skills": zod.array(zod.object({
+  "categoryId": zod.string(),
+  "categoryName": zod.string(),
+  "subcategory": zod.string().nullable(),
+  "serviceName": zod.string(),
+  "experienceYears": zod.number().int().nullable()
+})),
+  "deliveryModes": zod.array(zod.string()),
+  "experience": zod.number().int().nullish(),
+  "qualifications": zod.array(zod.string()),
+  "businessInformation": zod.string().optional(),
+  "availability": zod.string().optional(),
+  "verificationStatus": zod.union([zod.literal('profession-verified'),zod.literal('identity-verified'),zod.literal('registered'),zod.literal(null)]).nullable(),
+  "reviewSummary": zod.object({
+  "count": zod.number().int(),
+  "averageRating": zod.number().nullable()
+}),
+  "publicContact": zod.object({
+  "phone": zod.string().nullish(),
+  "whatsapp": zod.string().nullish(),
+  "verified": zod.literal(false).optional()
+}).nullable()
+}).and(zod.object({
+  "status": zod.enum(['draft', 'pending_review', 'published', 'changes_requested', 'rejected', 'paused', 'suspended']),
+  "generalLocationId": zod.number().int().nullish(),
+  "privatePhone": zod.string().nullish(),
+  "privateEmail": zod.string().nullish(),
+  "publicPhone": zod.string().nullish(),
+  "publicWhatsApp": zod.string().nullish(),
+  "publicContactOptIn": zod.boolean(),
+  "publicContactPendingReview": zod.boolean(),
+  "replayed": zod.boolean()
+}))
+
+
+/**
+ * @summary List provider applications waiting for administrator review
+ */
+export const ListWorkersProviderApplicationsResponse = zod.object({
+  "applications": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "providerType": zod.enum(['Individual professional', 'Business']),
+  "identity": zod.object({
+  "name": zod.string(),
+  "image": zod.string().nullish()
+}),
+  "businessName": zod.string().optional(),
+  "introduction": zod.string().optional(),
+  "generalLocation": zod.string().optional(),
+  "skills": zod.array(zod.object({
+  "categoryId": zod.string(),
+  "categoryName": zod.string(),
+  "serviceName": zod.string(),
+  "subcategory": zod.string().nullish(),
+  "experienceYears": zod.number().int().nullish()
+})),
+  "serviceAreas": zod.array(zod.string()),
+  "publicContact": zod.object({
+  "phone": zod.string().nullish(),
+  "whatsapp": zod.string().nullish(),
+  "verified": zod.literal(false).optional()
+}).nullish(),
+  "status": zod.enum(['pending_review', 'paused']),
+  "submittedAt": zod.coerce.date().nullish(),
+  "possibleDuplicate": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Approve, request changes, or reject a provider application
+ */
+export const ReviewWorkersProviderApplicationParams = zod.object({
+  "providerId": zod.coerce.string().uuid()
+})
+
+export const reviewWorkersProviderApplicationBodyNoteMax = 500;
+
+
+
+export const ReviewWorkersProviderApplicationBody = zod.object({
+  "status": zod.enum(['published', 'changes_requested', 'rejected', 'suspended']),
+  "note": zod.string().max(reviewWorkersProviderApplicationBodyNoteMax).optional()
+})
+
+export const ReviewWorkersProviderApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['published', 'changes_requested', 'rejected', 'suspended']),
+  "reviewedAt": zod.coerce.date()
+})
+
+

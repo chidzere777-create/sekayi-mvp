@@ -23,8 +23,8 @@ function pruneBuckets(now: number, windowMs: number) {
   }
 }
 
-function clientKey(req: Request, scope: string) {
-  const actor = req.sekayiAccount?.id
+function clientKey(req: Request, scope: string, keyByIp = false) {
+  const actor = !keyByIp && req.sekayiAccount?.id
     ? `acct:${req.sekayiAccount.id}`
     : `ip:${req.ip || req.socket.remoteAddress || "unknown"}`;
   return `${scope}:${actor}`;
@@ -34,12 +34,13 @@ export function createWorkersRateLimiter(options: {
   scope: string;
   maxRequests: number;
   windowMs: number;
+  keyByIp?: boolean;
   message?: string;
 }): RequestHandler {
   return (req, res, next) => {
     const now = Date.now();
     pruneBuckets(now, options.windowMs);
-    const key = clientKey(req, options.scope);
+    const key = clientKey(req, options.scope, options.keyByIp);
     const entry = buckets.get(key) ?? { timestamps: [] };
     entry.timestamps = entry.timestamps.filter((ts) => now - ts < options.windowMs);
 

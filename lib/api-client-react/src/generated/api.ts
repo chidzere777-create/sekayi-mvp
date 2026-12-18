@@ -32,7 +32,9 @@ import type {
   HealthStatus,
   ListBulkListingSellersParams,
   ListProductsParams,
+  ListPublicWorkersProvidersParams,
   ListSellersParams,
+  ListWorkersProviderApplications200,
   NotFoundResponse,
   Order,
   OrderCount,
@@ -42,13 +44,18 @@ import type {
   ProductInput,
   ProductUpdate,
   PublicSellerShop,
+  ReviewWorkersProviderApplication200,
   Rider,
   RiderAccess,
   RiderErrorResponse,
   RiderInput,
   Seller,
   SellerInput,
-  SellerUpdate
+  SellerUpdate,
+  WorkersProviderInput,
+  WorkersProviderOwnerResponse,
+  WorkersProviderReviewInput,
+  WorkersPublicProvider
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -2780,5 +2787,344 @@ export const useUpdateOrderStatus = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateOrderStatusMutationOptions(options));
+    }
+
+export const getListPublicWorkersProvidersUrl = (params?: ListPublicWorkersProvidersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/workers/providers?${stringifiedParams}` : `/api/workers/providers`
+}
+
+/**
+ * @summary Browse published service providers
+ */
+export const listPublicWorkersProviders = async (params?: ListPublicWorkersProvidersParams, options?: Parameters<typeof customFetch>[1]): Promise<WorkersPublicProvider[]> => {
+
+  return customFetch<WorkersPublicProvider[]>(getListPublicWorkersProvidersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicWorkersProvidersQueryKey = (params?: ListPublicWorkersProvidersParams,) => {
+    return [
+    `/api/workers/providers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPublicWorkersProvidersQueryOptions = <TData = Awaited<ReturnType<typeof listPublicWorkersProviders>>, TError = ErrorType<unknown>>(params?: ListPublicWorkersProvidersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicWorkersProviders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicWorkersProvidersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicWorkersProviders>>> = ({ signal }) => listPublicWorkersProviders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicWorkersProviders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPublicWorkersProvidersQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicWorkersProviders>>>
+export type ListPublicWorkersProvidersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Browse published service providers
+ */
+
+export function useListPublicWorkersProviders<TData = Awaited<ReturnType<typeof listPublicWorkersProviders>>, TError = ErrorType<unknown>>(
+ params?: ListPublicWorkersProvidersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicWorkersProviders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPublicWorkersProvidersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateWorkersProviderApplicationUrl = () => {
+
+
+
+
+  return `/api/workers/me/provider`
+}
+
+/**
+ * Repeated submissions by the same owner return the existing profile without replacing its saved data.
+ * @summary Create or recover the signed-in account's provider application
+ */
+export const createWorkersProviderApplication = async (workersProviderInput: WorkersProviderInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkersProviderOwnerResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<WorkersProviderOwnerResponse>(getCreateWorkersProviderApplicationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workersProviderInput)
+  }
+);}
+
+
+
+
+
+export const getCreateWorkersProviderApplicationMutationKey = () => ['createWorkersProviderApplication'] as const;
+
+export const getCreateWorkersProviderApplicationMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWorkersProviderApplication>>, TError,CreateWorkersProviderApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWorkersProviderApplication>>, TError,CreateWorkersProviderApplicationMutationVariables, TContext> => {
+
+const mutationKey = getCreateWorkersProviderApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWorkersProviderApplication>>, CreateWorkersProviderApplicationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createWorkersProviderApplication(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWorkersProviderApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof createWorkersProviderApplication>>>
+    export type CreateWorkersProviderApplicationMutationBody = BodyType<WorkersProviderInput>
+    export type CreateWorkersProviderApplicationMutationError = ErrorType<RiderErrorResponse>
+    export type CreateWorkersProviderApplicationMutationVariables = {data: BodyType<WorkersProviderInput>}
+
+    /**
+ * @summary Create or recover the signed-in account's provider application
+ */
+export const useCreateWorkersProviderApplication = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWorkersProviderApplication>>, TError,CreateWorkersProviderApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createWorkersProviderApplication>>,
+        TError,
+        CreateWorkersProviderApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateWorkersProviderApplicationMutationOptions(options));
+    }
+
+export const getListWorkersProviderApplicationsUrl = () => {
+
+
+
+
+  return `/api/workers/admin/providers`
+}
+
+/**
+ * @summary List provider applications waiting for administrator review
+ */
+export const listWorkersProviderApplications = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListWorkersProviderApplications200> => {
+
+  return customFetch<ListWorkersProviderApplications200>(getListWorkersProviderApplicationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWorkersProviderApplicationsQueryKey = () => {
+    return [
+    `/api/workers/admin/providers`
+    ] as const;
+    }
+
+
+export const getListWorkersProviderApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listWorkersProviderApplications>>, TError = ErrorType<RiderErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWorkersProviderApplications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWorkersProviderApplicationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWorkersProviderApplications>>> = ({ signal }) => listWorkersProviderApplications({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWorkersProviderApplications>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWorkersProviderApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listWorkersProviderApplications>>>
+export type ListWorkersProviderApplicationsQueryError = ErrorType<RiderErrorResponse>
+
+
+/**
+ * @summary List provider applications waiting for administrator review
+ */
+
+export function useListWorkersProviderApplications<TData = Awaited<ReturnType<typeof listWorkersProviderApplications>>, TError = ErrorType<RiderErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWorkersProviderApplications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWorkersProviderApplicationsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReviewWorkersProviderApplicationUrl = (providerId: string,) => {
+
+
+
+
+  return `/api/workers/admin/providers/${providerId}/status`
+}
+
+/**
+ * @summary Approve, request changes, or reject a provider application
+ */
+export const reviewWorkersProviderApplication = async (providerId: string,
+    workersProviderReviewInput: WorkersProviderReviewInput, options?: Parameters<typeof customFetch>[1]): Promise<ReviewWorkersProviderApplication200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ReviewWorkersProviderApplication200>(getReviewWorkersProviderApplicationUrl(providerId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workersProviderReviewInput)
+  }
+);}
+
+
+
+
+
+export const getReviewWorkersProviderApplicationMutationKey = () => ['reviewWorkersProviderApplication'] as const;
+
+export const getReviewWorkersProviderApplicationMutationOptions = <TError = ErrorType<RiderErrorResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewWorkersProviderApplication>>, TError,ReviewWorkersProviderApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewWorkersProviderApplication>>, TError,ReviewWorkersProviderApplicationMutationVariables, TContext> => {
+
+const mutationKey = getReviewWorkersProviderApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewWorkersProviderApplication>>, ReviewWorkersProviderApplicationMutationVariables> = (props) => {
+          const {providerId,data} = props ?? {};
+
+          return  reviewWorkersProviderApplication(providerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewWorkersProviderApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof reviewWorkersProviderApplication>>>
+    export type ReviewWorkersProviderApplicationMutationBody = BodyType<WorkersProviderReviewInput>
+    export type ReviewWorkersProviderApplicationMutationError = ErrorType<RiderErrorResponse | NotFoundResponse>
+    export type ReviewWorkersProviderApplicationMutationVariables = {providerId: string;data: BodyType<WorkersProviderReviewInput>}
+
+    /**
+ * @summary Approve, request changes, or reject a provider application
+ */
+export const useReviewWorkersProviderApplication = <TError = ErrorType<RiderErrorResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewWorkersProviderApplication>>, TError,ReviewWorkersProviderApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reviewWorkersProviderApplication>>,
+        TError,
+        ReviewWorkersProviderApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewWorkersProviderApplicationMutationOptions(options));
     }
 

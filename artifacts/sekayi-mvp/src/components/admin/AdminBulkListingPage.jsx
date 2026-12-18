@@ -8,6 +8,7 @@ import BulkPhotoListing from '../market/BulkPhotoListing.jsx'
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '')
 const homePath = `${basePath}/`
 const adminPath = `${basePath}/admin/bulk-listings`
+const workersAdminPath = `${basePath}/admin/workers-applications`
 const signInPath = `${basePath}/sign-in?redirect_url=${encodeURIComponent(adminPath)}`
 
 export default function AdminBulkListingPage() {
@@ -96,6 +97,7 @@ export default function AdminBulkListingPage() {
           <p>Assign listings to existing sellers, review each product, and publish only confirmed items.</p>
         </div>
         <div className="admin-bulk-actions">
+          <a className="admin-access-button" href={workersAdminPath}>Provider applications</a>
           <a className="admin-access-button" href={homePath}><ArrowLeft size={16} /> Marketplace</a>
           <button type="button" className="admin-access-button" onClick={() => signOut({ redirectUrl: homePath })}>
             <LogOut size={16} /> Sign out

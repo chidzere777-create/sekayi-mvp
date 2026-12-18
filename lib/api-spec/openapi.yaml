@@ -20,6 +20,8 @@ tags:
     description: Buyer cart operations
   - name: orders
     description: Marketplace order operations
+  - name: workers
+    description: SekayiWorkers public discovery and provider application operations
 paths:
   /riders:
     get:
@@ -694,12 +696,160 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Order"
+  /workers/providers:
+    get:
+      operationId: listPublicWorkersProviders
+      tags: [workers]
+      summary: Browse published service providers
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+            maxLength: 120
+        - in: query
+          name: categoryId
+          schema:
+            type: string
+            maxLength: 80
+        - in: query
+          name: location
+          schema:
+            type: string
+            maxLength: 80
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Published providers with public-safe profile fields only
+          headers:
+            X-Total-Count:
+              schema:
+                type: integer
+              description: Total matching providers before pagination
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkersPublicProvider"
+  /workers/me/provider:
+    post:
+      operationId: createWorkersProviderApplication
+      tags: [workers]
+      summary: Create or recover the signed-in account's provider application
+      description: Repeated submissions by the same owner return the existing profile without replacing its saved data.
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkersProviderInput"
+      responses:
+        "200":
+          description: Existing owner profile recovered after a repeated submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersProviderOwnerResponse"
+        "201":
+          description: Draft provider application created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersProviderOwnerResponse"
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /workers/admin/providers:
+    get:
+      operationId: listWorkersProviderApplications
+      tags: [workers]
+      summary: List provider applications waiting for administrator review
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Pending provider applications
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [applications]
+                properties:
+                  applications:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorkersProviderApplication"
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "403":
+          $ref: "#/components/responses/RiderError"
+  /workers/admin/providers/{providerId}/status:
+    patch:
+      operationId: reviewWorkersProviderApplication
+      tags: [workers]
+      summary: Approve, request changes, or reject a provider application
+      security:
+        - ClerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/WorkersProviderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkersProviderReviewInput"
+      responses:
+        "200":
+          description: Review decision saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, reviewedAt]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum: [published, changes_requested, rejected, suspended]
+                  reviewedAt:
+                    type: string
+                    format: date-time
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "403":
+          $ref: "#/components/responses/RiderError"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     ClerkSession:
       type: apiKey
       in: cookie
       name: __session
+    SekayiAccountSession:
+      type: apiKey
+      in: cookie
+      name: sekayi_account_session
   parameters:
     SellerId:
       in: path
@@ -729,6 +879,13 @@ components:
       schema:
         type: integer
         minimum: 1
+    WorkersProviderId:
+      in: path
+      name: providerId
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     RiderError:
       description: Rider request rejected or rider service unavailable
@@ -743,6 +900,269 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    WorkersProviderInput:
+      type: object
+      required: [publicName]
+      properties:
+        providerType:
+          type: string
+          enum: [individual, business]
+          default: individual
+        publicName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        businessName:
+          type: ["string", "null"]
+          maxLength: 120
+          description: Required when providerType is business.
+        introduction:
+          type: string
+          maxLength: 1500
+        businessInformation:
+          type: string
+          maxLength: 1000
+        availability:
+          type: string
+          maxLength: 300
+        deliveryModes:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            maxLength: 80
+        qualifications:
+          type: array
+          maxItems: 15
+          items:
+            type: string
+            maxLength: 160
+        generalLocationSlug:
+          type: string
+          maxLength: 80
+        generalLocationId:
+          type: integer
+          minimum: 1
+        privatePhone:
+          type: ["string", "null"]
+          maxLength: 40
+          description: Owner-only contact field; never included in public discovery responses.
+        privateEmail:
+          type: ["string", "null"]
+          format: email
+          maxLength: 160
+          description: Owner-only contact field; never included in public discovery responses.
+        publicPhone:
+          type: ["string", "null"]
+          maxLength: 40
+          description: Zimbabwe phone number shown only after explicit consent and administrator publication.
+        publicWhatsApp:
+          type: ["string", "null"]
+          maxLength: 40
+          description: Zimbabwe WhatsApp number shown only after explicit consent and administrator publication.
+        publicContactOptIn:
+          type: boolean
+          default: false
+        website:
+          type: string
+          maxLength: 0
+          description: Spam honeypot field; must be empty.
+    WorkersProviderOwnerResponse:
+      allOf:
+        - $ref: "#/components/schemas/WorkersPublicProvider"
+        - type: object
+          required: [status, publicContactOptIn, publicContactPendingReview, replayed]
+          properties:
+            status:
+              type: string
+              enum: [draft, pending_review, published, changes_requested, rejected, paused, suspended]
+            generalLocationId:
+              type: ["integer", "null"]
+            privatePhone:
+              type: ["string", "null"]
+            privateEmail:
+              type: ["string", "null"]
+            publicPhone:
+              type: ["string", "null"]
+            publicWhatsApp:
+              type: ["string", "null"]
+            publicContactOptIn:
+              type: boolean
+            publicContactPendingReview:
+              type: boolean
+            replayed:
+              type: boolean
+    WorkersPublicProvider:
+      type: object
+      required: [id, providerType, providerTypeCode, identity, businessName, introduction, generalLocation, primaryLocation, serviceAreas, serviceAreaDetails, skills, deliveryModes, qualifications, verificationStatus, reviewSummary, publicContact]
+      properties:
+        id:
+          type: string
+          format: uuid
+        providerType:
+          type: string
+          enum: [Individual professional, Business]
+        providerTypeCode:
+          type: string
+          enum: [individual, business]
+        identity:
+          type: object
+          required: [name, image]
+          properties:
+            name:
+              type: string
+            image:
+              type: ["string", "null"]
+        businessName:
+          type: string
+        introduction:
+          type: string
+        generalLocation:
+          type: string
+        primaryLocation:
+          type: string
+        serviceAreas:
+          type: array
+          items:
+            type: string
+        serviceAreaDetails:
+          type: array
+          items:
+            type: object
+            required: [locationId, slug, name, coverageType]
+            properties:
+              locationId:
+                type: integer
+              slug:
+                type: string
+              name:
+                type: string
+              coverageType:
+                type: string
+                enum: [primary, serves]
+        skills:
+          type: array
+          items:
+            type: object
+            required: [categoryId, categoryName, subcategory, serviceName, experienceYears]
+            properties:
+              categoryId:
+                type: string
+              categoryName:
+                type: string
+              subcategory:
+                type: ["string", "null"]
+              serviceName:
+                type: string
+              experienceYears:
+                type: ["integer", "null"]
+        deliveryModes:
+          type: array
+          items:
+            type: string
+        experience:
+          type: ["integer", "null"]
+        qualifications:
+          type: array
+          items:
+            type: string
+        businessInformation:
+          type: string
+        availability:
+          type: string
+        verificationStatus:
+          type: ["string", "null"]
+          enum: [profession-verified, identity-verified, registered, null]
+        reviewSummary:
+          type: object
+          required: [count, averageRating]
+          properties:
+            count:
+              type: integer
+            averageRating:
+              type: ["number", "null"]
+        publicContact:
+          type: ["object", "null"]
+          properties:
+            phone:
+              type: ["string", "null"]
+            whatsapp:
+              type: ["string", "null"]
+            verified:
+              type: boolean
+              const: false
+    WorkersProviderApplication:
+      type: object
+      required: [id, providerType, identity, status, skills, serviceAreas, possibleDuplicate]
+      properties:
+        id:
+          type: string
+          format: uuid
+        providerType:
+          type: string
+          enum: [Individual professional, Business]
+        identity:
+          type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+            image:
+              type: ["string", "null"]
+        businessName:
+          type: string
+        introduction:
+          type: string
+        generalLocation:
+          type: string
+        skills:
+          type: array
+          items:
+            type: object
+            required: [categoryId, categoryName, serviceName]
+            properties:
+              categoryId:
+                type: string
+              categoryName:
+                type: string
+              serviceName:
+                type: string
+              subcategory:
+                type: ["string", "null"]
+              experienceYears:
+                type: ["integer", "null"]
+        serviceAreas:
+          type: array
+          items:
+            type: string
+        publicContact:
+          type: ["object", "null"]
+          properties:
+            phone:
+              type: ["string", "null"]
+            whatsapp:
+              type: ["string", "null"]
+            verified:
+              type: boolean
+              const: false
+        status:
+          type: string
+          enum: [pending_review, paused]
+        submittedAt:
+          type: ["string", "null"]
+          format: date-time
+        possibleDuplicate:
+          type: boolean
+    WorkersProviderReviewInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [published, changes_requested, rejected, suspended]
+        note:
+          type: string
+          maxLength: 500
     Rider:
       type: object
       required: [id, name, whatsapp, location, vehicle]

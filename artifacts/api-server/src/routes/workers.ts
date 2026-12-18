@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type RequestHandler, type Response } from "express";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getAuth } from "@clerk/express";
 import {
   db,
@@ -76,6 +76,14 @@ const UUID_PATTERN =
 
 function paramString(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+function normalizeZimbabweContact(value: string | null | undefined): string | null {
+  if (!value?.trim()) return null;
+  const compact = value.trim().replace(/[\s()-]/g, "");
+  if (/^\+263\d{8,10}$/.test(compact)) return compact;
+  if (/^0\d{8,10}$/.test(compact)) return `+263${compact.slice(1)}`;
+  throw new WorkersHttpError(400, "Use a Zimbabwe number beginning with +263 or 0.");
 }
 
 function handleWorkersError(req: Request, res: Response, error: unknown) {
@@ -159,6 +167,12 @@ const providerProfileWriteLimit = createWorkersRateLimiter({
   scope: "workers-provider-profile-write",
   maxRequests: 30,
   windowMs: 60_000,
+});
+const providerApplicationCreateLimit = createWorkersRateLimiter({
+  scope: "workers-provider-application-create",
+  maxRequests: 3,
+  windowMs: 15 * 60_000,
+  keyByIp: true,
 });
 const providerSkillsWriteLimit = createWorkersRateLimiter({
   scope: "workers-provider-skills-write",
@@ -432,7 +446,18 @@ router.post(
   },
 );
 
-router.get("/workers/account/me", requireSekayiAccount, async (req, res) => {
+router.get(
+  "/workers/account/me",
+  (req, res, next) => {
+    // This is a session-discovery endpoint used by the guest directory. An
+    // anonymous visitor is a valid guest, not an authorization failure.
+    if (!sessionTokenFromRequest(req)) {
+      res.json({ account: null });
+      return;
+    }
+    return requireSekayiAccount(req, res, next);
+  },
+  async (req, res) => {
   try {
     const account = req.sekayiAccount!;
     const [provider] = await db
@@ -458,7 +483,8 @@ router.get("/workers/account/me", requireSekayiAccount, async (req, res) => {
   } catch (error) {
     handleWorkersError(req, res, error);
   }
-});
+  },
+);
 
 router.post(
   "/workers/account/recover",
@@ -847,6 +873,10 @@ router.get("/workers/me/provider", requireSekayiAccount, async (req, res) => {
       generalLocationSlug: generalLoc?.slug ?? null,
       privatePhone: provider.privatePhone,
       privateEmail: provider.privateEmail,
+      publicPhone: provider.publicPhone,
+      publicWhatsApp: provider.publicWhatsApp,
+      publicContactOptIn: provider.publicContactOptIn,
+      publicContactPendingReview: provider.publicContactPendingReview,
       verificationCases,
     });
   } catch (error) {
@@ -858,12 +888,25 @@ router.post(
   "/workers/me/provider",
   requireSameOriginWorkersRequest,
   requireSekayiAccount,
-  providerProfileWriteLimit,
+  providerApplicationCreateLimit,
   async (req, res) => {
     try {
       await ensureWorkersReferenceData();
       const account = req.sekayiAccount!;
       const input = CreateProviderBody.parse(req.body);
+      if (input.providerType === "business" && !input.businessName?.trim()) {
+        throw new WorkersHttpError(400, "Business name is required for business provider profiles.");
+      }
+      const publicContactOptIn = input.publicContactOptIn === true;
+      const publicPhone = publicContactOptIn
+        ? normalizeZimbabweContact(input.publicPhone)
+        : null;
+      const publicWhatsApp = publicContactOptIn
+        ? normalizeZimbabweContact(input.publicWhatsApp)
+        : null;
+      if (publicContactOptIn && !publicPhone && !publicWhatsApp) {
+        throw new WorkersHttpError(400, "Add a phone or WhatsApp number before publishing contact details.");
+      }
 
       const generalLocationId =
         input.generalLocationId || input.generalLocationSlug
@@ -873,16 +916,7 @@ router.post(
             })
           : null;
 
-      const created = await db.transaction(async (tx) => {
-        const [existing] = await tx
-          .select({ id: workersProviders.id })
-          .from(workersProviders)
-          .where(eq(workersProviders.ownerAccountId, account.id))
-          .limit(1);
-        if (existing) {
-          throw new WorkersHttpError(409, "This Sekayi account already owns a provider profile.");
-        }
-
+      const creation = await db.transaction(async (tx) => {
         await tx
           .insert(sekayiAccountRoles)
           .values({
@@ -894,7 +928,7 @@ router.post(
             target: [sekayiAccountRoles.accountId, sekayiAccountRoles.role],
           });
 
-        const [provider] = await tx
+        const [insertedProvider] = await tx
           .insert(workersProviders)
           .values({
             ownerAccountId: account.id,
@@ -909,28 +943,54 @@ router.post(
             generalLocationId,
             privatePhone: input.privatePhone || null,
             privateEmail: input.privateEmail || null,
+            publicPhone,
+            publicWhatsApp,
+            publicContactOptIn,
+            publicContactConsentedAt: publicContactOptIn ? new Date() : null,
             status: "draft",
           })
+          .onConflictDoNothing({ target: workersProviders.ownerAccountId })
           .returning();
+
+        if (!insertedProvider) {
+          const [existingProvider] = await tx
+            .select()
+            .from(workersProviders)
+            .where(eq(workersProviders.ownerAccountId, account.id))
+            .limit(1);
+          if (!existingProvider) {
+            throw new WorkersHttpError(409, "A provider profile could not be recovered after a repeated submission.");
+          }
+          return { provider: existingProvider, replayed: true };
+        }
 
         await tx.insert(workersAuditEvents).values({
           accountActorId: account.id,
           action: "provider.created",
           subjectType: "workers_provider",
-          subjectId: provider.publicId,
-          metadata: { status: "draft", providerType: provider.providerType },
+          subjectId: insertedProvider.publicId,
+          metadata: {
+            status: "draft",
+            providerType: insertedProvider.providerType,
+            publicContactOptIn,
+          },
         });
 
-        return provider;
+        return { provider: insertedProvider, replayed: false };
       });
 
-      const [publicView] = await hydratePublicProviders([created]);
-      res.status(201).json({
+      const [publicView] = await hydratePublicProviders([creation.provider]);
+      res.status(creation.replayed ? 200 : 201).json({
         ...publicView,
-        status: created.status,
-        generalLocationId: created.generalLocationId,
-        privatePhone: created.privatePhone,
-        privateEmail: created.privateEmail,
+        status: creation.provider.status,
+        generalLocationId: creation.provider.generalLocationId,
+        privatePhone: creation.provider.privatePhone,
+        privateEmail: creation.provider.privateEmail,
+        publicPhone: creation.provider.publicPhone,
+        publicWhatsApp: creation.provider.publicWhatsApp,
+        publicContactOptIn: creation.provider.publicContactOptIn,
+        publicContactPendingReview: creation.provider.publicContactPendingReview,
+        replayed: creation.replayed,
         verificationCases: [],
       });
     } catch (error) {
@@ -950,6 +1010,44 @@ router.patch(
       const account = req.sekayiAccount!;
       const provider = await getOwnedProviderOrThrow(account.id);
       const input = UpdateProviderBody.parse(req.body);
+      const nextProviderType = input.providerType ?? provider.providerType;
+      const nextBusinessName =
+        input.businessName !== undefined
+          ? input.businessName?.trim() || null
+          : provider.businessName;
+      if (nextProviderType === "business" && !nextBusinessName) {
+        throw new WorkersHttpError(400, "Business name is required for business provider profiles.");
+      }
+      const publicContactOptIn = input.publicContactOptIn ?? provider.publicContactOptIn;
+      const publicPhone = publicContactOptIn
+        ? input.publicPhone !== undefined
+          ? normalizeZimbabweContact(input.publicPhone)
+          : provider.publicPhone
+        : null;
+      const publicWhatsApp = publicContactOptIn
+        ? input.publicWhatsApp !== undefined
+          ? normalizeZimbabweContact(input.publicWhatsApp)
+          : provider.publicWhatsApp
+        : null;
+      if (publicContactOptIn && !publicPhone && !publicWhatsApp) {
+        throw new WorkersHttpError(400, "Add a phone or WhatsApp number before publishing contact details.");
+      }
+      const contactValuesChanged =
+        publicPhone !== provider.publicPhone ||
+        publicWhatsApp !== provider.publicWhatsApp;
+      const contactConsentChanged =
+        publicContactOptIn !== provider.publicContactOptIn;
+      const contactFieldsChanged = contactValuesChanged || contactConsentChanged;
+      if (
+        contactValuesChanged &&
+        publicContactOptIn &&
+        input.publicContactOptIn !== true
+      ) {
+        throw new WorkersHttpError(
+          400,
+          "Confirm public-contact consent again when changing a contact detail.",
+        );
+      }
 
       let nextStatus = provider.status;
       let submittedAt = provider.submittedAt;
@@ -966,6 +1064,16 @@ router.patch(
           submittedAt = new Date();
         }
       }
+      const contactReviewRequired =
+        contactFieldsChanged &&
+        publicContactOptIn &&
+        (provider.status === "published" || provider.status === "paused");
+      if (contactReviewRequired && provider.status === "published") {
+        nextStatus = "paused";
+      }
+      const publicContactPendingReview = publicContactOptIn
+        ? contactReviewRequired || provider.publicContactPendingReview
+        : false;
 
       const generalLocationId =
         input.generalLocationId !== undefined || input.generalLocationSlug !== undefined
@@ -979,10 +1087,9 @@ router.patch(
         const rows = await tx
           .update(workersProviders)
           .set({
-            providerType: input.providerType ?? provider.providerType,
+            providerType: nextProviderType,
             publicName: input.publicName ?? provider.publicName,
-            businessName:
-              input.businessName !== undefined ? input.businessName || null : provider.businessName,
+            businessName: nextBusinessName,
             introduction: input.introduction ?? provider.introduction,
             businessInformation: input.businessInformation ?? provider.businessInformation,
             availability: input.availability ?? provider.availability,
@@ -993,6 +1100,15 @@ router.patch(
               input.privatePhone !== undefined ? input.privatePhone || null : provider.privatePhone,
             privateEmail:
               input.privateEmail !== undefined ? input.privateEmail || null : provider.privateEmail,
+            publicPhone,
+            publicWhatsApp,
+            publicContactOptIn,
+            publicContactConsentedAt: publicContactOptIn
+              ? contactFieldsChanged
+                ? new Date()
+                : provider.publicContactConsentedAt
+              : null,
+            publicContactPendingReview,
             status: nextStatus,
             submittedAt,
             updatedAt: new Date(),
@@ -1009,6 +1125,15 @@ router.patch(
             metadata: { from: provider.status, to: nextStatus },
           });
         }
+        if (contactFieldsChanged) {
+          await tx.insert(workersAuditEvents).values({
+            accountActorId: account.id,
+            action: "provider.public_contact_updated",
+            subjectType: "workers_provider",
+            subjectId: provider.publicId,
+            metadata: { optedIn: publicContactOptIn },
+          });
+        }
         return rows;
       });
 
@@ -1021,6 +1146,10 @@ router.patch(
         generalLocationId: updated.generalLocationId,
         privatePhone: updated.privatePhone,
         privateEmail: updated.privateEmail,
+        publicPhone: updated.publicPhone,
+        publicWhatsApp: updated.publicWhatsApp,
+        publicContactOptIn: updated.publicContactOptIn,
+        publicContactPendingReview: updated.publicContactPendingReview,
       });
     } catch (error) {
       handleWorkersError(req, res, error);
@@ -2334,6 +2463,68 @@ router.patch(
 // ---------------------------------------------------------------------------
 
 router.get(
+  "/workers/admin/providers",
+  requireBulkPhotoAdmin,
+  async (req, res) => {
+    try {
+      await ensureWorkersReferenceData();
+      const providerRows = await db
+        .select()
+        .from(workersProviders)
+        .where(
+          or(
+            eq(workersProviders.status, "pending_review"),
+            eq(workersProviders.publicContactPendingReview, true),
+          ),
+        )
+        .orderBy(asc(workersProviders.submittedAt), asc(workersProviders.id))
+        .limit(100);
+      const publicViews = await hydratePublicProviders(providerRows);
+      const matches = new Map<string, number[]>();
+
+      for (const provider of providerRows) {
+        const keys = Array.from(
+          new Set(
+            [provider.privatePhone, provider.privateEmail, provider.publicPhone, provider.publicWhatsApp]
+              .filter((value): value is string => Boolean(value?.trim()))
+              .map((value) => value.trim().toLowerCase().replace(/\s+/g, "")),
+          ),
+        );
+        for (const key of keys) {
+          const ids = matches.get(key) ?? [];
+          ids.push(provider.id);
+          matches.set(key, ids);
+        }
+      }
+
+      const duplicateIds = new Set<number>();
+      for (const ids of matches.values()) {
+        if (ids.length > 1) ids.forEach((id) => duplicateIds.add(id));
+      }
+
+      res.json({
+        applications: providerRows.map((provider, index) => ({
+          ...publicViews[index],
+          status: provider.status,
+          submittedAt: provider.submittedAt,
+          publicContact:
+            provider.publicContactOptIn
+              ? {
+                  phone: provider.publicPhone,
+                  whatsapp: provider.publicWhatsApp,
+                  verified: false,
+                }
+              : null,
+          possibleDuplicate: duplicateIds.has(provider.id),
+        })),
+      });
+    } catch (error) {
+      handleWorkersError(req, res, error);
+    }
+  },
+);
+
+router.get(
   "/workers/admin/verification-cases",
   requireBulkPhotoAdmin,
   async (req, res) => {
@@ -2404,6 +2595,7 @@ router.patch(
             status: input.status,
             reviewedAt: new Date(),
             updatedAt: new Date(),
+            publicContactPendingReview: false,
           })
           .where(eq(workersProviders.id, provider.id))
           .returning();

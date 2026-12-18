@@ -15,7 +15,7 @@ export const PROVIDER_ADMIN_TRANSITIONS: Record<string, string[]> = {
   pending_review: ["published", "changes_requested", "rejected", "suspended"],
   changes_requested: ["published", "rejected", "suspended"],
   published: ["changes_requested", "suspended"],
-  paused: ["published", "suspended"],
+  paused: ["published", "changes_requested", "suspended"],
   rejected: ["pending_review", "published"],
   suspended: ["published", "changes_requested"],
 };
@@ -35,7 +35,7 @@ export const RecoverAccountBody = z.object({
   recoveryCode: z.string().trim().min(16).max(128),
 });
 
-export const CreateProviderBody = z.object({
+const ProviderProfileBody = z.object({
   providerType: z.enum(["individual", "business"]).default("individual"),
   publicName: z.string().trim().min(2).max(120),
   businessName: z.string().trim().max(120).optional().nullable(),
@@ -48,9 +48,23 @@ export const CreateProviderBody = z.object({
   generalLocationId: z.number().int().positive().optional(),
   privatePhone: z.string().trim().max(40).optional().nullable(),
   privateEmail: z.string().trim().email().max(160).optional().nullable().or(z.literal("")),
+  publicPhone: z.string().trim().max(40).optional().nullable(),
+  publicWhatsApp: z.string().trim().max(40).optional().nullable(),
+  publicContactOptIn: z.boolean().default(false),
+  website: z.string().trim().max(0).optional(),
 });
 
-export const UpdateProviderBody = CreateProviderBody.partial().extend({
+export const CreateProviderBody = ProviderProfileBody.superRefine((input, context) => {
+  if (input.providerType === "business" && !input.businessName?.trim()) {
+    context.addIssue({
+      code: "custom",
+      path: ["businessName"],
+      message: "Business name is required for business provider profiles.",
+    });
+  }
+});
+
+export const UpdateProviderBody = ProviderProfileBody.partial().extend({
   status: z.enum(["draft", "pending_review", "published", "paused"]).optional(),
 });
 
@@ -185,6 +199,9 @@ export function formatPublicProvider(input: {
     deliveryModes: string[];
     qualifications: string[];
     status: string;
+    publicPhone?: string | null;
+    publicWhatsApp?: string | null;
+    publicContactOptIn?: boolean;
   };
   generalLocationName: string | null;
   skills: Array<{
@@ -235,6 +252,14 @@ export function formatPublicProvider(input: {
     qualifications: input.provider.qualifications,
     businessInformation: input.provider.businessInformation || input.provider.businessName || "",
     availability: input.provider.availability,
+    publicContact:
+      input.provider.status === "published" && input.provider.publicContactOptIn
+        ? {
+            phone: input.provider.publicPhone || null,
+            whatsapp: input.provider.publicWhatsApp || null,
+            verified: false,
+          }
+        : null,
     verificationStatus: deriveVerificationStatus(input.provider.status, input.verifiedCheckTypes),
     reviewSummary: input.reviewSummary,
   };

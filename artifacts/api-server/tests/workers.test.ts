@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import express from "express";
-import { db } from "@workspace/db";
+import { db, workersProviders } from "@workspace/db";
 import {
   CreateQuoteBody,
+  CreateProviderBody,
   CreateReviewBody,
   CreateServiceRequestBody,
   CreateVerificationCaseBody,
+  ReplaceServiceAreasBody,
+  ReplaceSkillsBody,
   deriveVerificationStatus,
   formatPublicProvider,
   MAX_REQUEST_RECIPIENTS,
@@ -28,6 +31,7 @@ vi.mock("drizzle-orm", () => ({
   isNull: (...values: unknown[]) => values,
   lt: (...values: unknown[]) => values,
   ne: (...values: unknown[]) => values,
+  or: (...values: unknown[]) => values,
   sql: (...values: unknown[]) => values,
 }));
 
@@ -84,6 +88,33 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers domain rules and privacy", () => {
+  it("can throttle applications by IP rather than account identity", async () => {
+    const app = express();
+    app.use((req: any, _res, next) => {
+      req.sekayiAccount = { id: req.headers["x-test-account"] };
+      next();
+    });
+    app.post(
+      "/application",
+      createWorkersRateLimiter({
+        scope: "test-workers-application",
+        maxRequests: 1,
+        windowMs: 60_000,
+        keyByIp: true,
+      }),
+      (_req, res) => res.json({ ok: true }),
+    );
+
+    const first = await expressRequest(app, "POST", "/application", {}, {
+      "x-test-account": "account-one",
+    });
+    const second = await expressRequest(app, "POST", "/application", {}, {
+      "x-test-account": "account-two",
+    });
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(429);
+  });
+
   it("enforces the maximum of 5 recipient providers on service requests", () => {
     const valid = CreateServiceRequestBody.safeParse({
       categorySlug: "electrical-solar",
@@ -165,6 +196,9 @@ describe("SekayiWorkers domain rules and privacy", () => {
         deliveryModes: ["Travels to customers"],
         qualifications: ["Class 1 Electrician"],
         status: "published",
+        publicPhone: "+263771234567",
+        publicWhatsApp: null,
+        publicContactOptIn: true,
       },
       generalLocationName: "Harare",
       skills: [
@@ -186,10 +220,95 @@ describe("SekayiWorkers domain rules and privacy", () => {
 
     expect(formatted.id).toBe("11111111-1111-4111-8111-111111111111");
     expect(formatted.verificationStatus).toBe("registered");
+    expect(formatted.publicContact).toEqual({
+      phone: "+263771234567",
+      whatsapp: null,
+      verified: false,
+    });
     expect(formatted.experience).toBe(7);
     expect("privatePhone" in formatted).toBe(false);
     expect("privateEmail" in formatted).toBe(false);
     expect("ownerAccountId" in formatted).toBe(false);
+
+    const pending = formatPublicProvider({
+      provider: {
+        id: 7,
+        publicId: "11111111-1111-4111-8111-111111111111",
+        providerType: "individual",
+        publicName: "Tinashe Solar",
+        businessName: null,
+        introduction: "Solar and electrical installations.",
+        businessInformation: "",
+        availability: "Mon-Sat",
+        deliveryModes: [],
+        qualifications: [],
+        status: "pending_review",
+        publicPhone: "+263771234567",
+        publicWhatsApp: null,
+        publicContactOptIn: true,
+      },
+      generalLocationName: "Harare",
+      skills: [],
+      serviceAreas: [],
+      verifiedCheckTypes: [],
+      reviewSummary: { count: 0, averageRating: null },
+    });
+    expect(pending.publicContact).toBeNull();
+  });
+
+  it("validates the public-contact consent and registration honeypot fields", () => {
+    expect(
+      CreateProviderBody.safeParse({
+        publicName: "Test provider",
+        publicPhone: "+263771234567",
+        publicContactOptIn: true,
+        website: "",
+      }).success,
+    ).toBe(true);
+    expect(
+      CreateProviderBody.safeParse({
+        publicName: "Test provider",
+        website: "bot-filled",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("supports individual and business applications with multiple skills and service areas", () => {
+    expect(
+      CreateProviderBody.safeParse({
+        providerType: "individual",
+        publicName: "Tariro Moyo",
+      }).success,
+    ).toBe(true);
+    expect(
+      CreateProviderBody.safeParse({
+        providerType: "business",
+        publicName: "Moyo Services",
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateProviderBody.safeParse({
+        providerType: "business",
+        publicName: "Moyo Services",
+        businessName: "Moyo Electrical and Plumbing",
+      }).success,
+    ).toBe(true);
+    expect(
+      ReplaceSkillsBody.safeParse({
+        skills: [
+          { categorySlug: "electrical-solar", skillName: "Solar installation" },
+          { categorySlug: "plumbing", skillName: "Pipe repairs" },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      ReplaceServiceAreasBody.safeParse({
+        areas: [
+          { locationSlug: "harare", coverageType: "primary" },
+          { locationSlug: "chitungwiza", coverageType: "serves" },
+        ],
+      }).success,
+    ).toBe(true);
   });
 
   it("blocks owner self-publication transitions", () => {
@@ -212,7 +331,6 @@ describe("SekayiWorkers router auth & rollback gate", () => {
   it("requires a verified Sekayi account session for private Stage 3C endpoints", async () => {
     const app = buildApp();
     const privateRoutes: Array<[string, string]> = [
-      ["GET", "/workers/account/me"],
       ["GET", "/workers/me/provider"],
       ["POST", "/workers/me/provider"],
       ["GET", "/workers/me/notifications"],
@@ -336,6 +454,110 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     expect(response.body.error).toMatch(/no provider profile exists/i);
   });
 
+  it("recovers an existing provider profile after a repeated application submission", async () => {
+    const app = buildApp();
+    const existingProvider = {
+      id: 4,
+      publicId: "11111111-1111-4111-8111-111111111111",
+      ownerAccountId: 1,
+      providerType: "individual",
+      publicName: "Tariro Moyo",
+      businessName: null,
+      introduction: "",
+      businessInformation: "",
+      availability: "",
+      deliveryModes: [],
+      qualifications: [],
+      generalLocationId: null,
+      privatePhone: null,
+      privateEmail: null,
+      publicPhone: null,
+      publicWhatsApp: null,
+      publicContactOptIn: false,
+      publicContactConsentedAt: null,
+      publicContactPendingReview: false,
+      status: "draft",
+      submittedAt: null,
+      reviewedAt: null,
+    };
+    let selectIndex = 0;
+    const selectRows = [
+      [{ sessionId: 2, id: 1, publicId: "account-1" }],
+      [{ role: "customer" }],
+      [],
+      [],
+      [],
+      [],
+    ];
+    (db as any).select = vi.fn(() => {
+      const rows = selectRows[selectIndex++] ?? [];
+      const query: any = {
+        from() { return query; },
+        innerJoin() { return query; },
+        leftJoin() { return query; },
+        where() { return query; },
+        orderBy() { return query; },
+        limit: async () => rows,
+        then(resolve: any, reject: any) {
+          return Promise.resolve(rows).then(resolve, reject);
+        },
+      };
+      return query;
+    });
+    (db as any).update = () => ({
+      set: () => ({ where: async () => [] }),
+    });
+    let providerInsertAttempts = 0;
+    const tx = {
+      insert(table: unknown) {
+        if (table === workersProviders) {
+          providerInsertAttempts += 1;
+          return {
+            values() {
+              return {
+                onConflictDoNothing() {
+                  return { returning: async () => [] };
+                },
+              };
+            },
+          };
+        }
+        return {
+          values() {
+            return { onConflictDoNothing: async () => [] };
+          },
+        };
+      },
+      select() {
+        const query: any = {
+          from() { return query; },
+          where() { return query; },
+          limit: async () => [existingProvider],
+        };
+        return query;
+      },
+    };
+    (db as any).transaction = vi.fn(async (run: (transaction: any) => unknown) => run(tx));
+
+    const response = await expressRequest(
+      app,
+      "POST",
+      "/workers/me/provider",
+      { publicName: "New body should not overwrite saved data" },
+      {
+        host: "sekayi.test",
+        origin: "http://sekayi.test",
+        cookie: "sekayi_account_session=opaque",
+      },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.replayed).toBe(true);
+    expect(response.body.identity.name).toBe("Tariro Moyo");
+    expect(providerInsertAttempts).toBe(1);
+    expect(selectIndex).toBe(6);
+  });
+
   it("limits repeated writes and rejects replayed recovery codes", async () => {
     const limitedApp = express();
     const limiter = createWorkersRateLimiter({
@@ -376,6 +598,14 @@ describe("SekayiWorkers router auth & rollback gate", () => {
       status: "hidden",
     });
     expect(response.status).toBe(401);
+    const providerQueue = await expressRequest(app, "GET", "/workers/admin/providers");
+    expect(providerQueue.status).toBe(401);
+  });
+
+  it("treats anonymous account discovery as a guest response", async () => {
+    const response = await expressRequest(buildApp(), "GET", "/workers/account/me");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ account: null });
   });
 
   it("supports clean feature-flag rollback via SEKAYI_WORKERS_DISABLED without touching Market", async () => {

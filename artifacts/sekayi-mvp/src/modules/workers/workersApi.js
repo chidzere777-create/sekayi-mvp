@@ -63,6 +63,14 @@ export const workersApi = {
   },
   getProvider: (providerId) => request(`/providers/${encodeURIComponent(providerId)}`),
 
+  // Administrator moderation
+  listAdminProviderApplications: () => request("/admin/providers"),
+  updateAdminProviderStatus: (providerId, status, note = "") =>
+    request(
+      `/admin/providers/${encodeURIComponent(providerId)}/status`,
+      json("PATCH", { status, note }),
+    ),
+
   // Provider ownership & profile
   getMyProvider: () => request("/me/provider"),
   createMyProvider: (body) => request("/me/provider", json("POST", body)),

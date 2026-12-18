@@ -29,6 +29,10 @@ export default function ProviderDashboard({
   const [generalLocationSlug, setGeneralLocationSlug] = useState("harare");
   const [privatePhone, setPrivatePhone] = useState("");
   const [privateEmail, setPrivateEmail] = useState("");
+  const [publicPhone, setPublicPhone] = useState("");
+  const [publicWhatsApp, setPublicWhatsApp] = useState("");
+  const [publicContactOptIn, setPublicContactOptIn] = useState(false);
+  const [website, setWebsite] = useState("");
 
   // Skills & service areas
   const [skills, setSkills] = useState([]);
@@ -68,6 +72,9 @@ export default function ProviderDashboard({
       setGeneralLocationSlug(hydratedSlug);
       setPrivatePhone(profile.privatePhone || "");
       setPrivateEmail(profile.privateEmail || "");
+      setPublicPhone(profile.publicPhone || "");
+      setPublicWhatsApp(profile.publicWhatsApp || "");
+      setPublicContactOptIn(profile.publicContactOptIn === true);
       setSkills(
         (profile.skills || []).map((skill) => ({
           categorySlug: skill.categoryId,
@@ -116,6 +123,7 @@ export default function ProviderDashboard({
         createdAccount = await workersApi.createAccount();
         setVisibleRecoveryCode(createdAccount?.recoveryCode || "");
         onRecoveryCode?.(createdAccount?.recoveryCode);
+        onAccountReady?.(createdAccount);
       }
       const payload = {
         providerType,
@@ -126,14 +134,25 @@ export default function ProviderDashboard({
         generalLocationSlug,
         privatePhone: privatePhone.trim() || null,
         privateEmail: privateEmail.trim() || null,
+        publicPhone: publicPhone.trim() || null,
+        publicWhatsApp: publicWhatsApp.trim() || null,
+        publicContactOptIn,
+        website,
       };
       if (!provider) {
-        await workersApi.createMyProvider(payload);
-        if (createdAccount) onAccountReady(createdAccount);
-        setMessage("Draft provider profile created. Add your skills and service areas, then submit for review.");
+        const saved = await workersApi.createMyProvider(payload);
+        setMessage(
+          saved?.replayed
+            ? "Your existing provider profile was recovered. Continue editing it below."
+            : "Draft provider profile created. Add your skills and service areas, then submit for review.",
+        );
       } else {
-        await workersApi.updateMyProvider(payload);
-        setMessage("Provider profile saved.");
+        const updated = await workersApi.updateMyProvider(payload);
+        setMessage(
+          updated?.publicContactPendingReview
+            ? "Public contact changes are hidden until an administrator reviews them."
+            : "Provider profile saved.",
+        );
       }
       await loadProviderWorkspace(true);
     } catch (err) {
@@ -257,7 +276,7 @@ export default function ProviderDashboard({
             <strong>One-time recovery code — save this now</strong>
           </div>
           <code>{visibleRecoveryCode}</code>
-          <p>This code is shown once. Store it somewhere private to recover your account on another device.</p>
+          <p>This code is shown once and replaces contact-based recovery for this pilot. Save it somewhere private before leaving; it is needed to recover access on another device.</p>
         </div>
       )}
       {loading && <p className="workers-directory-description">Loading provider workspace…</p>}
@@ -265,6 +284,17 @@ export default function ProviderDashboard({
       <div className="workers-dashboard-stack">
         <form className="workers-subpanel workers-form-stack" onSubmit={handleSaveProfile}>
           <h3>Profile details</h3>
+          <label className="workers-honeypot" aria-hidden="true">
+            Leave this field blank
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(event) => setWebsite(event.target.value)}
+            />
+          </label>
           <div className="workers-form-row">
             <label className="workers-form-field">
               <span>Provider type</span>
@@ -296,6 +326,7 @@ export default function ProviderDashboard({
                 onChange={(e) => setBusinessName(e.target.value)}
                 placeholder="Registered or trading business name"
                 maxLength={120}
+                required
               />
             </label>
           )}
@@ -359,6 +390,47 @@ export default function ProviderDashboard({
               />
             </label>
           </div>
+
+          <fieldset className="workers-public-contact">
+            <legend>Optional public contact</legend>
+            <p>
+              These details appear on your public profile only if you give
+              permission. Sekayi does not verify them.
+            </p>
+            <div className="workers-form-row">
+              <label className="workers-form-field">
+                <span>Public phone</span>
+                <input
+                  type="tel"
+                  value={publicPhone}
+                  onChange={(event) => setPublicPhone(event.target.value)}
+                  placeholder="+263771234567"
+                  autoComplete="tel"
+                />
+              </label>
+              <label className="workers-form-field">
+                <span>Public WhatsApp</span>
+                <input
+                  type="tel"
+                  value={publicWhatsApp}
+                  onChange={(event) => setPublicWhatsApp(event.target.value)}
+                  placeholder="+263771234567"
+                  autoComplete="tel"
+                />
+              </label>
+            </div>
+            <label className="workers-public-contact-consent">
+              <input
+                type="checkbox"
+                checked={publicContactOptIn}
+                onChange={(event) => setPublicContactOptIn(event.target.checked)}
+              />
+              <span>
+                I agree to show the public phone and WhatsApp details I entered
+                on my provider profile.
+              </span>
+            </label>
+          </fieldset>
 
           <div className="workers-inline-actions">
             <button type="submit" className="workers-search-button" data-testid="button-save-provider-profile">

@@ -184,6 +184,15 @@ export const workersProviders = pgTable(
     ),
     privatePhone: text("private_phone"),
     privateEmail: text("private_email"),
+    publicPhone: text("public_phone"),
+    publicWhatsApp: text("public_whatsapp"),
+    publicContactOptIn: boolean("public_contact_opt_in").notNull().default(false),
+    publicContactConsentedAt: timestamp("public_contact_consented_at", {
+      withTimezone: true,
+    }),
+    publicContactPendingReview: boolean("public_contact_pending_review")
+      .notNull()
+      .default(false),
     status: text("status").notNull().default("draft"),
     submittedAt: timestamp("submitted_at", { withTimezone: true }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),

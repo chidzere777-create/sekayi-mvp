@@ -1,10 +1,12 @@
 import { ClerkProvider, SignIn, SignUp } from '@clerk/react'
 import { publishableKeyFromHost } from '@clerk/react/internal'
 import AdminBulkListingPage from './components/admin/AdminBulkListingPage.jsx'
+import AdminWorkersApplicationsPage from './components/admin/AdminWorkersApplicationsPage.jsx'
 import './components/admin/AdminBulkListingPage.css'
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '')
-const adminPath = `${basePath}/admin/bulk-listings`
+const bulkListingsPath = `${basePath}/admin/bulk-listings`
+const workersApplicationsPath = `${basePath}/admin/workers-applications`
 const signInPath = `${basePath}/sign-in`
 const signUpPath = `${basePath}/sign-up`
 const clerkPubKey = publishableKeyFromHost(
@@ -47,6 +49,10 @@ const sekayiAppearance = {
 
 function AuthRoutes() {
   const pathname = window.location.pathname
+  const requestedRedirect = new URLSearchParams(window.location.search).get('redirect_url')
+  const redirectPath = [bulkListingsPath, workersApplicationsPath].includes(requestedRedirect)
+    ? requestedRedirect
+    : bulkListingsPath
 
   if (pathname.startsWith(`${basePath}/sign-in`)) {
     return (
@@ -56,7 +62,7 @@ function AuthRoutes() {
           routing="path"
           path={signInPath}
           signUpUrl={signUpPath}
-          forceRedirectUrl={adminPath}
+          forceRedirectUrl={redirectPath}
           appearance={sekayiAppearance}
         />
       </main>
@@ -71,15 +77,22 @@ function AuthRoutes() {
           routing="path"
           path={signUpPath}
           signInUrl={signInPath}
-          forceRedirectUrl={adminPath}
+          forceRedirectUrl={redirectPath}
           appearance={sekayiAppearance}
         />
       </main>
     )
   }
 
-  if (pathname === adminPath || pathname === `${adminPath}/`) {
+  if (pathname === bulkListingsPath || pathname === `${bulkListingsPath}/`) {
     return <AdminBulkListingPage />
+  }
+
+  if (
+    pathname === workersApplicationsPath ||
+    pathname === `${workersApplicationsPath}/`
+  ) {
+    return <AdminWorkersApplicationsPage />
   }
 
   window.location.replace(`${basePath}/`)

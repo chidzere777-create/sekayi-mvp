@@ -5,6 +5,286 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type WorkersProviderInputProviderType = typeof WorkersProviderInputProviderType[keyof typeof WorkersProviderInputProviderType];
+
+
+export const WorkersProviderInputProviderType = {
+  individual: 'individual',
+  business: 'business',
+} as const;
+
+export interface WorkersProviderInput {
+  providerType?: WorkersProviderInputProviderType;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  publicName: string;
+  /**
+     * Required when providerType is business.
+     * @maxLength 120
+     * @nullable
+     */
+  businessName?: string | null;
+  /** @maxLength 1500 */
+  introduction?: string;
+  /** @maxLength 1000 */
+  businessInformation?: string;
+  /** @maxLength 300 */
+  availability?: string;
+  /**
+     * @maxItems 6
+     * @items.maxLength 80
+     */
+  deliveryModes?: string[];
+  /**
+     * @maxItems 15
+     * @items.maxLength 160
+     */
+  qualifications?: string[];
+  /** @maxLength 80 */
+  generalLocationSlug?: string;
+  /** @minimum 1 */
+  generalLocationId?: number;
+  /**
+     * Owner-only contact field; never included in public discovery responses.
+     * @maxLength 40
+     * @nullable
+     */
+  privatePhone?: string | null;
+  /**
+     * Owner-only contact field; never included in public discovery responses.
+     * @maxLength 160
+     * @nullable
+     */
+  privateEmail?: string | null;
+  /**
+     * Zimbabwe phone number shown only after explicit consent and administrator publication.
+     * @maxLength 40
+     * @nullable
+     */
+  publicPhone?: string | null;
+  /**
+     * Zimbabwe WhatsApp number shown only after explicit consent and administrator publication.
+     * @maxLength 40
+     * @nullable
+     */
+  publicWhatsApp?: string | null;
+  publicContactOptIn?: boolean;
+  /**
+     * Spam honeypot field; must be empty.
+     * @maxLength 0
+     */
+  website?: string;
+}
+
+export type WorkersProviderOwnerResponseStatus = typeof WorkersProviderOwnerResponseStatus[keyof typeof WorkersProviderOwnerResponseStatus];
+
+
+export const WorkersProviderOwnerResponseStatus = {
+  draft: 'draft',
+  pending_review: 'pending_review',
+  published: 'published',
+  changes_requested: 'changes_requested',
+  rejected: 'rejected',
+  paused: 'paused',
+  suspended: 'suspended',
+} as const;
+
+export type WorkersPublicProviderProviderType = typeof WorkersPublicProviderProviderType[keyof typeof WorkersPublicProviderProviderType];
+
+
+export const WorkersPublicProviderProviderType = {
+  Individual_professional: 'Individual professional',
+  Business: 'Business',
+} as const;
+
+export type WorkersPublicProviderProviderTypeCode = typeof WorkersPublicProviderProviderTypeCode[keyof typeof WorkersPublicProviderProviderTypeCode];
+
+
+export const WorkersPublicProviderProviderTypeCode = {
+  individual: 'individual',
+  business: 'business',
+} as const;
+
+export type WorkersPublicProviderServiceAreaDetailsItemCoverageType = typeof WorkersPublicProviderServiceAreaDetailsItemCoverageType[keyof typeof WorkersPublicProviderServiceAreaDetailsItemCoverageType];
+
+
+export const WorkersPublicProviderServiceAreaDetailsItemCoverageType = {
+  primary: 'primary',
+  serves: 'serves',
+} as const;
+
+/**
+ * @nullable
+ */
+export type WorkersPublicProviderVerificationStatus = typeof WorkersPublicProviderVerificationStatus[keyof typeof WorkersPublicProviderVerificationStatus] | null;
+
+
+export const WorkersPublicProviderVerificationStatus = {
+  'profession-verified': 'profession-verified',
+  'identity-verified': 'identity-verified',
+  registered: 'registered',
+} as const;
+
+export type WorkersPublicProviderIdentity = {
+  name: string;
+  /** @nullable */
+  image: string | null;
+};
+
+export type WorkersPublicProviderServiceAreaDetailsItem = {
+  locationId: number;
+  slug: string;
+  name: string;
+  coverageType: WorkersPublicProviderServiceAreaDetailsItemCoverageType;
+};
+
+export type WorkersPublicProviderSkillsItem = {
+  categoryId: string;
+  categoryName: string;
+  /** @nullable */
+  subcategory: string | null;
+  serviceName: string;
+  /** @nullable */
+  experienceYears: number | null;
+};
+
+export type WorkersPublicProviderReviewSummary = {
+  count: number;
+  /** @nullable */
+  averageRating: number | null;
+};
+
+/**
+ * @nullable
+ */
+export type WorkersPublicProviderPublicContact = {
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  whatsapp?: string | null;
+  verified?: false;
+} | null;
+
+export interface WorkersPublicProvider {
+  id: string;
+  providerType: WorkersPublicProviderProviderType;
+  providerTypeCode: WorkersPublicProviderProviderTypeCode;
+  identity: WorkersPublicProviderIdentity;
+  businessName: string;
+  introduction: string;
+  generalLocation: string;
+  primaryLocation: string;
+  serviceAreas: string[];
+  serviceAreaDetails: WorkersPublicProviderServiceAreaDetailsItem[];
+  skills: WorkersPublicProviderSkillsItem[];
+  deliveryModes: string[];
+  /** @nullable */
+  experience?: number | null;
+  qualifications: string[];
+  businessInformation?: string;
+  availability?: string;
+  /** @nullable */
+  verificationStatus: WorkersPublicProviderVerificationStatus;
+  reviewSummary: WorkersPublicProviderReviewSummary;
+  /** @nullable */
+  publicContact: WorkersPublicProviderPublicContact;
+}
+
+export type WorkersProviderOwnerResponse = WorkersPublicProvider & ({
+  status: WorkersProviderOwnerResponseStatus;
+  /** @nullable */
+  generalLocationId?: number | null;
+  /** @nullable */
+  privatePhone?: string | null;
+  /** @nullable */
+  privateEmail?: string | null;
+  /** @nullable */
+  publicPhone?: string | null;
+  /** @nullable */
+  publicWhatsApp?: string | null;
+  publicContactOptIn: boolean;
+  publicContactPendingReview: boolean;
+  replayed: boolean;
+});
+
+export type WorkersProviderApplicationProviderType = typeof WorkersProviderApplicationProviderType[keyof typeof WorkersProviderApplicationProviderType];
+
+
+export const WorkersProviderApplicationProviderType = {
+  Individual_professional: 'Individual professional',
+  Business: 'Business',
+} as const;
+
+export type WorkersProviderApplicationIdentity = {
+  name: string;
+  /** @nullable */
+  image?: string | null;
+};
+
+export type WorkersProviderApplicationSkillsItem = {
+  categoryId: string;
+  categoryName: string;
+  serviceName: string;
+  /** @nullable */
+  subcategory?: string | null;
+  /** @nullable */
+  experienceYears?: number | null;
+};
+
+/**
+ * @nullable
+ */
+export type WorkersProviderApplicationPublicContact = {
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  whatsapp?: string | null;
+  verified?: false;
+} | null;
+
+export type WorkersProviderApplicationStatus = typeof WorkersProviderApplicationStatus[keyof typeof WorkersProviderApplicationStatus];
+
+
+export const WorkersProviderApplicationStatus = {
+  pending_review: 'pending_review',
+  paused: 'paused',
+} as const;
+
+export interface WorkersProviderApplication {
+  id: string;
+  providerType: WorkersProviderApplicationProviderType;
+  identity: WorkersProviderApplicationIdentity;
+  businessName?: string;
+  introduction?: string;
+  generalLocation?: string;
+  skills: WorkersProviderApplicationSkillsItem[];
+  serviceAreas: string[];
+  /** @nullable */
+  publicContact?: WorkersProviderApplicationPublicContact;
+  status: WorkersProviderApplicationStatus;
+  /** @nullable */
+  submittedAt?: string | null;
+  possibleDuplicate: boolean;
+}
+
+export type WorkersProviderReviewInputStatus = typeof WorkersProviderReviewInputStatus[keyof typeof WorkersProviderReviewInputStatus];
+
+
+export const WorkersProviderReviewInputStatus = {
+  published: 'published',
+  changes_requested: 'changes_requested',
+  rejected: 'rejected',
+  suspended: 'suspended',
+} as const;
+
+export interface WorkersProviderReviewInput {
+  status: WorkersProviderReviewInputStatus;
+  /** @maxLength 500 */
+  note?: string;
+}
+
 export interface Rider {
   id: number;
   name: string;
@@ -391,5 +671,49 @@ limit?: number;
  * @minimum 0
  */
 offset?: number;
+};
+
+export type ListPublicWorkersProvidersParams = {
+/**
+ * @maxLength 120
+ */
+search?: string;
+/**
+ * @maxLength 80
+ */
+categoryId?: string;
+/**
+ * @maxLength 80
+ */
+location?: string;
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListWorkersProviderApplications200 = {
+  applications: WorkersProviderApplication[];
+};
+
+export type ReviewWorkersProviderApplication200Status = typeof ReviewWorkersProviderApplication200Status[keyof typeof ReviewWorkersProviderApplication200Status];
+
+
+export const ReviewWorkersProviderApplication200Status = {
+  published: 'published',
+  changes_requested: 'changes_requested',
+  rejected: 'rejected',
+  suspended: 'suspended',
+} as const;
+
+export type ReviewWorkersProviderApplication200 = {
+  id: string;
+  status: ReviewWorkersProviderApplication200Status;
+  reviewedAt: string;
 };
 

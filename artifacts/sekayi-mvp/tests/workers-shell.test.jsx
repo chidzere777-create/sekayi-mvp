@@ -127,7 +127,7 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByText(/No verification status supplied/)).toBeTruthy();
     expect(
       screen.getByText(
-        /No request, message or contact details are collected here/,
+        /No direct contact details are available for this provider/,
       ),
     ).toBeTruthy();
     expect(
@@ -136,9 +136,7 @@ describe("SekayiWorkers initial shell", () => {
     expect(
       screen.getByRole("button", { name: /Request a Quotation/ }).disabled,
     ).toBe(true);
-    expect(
-      screen.getByRole("button", { name: /Contact Provider/ }).disabled,
-    ).toBe(true);
+    expect(screen.queryByRole("link", { name: /Message on WhatsApp/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Back to directory/ }));
     expect(
       screen.getByRole("heading", { name: "Service providers" }),
@@ -229,6 +227,30 @@ describe("SekayiWorkers initial shell", () => {
     expect(
       screen.getByRole("button", { name: /Request a Service/ }).disabled,
     ).toBe(true);
+  });
+
+  it("shows only explicitly supplied public contact and labels it unverified", () => {
+    const record = {
+      ...PROFILE_PREVIEW,
+      providerType: "Individual professional",
+      identity: { name: "Test provider", image: null },
+      publicContact: {
+        phone: "+263771234567",
+        whatsapp: "+263772222222",
+        verified: false,
+      },
+    };
+    render(<ProviderProfile provider={record} />);
+
+    expect(screen.getByTestId("link-provider-phone").getAttribute("href")).toBe(
+      "tel:+263771234567",
+    );
+    expect(
+      screen.getByTestId("link-provider-whatsapp").getAttribute("href"),
+    ).toBe("https://wa.me/263772222222");
+    expect(
+      screen.getByText(/have not been verified by Sekayi/i),
+    ).toBeTruthy();
   });
 
   it("provider cards display supplied data and do not invent metrics", () => {
@@ -337,6 +359,10 @@ describe("SekayiWorkers initial shell", () => {
     );
 
     await user.type(screen.getByLabelText(/Public display name/i), "Tariro Plumbing");
+    await user.type(screen.getByLabelText("Public phone"), "+263771000111");
+    await user.click(
+      screen.getByLabelText(/I agree to show the public phone and WhatsApp details/i),
+    );
     await user.click(screen.getByTestId("button-save-provider-profile"));
 
     await waitFor(() => {
@@ -349,6 +375,12 @@ describe("SekayiWorkers initial shell", () => {
     });
     expect(onAccountReady).toHaveBeenCalledTimes(1);
     expect(workersApi.createMyProvider).toHaveBeenCalledTimes(1);
+    expect(workersApi.createMyProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        publicPhone: "+263771000111",
+        publicContactOptIn: true,
+      }),
+    );
   });
 
   it("keeps Stage 3D customer actions unavailable unless the server enables them", async () => {
