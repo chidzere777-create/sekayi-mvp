@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, lt } from "drizzle-orm";
 import type { Request, RequestHandler, Response } from "express";
 import {
   db,
@@ -64,20 +64,24 @@ export function clearSessionCookie(response: Response, req?: Request) {
 }
 
 export const requireSameOriginWorkersRequest: RequestHandler = (req, res, next) => {
-  const origin = req.get("origin");
+  const origin = req.get("origin") || req.get("referer");
   const host = req.get("x-forwarded-host")?.split(",")[0]?.trim() || req.get("host");
   const proto = req.get("x-forwarded-proto")?.split(",")[0]?.trim() || req.protocol;
-  if (!origin) {
-    next();
+  const fetchSite = req.get("sec-fetch-site")?.toLowerCase();
+  if (fetchSite === "cross-site") {
+    res.status(403).json({ error: "A same-origin request is required." });
     return;
   }
-  if (!host) {
+  if (!origin || !host) {
     res.status(403).json({ error: "A same-origin request is required." });
     return;
   }
   try {
     const parsed = new URL(origin);
-    if (parsed.host.toLowerCase() !== host.toLowerCase() || parsed.protocol !== `${proto}:`) {
+    if (
+      parsed.host.toLowerCase() !== host.toLowerCase() ||
+      parsed.protocol !== `${proto}:`
+    ) {
       res.status(403).json({ error: "A same-origin request is required." });
       return;
     }
@@ -123,6 +127,7 @@ export const requireSekayiAccount: RequestHandler = async (req, res, next) => {
     const now = new Date();
     const [session] = await db
       .select({
+        sessionId: sekayiAccountSessions.id,
         id: sekayiAccounts.id,
         publicId: sekayiAccounts.publicId,
       })
@@ -145,6 +150,17 @@ export const requireSekayiAccount: RequestHandler = async (req, res, next) => {
       res.status(401).json({ error: "The Sekayi account session has expired." });
       return;
     }
+
+    // Avoid a write on every request while still keeping recent activity useful.
+    await db
+      .update(sekayiAccountSessions)
+      .set({ lastUsedAt: now })
+      .where(
+        and(
+          eq(sekayiAccountSessions.id, session.sessionId),
+          lt(sekayiAccountSessions.lastUsedAt, new Date(now.getTime() - 5 * 60_000)),
+        ),
+      );
 
     const roles = await db
       .select({ role: sekayiAccountRoles.role })

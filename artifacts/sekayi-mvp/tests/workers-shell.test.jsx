@@ -284,9 +284,7 @@ describe("SekayiWorkers initial shell", () => {
     render(<WorkersApp />);
 
     await user.click(screen.getByTestId("tab-workers-customer"));
-    expect(
-      screen.getByRole("heading", { name: "My Requests, Quotes & Bookings" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Sekayi Account" })).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /Create Sekayi account/ }),
     ).toBeTruthy();
@@ -345,7 +343,23 @@ describe("SekayiWorkers initial shell", () => {
       expect(screen.getByRole("heading", { name: "Skills & categories" })).toBeTruthy();
       expect(screen.getByRole("heading", { name: "Service coverage areas" })).toBeTruthy();
       expect(screen.getByRole("button", { name: /Submit for review/i })).toBeTruthy();
+      expect(screen.getByTestId("box-provider-recovery-code").textContent).toContain(
+        "test-recovery-code-123456",
+      );
     });
     expect(onAccountReady).toHaveBeenCalledTimes(1);
+    expect(workersApi.createMyProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps Stage 3D customer actions unavailable unless the server enables them", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
+
+    expect(screen.queryByTestId("button-open-service-request")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Select$/i })).toBeNull();
+
+    await user.click(screen.getByTestId("tab-workers-customer"));
+    expect(screen.getByRole("heading", { name: "Sekayi Account" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Accept quote/i })).toBeNull();
   });
 });

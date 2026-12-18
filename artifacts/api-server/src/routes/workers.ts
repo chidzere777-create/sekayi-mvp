@@ -1,4 +1,4 @@
-import { Router, type IRouter, type Request, type Response } from "express";
+import { Router, type IRouter, type Request, type RequestHandler, type Response } from "express";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { getAuth } from "@clerk/express";
 import {
@@ -113,6 +113,23 @@ router.use("/workers", (_req, res, next) => {
   next();
 });
 
+const requireWorkersTransactionsEnabled: RequestHandler = (_req, res, next) => {
+  if (process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED !== "true") {
+    res.status(503).json({ error: "SekayiWorkers transaction features are not enabled." });
+    return;
+  }
+  next();
+};
+
+// Stage 3D routes stay in place but remain unavailable until explicitly enabled.
+router.use("/workers/service-requests", requireWorkersTransactionsEnabled);
+router.use("/workers/me/service-requests", requireWorkersTransactionsEnabled);
+router.use("/workers/me/provider/requests", requireWorkersTransactionsEnabled);
+router.use("/workers/me/bookings", requireWorkersTransactionsEnabled);
+router.use("/workers/me/provider/bookings", requireWorkersTransactionsEnabled);
+router.use("/workers/bookings", requireWorkersTransactionsEnabled);
+router.use("/workers/admin/reviews", requireWorkersTransactionsEnabled);
+
 const accountCreateLimit = createWorkersRateLimiter({
   scope: "workers-account-create",
   maxRequests: 20,
@@ -137,6 +154,32 @@ const reviewCreateLimit = createWorkersRateLimiter({
   scope: "workers-review-create",
   maxRequests: 15,
   windowMs: 60_000,
+});
+const providerProfileWriteLimit = createWorkersRateLimiter({
+  scope: "workers-provider-profile-write",
+  maxRequests: 30,
+  windowMs: 60_000,
+});
+const providerSkillsWriteLimit = createWorkersRateLimiter({
+  scope: "workers-provider-skills-write",
+  maxRequests: 20,
+  windowMs: 60_000,
+});
+const providerAreasWriteLimit = createWorkersRateLimiter({
+  scope: "workers-provider-areas-write",
+  maxRequests: 20,
+  windowMs: 60_000,
+});
+const providerVerificationWriteLimit = createWorkersRateLimiter({
+  scope: "workers-provider-verification-write",
+  maxRequests: 10,
+  windowMs: 60_000,
+});
+
+router.get("/workers/config", (_req, res) => {
+  res.json({
+    transactionsEnabled: process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED === "true",
+  });
 });
 
 async function resolveCategoryId(input: { categoryId?: number; categorySlug?: string }) {
@@ -259,18 +302,20 @@ async function hydratePublicProviders(providerRows: Array<typeof workersProvider
           eq(workersVerificationCases.status, "verified"),
         ),
       ),
-    db
-      .select({
-        providerId: workersReviews.providerId,
-        rating: workersReviews.rating,
-      })
-      .from(workersReviews)
-      .where(
-        and(
-          inArray(workersReviews.providerId, providerIds),
-          eq(workersReviews.status, "published"),
-        ),
-      ),
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED === "true"
+      ? db
+          .select({
+            providerId: workersReviews.providerId,
+            rating: workersReviews.rating,
+          })
+          .from(workersReviews)
+          .where(
+            and(
+              inArray(workersReviews.providerId, providerIds),
+              eq(workersReviews.status, "published"),
+            ),
+          )
+      : Promise.resolve([]),
     db.select({ id: workersLocations.id, name: workersLocations.name }).from(workersLocations),
   ]);
 
@@ -708,30 +753,41 @@ router.get("/workers/providers", async (req, res) => {
 
 router.get("/workers/providers/:providerId", async (req, res) => {
   try {
+    const providerId = paramString(req.params.providerId);
+    if (!UUID_PATTERN.test(providerId)) {
+      res.status(404).json({ error: "Provider profile not found." });
+      return;
+    }
     await ensureWorkersReferenceData();
-    const provider = await findProviderByIdentifier(paramString(req.params.providerId));
+    const [provider] = await db
+      .select()
+      .from(workersProviders)
+      .where(eq(workersProviders.publicId, providerId))
+      .limit(1);
     if (!provider || provider.status !== "published") {
       res.status(404).json({ error: "Provider profile not found." });
       return;
     }
 
     const [publicProfile] = await hydratePublicProviders([provider]);
-    const publishedReviews = await db
-      .select({
-        id: workersReviews.id,
-        rating: workersReviews.rating,
-        comment: workersReviews.comment,
-        createdAt: workersReviews.createdAt,
-      })
-      .from(workersReviews)
-      .where(
-        and(
-          eq(workersReviews.providerId, provider.id),
-          eq(workersReviews.status, "published"),
-        ),
-      )
-      .orderBy(desc(workersReviews.createdAt))
-      .limit(20);
+    const publishedReviews = process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED === "true"
+      ? await db
+          .select({
+            id: workersReviews.id,
+            rating: workersReviews.rating,
+            comment: workersReviews.comment,
+            createdAt: workersReviews.createdAt,
+          })
+          .from(workersReviews)
+          .where(
+            and(
+              eq(workersReviews.providerId, provider.id),
+              eq(workersReviews.status, "published"),
+            ),
+          )
+          .orderBy(desc(workersReviews.createdAt))
+          .limit(20)
+      : [];
 
     res.json({
       ...publicProfile,
@@ -802,6 +858,7 @@ router.post(
   "/workers/me/provider",
   requireSameOriginWorkersRequest,
   requireSekayiAccount,
+  providerProfileWriteLimit,
   async (req, res) => {
     try {
       await ensureWorkersReferenceData();
@@ -886,6 +943,7 @@ router.patch(
   "/workers/me/provider",
   requireSameOriginWorkersRequest,
   requireSekayiAccount,
+  providerProfileWriteLimit,
   async (req, res) => {
     try {
       await ensureWorkersReferenceData();
@@ -974,6 +1032,7 @@ router.put(
   "/workers/me/provider/skills",
   requireSameOriginWorkersRequest,
   requireSekayiAccount,
+  providerSkillsWriteLimit,
   async (req, res) => {
     try {
       await ensureWorkersReferenceData();
@@ -1027,6 +1086,7 @@ router.put(
   "/workers/me/provider/service-areas",
   requireSameOriginWorkersRequest,
   requireSekayiAccount,
+  providerAreasWriteLimit,
   async (req, res) => {
     try {
       await ensureWorkersReferenceData();
@@ -1078,6 +1138,7 @@ router.post(
   "/workers/me/provider/verification-cases",
   requireSameOriginWorkersRequest,
   requireSekayiAccount,
+  providerVerificationWriteLimit,
   async (req, res) => {
     try {
       const account = req.sekayiAccount!;
@@ -2218,7 +2279,15 @@ router.get("/workers/me/notifications", requireSekayiAccount, async (req, res) =
       .orderBy(desc(workersNotifications.createdAt))
       .limit(50);
 
-    res.json(rows);
+    res.json(
+      process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED === "true"
+        ? rows
+        : rows.filter(
+            (row) =>
+              row.eventType === "provider.review_decision" ||
+              row.eventType === "verification.updated",
+          ),
+    );
   } catch (error) {
     handleWorkersError(req, res, error);
   }

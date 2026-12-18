@@ -1,16 +1,39 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import express from "express";
+import { db } from "@workspace/db";
 import {
   CreateQuoteBody,
   CreateReviewBody,
   CreateServiceRequestBody,
+  CreateVerificationCaseBody,
   deriveVerificationStatus,
   formatPublicProvider,
   MAX_REQUEST_RECIPIENTS,
   PROVIDER_OWNER_TRANSITIONS,
 } from "../src/lib/workersDomain";
-import { resetWorkersRateLimits } from "../src/lib/workersRateLimit";
+import { createWorkersRateLimiter, resetWorkersRateLimits } from "../src/lib/workersRateLimit";
+import {
+  requireSameOriginWorkersRequest,
+  requireSekayiAccount,
+} from "../src/lib/sekayiAccountAuth";
 import { expressRequest } from "./support/express-request";
+
+vi.mock("drizzle-orm", () => ({
+  and: (...values: unknown[]) => values,
+  asc: (...values: unknown[]) => values,
+  desc: (...values: unknown[]) => values,
+  eq: (...values: unknown[]) => values,
+  gt: (...values: unknown[]) => values,
+  inArray: (...values: unknown[]) => values,
+  isNull: (...values: unknown[]) => values,
+  lt: (...values: unknown[]) => values,
+  ne: (...values: unknown[]) => values,
+  sql: (...values: unknown[]) => values,
+}));
+
+vi.mock("../src/lib/workersReferenceData", () => ({
+  ensureWorkersReferenceData: vi.fn(async () => undefined),
+}));
 
 // Mock @workspace/db before importing workers router so unit tests stay DB-free.
 vi.mock("@workspace/db", () => ({
@@ -53,6 +76,10 @@ function buildApp() {
 
 afterEach(() => {
   delete process.env.SEKAYI_WORKERS_DISABLED;
+  delete process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED;
+  (db as any).select = undefined;
+  (db as any).update = undefined;
+  (db as any).transaction = undefined;
   resetWorkersRateLimits();
 });
 
@@ -169,25 +196,186 @@ describe("SekayiWorkers domain rules and privacy", () => {
     expect(PROVIDER_OWNER_TRANSITIONS.draft).toEqual(["pending_review"]);
     expect(PROVIDER_OWNER_TRANSITIONS.draft).not.toContain("published");
   });
+
+  it("does not accept verification evidence until secure storage is approved", () => {
+    expect(CreateVerificationCaseBody.safeParse({ checkType: "identity" }).success).toBe(true);
+    expect(
+      CreateVerificationCaseBody.safeParse({
+        checkType: "identity",
+        evidence: [{ storageReference: "private/object/key", evidenceType: "national-id" }],
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe("SekayiWorkers router auth & rollback gate", () => {
-  it("requires a verified Sekayi account session for all private customer and provider endpoints", async () => {
+  it("requires a verified Sekayi account session for private Stage 3C endpoints", async () => {
     const app = buildApp();
     const privateRoutes: Array<[string, string]> = [
       ["GET", "/workers/account/me"],
       ["GET", "/workers/me/provider"],
       ["POST", "/workers/me/provider"],
-      ["GET", "/workers/me/service-requests"],
-      ["POST", "/workers/service-requests"],
-      ["GET", "/workers/me/bookings"],
       ["GET", "/workers/me/notifications"],
     ];
 
     for (const [method, path] of privateRoutes) {
-      const response = await expressRequest(app, method, path, {});
+      const response = await expressRequest(app, method, path, {}, {
+        host: "localhost",
+        origin: "http://localhost",
+      });
       expect(response.status).toBe(401);
     }
+  });
+
+  it("keeps Stage 3D routes disabled by default and allows them to reach auth when enabled", async () => {
+    const app = buildApp();
+    const disabled = await expressRequest(app, "GET", "/workers/me/service-requests");
+    expect(disabled.status).toBe(503);
+    expect((await expressRequest(app, "GET", "/workers/config")).body.transactionsEnabled).toBe(false);
+
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    const enabled = await expressRequest(app, "GET", "/workers/me/service-requests", {});
+    expect(enabled.status).toBe(401);
+
+    const config = await expressRequest(app, "GET", "/workers/config");
+    expect(config.body.transactionsEnabled).toBe(true);
+  });
+
+  it("rejects public provider lookup by numeric internal ID", async () => {
+    const app = buildApp();
+    const response = await expressRequest(app, "GET", "/workers/providers/123");
+    expect(response.status).toBe(404);
+  });
+
+  it("enforces same-origin requests and rejects missing or cross-site origins", async () => {
+    const app = express();
+    app.post("/guarded", requireSameOriginWorkersRequest, (_req, res) => res.sendStatus(204));
+
+    const missing = await expressRequest(app, "POST", "/guarded");
+    expect(missing.status).toBe(403);
+    const crossSite = await expressRequest(app, "POST", "/guarded", {}, {
+      host: "sekayi.test",
+      origin: "https://attacker.test",
+      "sec-fetch-site": "cross-site",
+    });
+    expect(crossSite.status).toBe(403);
+    const valid = await expressRequest(app, "POST", "/guarded", {}, {
+      host: "sekayi.test",
+      "x-forwarded-proto": "https",
+      origin: "https://sekayi.test",
+      "sec-fetch-site": "same-origin",
+    });
+    expect(valid.status).toBe(204);
+  });
+
+  it("returns 401 for expired or revoked sessions", async () => {
+    const app = express();
+    app.use((req: any, _res, next) => {
+      req.log = { error: vi.fn() };
+      next();
+    });
+    app.get("/private", requireSekayiAccount, (_req, res) => res.sendStatus(204));
+
+    for (const invalidSession of ["expired", "revoked"]) {
+      let queryCount = 0;
+      (db as any).select = vi.fn(() => {
+        queryCount += 1;
+        const rows = invalidSession === "expired" || invalidSession === "revoked"
+          ? []
+          : [{ sessionId: 2, id: 1, publicId: "account-1" }];
+        return {
+          from() { return this; },
+          innerJoin() { return this; },
+          where() { return this; },
+          limit: async () => rows,
+          then(resolve: any, reject: any) {
+            return Promise.resolve(queryCount === 1 ? rows : []).then(resolve, reject);
+          },
+        };
+      });
+      const response = await expressRequest(app, "GET", "/private", undefined, {
+        cookie: "sekayi_account_session=opaque",
+      });
+      expect(response.status).toBe(401);
+    }
+    (db as any).select = undefined;
+  });
+
+  it("does not expose a provider profile when the authenticated account does not own one", async () => {
+    const app = buildApp();
+    let queryCount = 0;
+    (db as any).select = vi.fn(() => {
+      queryCount += 1;
+      const rows = queryCount === 1
+        ? [{ sessionId: 2, id: 1, publicId: "account-1" }]
+        : queryCount === 2
+          ? [{ role: "customer" }]
+          : [];
+      return {
+        from() { return this; },
+        innerJoin() { return this; },
+        where() { return this; },
+        limit: async () => rows,
+        then(resolve: any, reject: any) {
+          return Promise.resolve(rows).then(resolve, reject);
+        },
+      };
+    });
+    (db as any).update = () => ({
+      set: () => ({ where: async () => [] }),
+    });
+
+    const response = await expressRequest(
+      app,
+      "GET",
+      "/workers/me/provider?ownerAccountId=999",
+      undefined,
+      { cookie: "sekayi_account_session=opaque" },
+    );
+    expect(response.status).toBe(404);
+    expect(response.body.error).toMatch(/no provider profile exists/i);
+  });
+
+  it("limits repeated writes and rejects replayed recovery codes", async () => {
+    const limitedApp = express();
+    const limiter = createWorkersRateLimiter({
+      scope: "workers-test",
+      maxRequests: 1,
+      windowMs: 60_000,
+    });
+    limitedApp.post("/limited", limiter, (_req, res) => res.sendStatus(204));
+    expect((await expressRequest(limitedApp, "POST", "/limited")).status).toBe(204);
+    expect((await expressRequest(limitedApp, "POST", "/limited")).status).toBe(429);
+
+    const app = buildApp();
+    (db as any).transaction = async (callback: any) => callback({
+      update: () => ({
+        set: () => ({
+          where: () => ({
+            returning: async () => [],
+          }),
+        }),
+      }),
+    });
+    const replay = await expressRequest(
+      app,
+      "POST",
+      "/workers/account/recover",
+      { recoveryCode: "already-used-recovery-code-123456" },
+      { host: "localhost", origin: "http://localhost" },
+    );
+    expect(replay.status).toBe(401);
+    (db as any).transaction = undefined;
+    (db as any).select = undefined;
+  });
+
+  it("requires Clerk administrator authentication for review endpoints", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    const app = buildApp();
+    const response = await expressRequest(app, "PATCH", "/workers/admin/reviews/1", {
+      status: "hidden",
+    });
+    expect(response.status).toBe(401);
   });
 
   it("supports clean feature-flag rollback via SEKAYI_WORKERS_DISABLED without touching Market", async () => {

@@ -8,6 +8,7 @@ export default function CustomerDashboard({
   onAccountReady,
   onAccountCleared,
   onNotificationsChanged,
+  transactionsEnabled = false,
 }) {
   const [recoveryInput, setRecoveryInput] = useState("");
   const [requests, setRequests] = useState([]);
@@ -29,8 +30,8 @@ export default function CustomerDashboard({
     setError("");
     try {
       const [reqRows, bookingRows, notifRows] = await Promise.all([
-        workersApi.listMyServiceRequests(),
-        workersApi.listMyBookings(),
+        transactionsEnabled ? workersApi.listMyServiceRequests() : Promise.resolve([]),
+        transactionsEnabled ? workersApi.listMyBookings() : Promise.resolve([]),
         workersApi.listNotifications(),
       ]);
       setRequests(reqRows);
@@ -46,7 +47,7 @@ export default function CustomerDashboard({
 
   useEffect(() => {
     loadCustomerData();
-  }, [account?.publicId]);
+  }, [account?.publicId, transactionsEnabled]);
 
   async function handleCreateAccount() {
     setError("");
@@ -141,7 +142,9 @@ export default function CustomerDashboard({
       <div className="workers-section-heading">
         <div>
           <p className="workers-section-kicker">Sekayi account & customer dashboard</p>
-          <h2 id="workers-customer-dashboard-title">My Requests, Quotes & Bookings</h2>
+          <h2 id="workers-customer-dashboard-title">
+            {transactionsEnabled ? "My Requests, Quotes & Bookings" : "Sekayi Account"}
+          </h2>
         </div>
         {account && (
           <button type="button" className="workers-reset-button" onClick={handleLogout}>
@@ -172,8 +175,9 @@ export default function CustomerDashboard({
             <p className="workers-section-kicker">New to SekayiWorkers</p>
             <h3>Start a Sekayi account</h3>
             <p className="workers-directory-description">
-              One server-verified account lets you send service requests, compare quotes, manage bookings,
-              or register as a service provider — without changing your SekayiMarket experience.
+              {transactionsEnabled
+                ? "One server-verified account lets you send service requests, compare quotes, manage bookings, or register as a service provider — without changing your SekayiMarket experience."
+                : "Create or recover your server-verified SekayiWorkers account without changing your SekayiMarket experience."}
             </p>
             <button
               type="button"
@@ -208,6 +212,12 @@ export default function CustomerDashboard({
         <div className="workers-dashboard-stack">
           {loading && <p className="workers-directory-description">Loading your records…</p>}
 
+          {!transactionsEnabled && (
+            <p className="workers-directory-description">
+              Customer requests, quotations, bookings, and reviews are not available yet.
+            </p>
+          )}
+          {transactionsEnabled && <>
           <div className="workers-subpanel">
             <h3>Service requests ({requests.length})</h3>
             {!requests.length ? (
@@ -385,6 +395,7 @@ export default function CustomerDashboard({
               </ul>
             )}
           </div>
+          </>}
         </div>
       )}
     </section>

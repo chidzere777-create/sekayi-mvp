@@ -8,6 +8,9 @@ export default function ProviderDashboard({
   locations,
   onAccountReady,
   onGoToCustomerTab,
+  transactionsEnabled = false,
+  latestRecoveryCode = "",
+  onRecoveryCode,
 }) {
   const [provider, setProvider] = useState(null);
   const [requests, setRequests] = useState([]);
@@ -15,6 +18,7 @@ export default function ProviderDashboard({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [visibleRecoveryCode, setVisibleRecoveryCode] = useState(latestRecoveryCode);
 
   // Profile form fields
   const [providerType, setProviderType] = useState("individual");
@@ -75,10 +79,12 @@ export default function ProviderDashboard({
         (profile.serviceAreaDetails || []).map((area) => area.slug),
       );
 
-      const [reqRows, bookingRows] = await Promise.all([
-        workersApi.listMyProviderRequests(),
-        workersApi.listMyProviderBookings(),
-      ]);
+      const [reqRows, bookingRows] = transactionsEnabled
+        ? await Promise.all([
+            workersApi.listMyProviderRequests(),
+            workersApi.listMyProviderBookings(),
+          ])
+        : [[], []];
       setRequests(reqRows);
       setBookings(bookingRows);
     } catch (err) {
@@ -94,7 +100,11 @@ export default function ProviderDashboard({
 
   useEffect(() => {
     loadProviderWorkspace();
-  }, [account?.publicId]);
+  }, [account?.publicId, transactionsEnabled]);
+
+  useEffect(() => {
+    setVisibleRecoveryCode(latestRecoveryCode || "");
+  }, [latestRecoveryCode]);
 
   async function handleSaveProfile(event) {
     event.preventDefault();
@@ -104,6 +114,8 @@ export default function ProviderDashboard({
       let createdAccount = null;
       if (!account) {
         createdAccount = await workersApi.createAccount();
+        setVisibleRecoveryCode(createdAccount?.recoveryCode || "");
+        onRecoveryCode?.(createdAccount?.recoveryCode);
       }
       const payload = {
         providerType,
@@ -238,6 +250,16 @@ export default function ProviderDashboard({
 
       {error && <p className="workers-error-banner" role="alert">{error}</p>}
       {message && <p className="workers-success-banner" role="status">{message}</p>}
+      {visibleRecoveryCode && (
+        <div className="workers-recovery-box" data-testid="box-provider-recovery-code">
+          <div className="workers-recovery-heading">
+            <ShieldCheck size={16} aria-hidden="true" />
+            <strong>One-time recovery code — save this now</strong>
+          </div>
+          <code>{visibleRecoveryCode}</code>
+          <p>This code is shown once. Store it somewhere private to recover your account on another device.</p>
+        </div>
+      )}
       {loading && <p className="workers-directory-description">Loading provider workspace…</p>}
 
       <div className="workers-dashboard-stack">
@@ -437,7 +459,7 @@ export default function ProviderDashboard({
               </div>
             </div>
 
-            <div className="workers-subpanel">
+            {transactionsEnabled && <><div className="workers-subpanel">
               <h3>Incoming service requests ({requests.length})</h3>
               {!requests.length ? (
                 <p className="workers-directory-description">
@@ -562,6 +584,7 @@ export default function ProviderDashboard({
                 </ul>
               )}
             </div>
+            </>}
           </>
         )}
       </div>

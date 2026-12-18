@@ -65,6 +65,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const [locations, setLocations] = useState([]);
   const [account, setAccount] = useState(null);
   const [latestRecoveryCode, setLatestRecoveryCode] = useState("");
+  const [transactionsEnabled, setTransactionsEnabled] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [selectedProviders, setSelectedProviders] = useState([]);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
@@ -72,6 +73,15 @@ export default function WorkersHome({ theme, onThemeChange }) {
   // Load initial account session and Zimbabwe location hierarchy if backend is available
   useEffect(() => {
     let active = true;
+    workersApi
+      .getConfig()
+      .then((config) => {
+        if (active) setTransactionsEnabled(config?.transactionsEnabled === true);
+      })
+      .catch(() => {
+        // Transactions remain disabled unless the server explicitly enables them.
+      });
+
     workersApi
       .listLocations()
       .then((rows) => {
@@ -159,6 +169,10 @@ export default function WorkersHome({ theme, onThemeChange }) {
     if (payload?.recoveryCode) setLatestRecoveryCode(payload.recoveryCode);
   }
 
+  function handleRecoveryCode(recoveryCode) {
+    if (recoveryCode) setLatestRecoveryCode(recoveryCode);
+  }
+
   function handleAccountCleared() {
     setAccount(null);
     setLatestRecoveryCode("");
@@ -223,6 +237,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
           }}
           account={account}
           unreadCount={unreadCount}
+          transactionsEnabled={transactionsEnabled}
         />
 
         {activeTab === "customer" ? (
@@ -231,6 +246,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
             latestRecoveryCode={latestRecoveryCode}
             onAccountReady={handleAccountReady}
             onAccountCleared={handleAccountCleared}
+            transactionsEnabled={transactionsEnabled}
             onNotificationsChanged={(notes) =>
               setUnreadCount(notes.filter((n) => !n.readAt).length)
             }
@@ -239,6 +255,9 @@ export default function WorkersHome({ theme, onThemeChange }) {
           <ProviderDashboard
             account={account}
             locations={locations}
+            transactionsEnabled={transactionsEnabled}
+            latestRecoveryCode={latestRecoveryCode}
+            onRecoveryCode={handleRecoveryCode}
             onAccountReady={handleAccountReady}
             onGoToCustomerTab={() => setActiveTab("customer")}
           />
@@ -248,7 +267,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
             preview={profile.preview}
             onBack={() => setProfile(null)}
             onRequestService={
-              profile.preview
+              profile.preview || !transactionsEnabled
                 ? undefined
                 : (selected) => {
                     setSelectedProviders([selected]);
@@ -492,7 +511,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
                         disableSelect={
                           selectedProviders.length >= MAX_SELECTED_PROVIDERS
                         }
-                        onToggleSelect={toggleSelectProvider}
+                        onToggleSelect={transactionsEnabled ? toggleSelectProvider : undefined}
                         onViewProfile={(selected) =>
                           setProfile({ provider: selected, preview: false })
                         }
@@ -559,7 +578,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
         )}
       </main>
 
-      {requestModalOpen && selectedProviders.length > 0 && (
+      {transactionsEnabled && requestModalOpen && selectedProviders.length > 0 && (
         <ServiceRequestModal
           selectedProviders={selectedProviders}
           locations={locations}

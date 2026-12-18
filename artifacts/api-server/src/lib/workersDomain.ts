@@ -89,7 +89,7 @@ export const CreateVerificationCaseBody = z.object({
         evidenceType: z.string().trim().min(2).max(80),
       }),
     )
-    .max(5)
+    .max(0, "Verification evidence uploads are not enabled.")
     .default([]),
 });
 

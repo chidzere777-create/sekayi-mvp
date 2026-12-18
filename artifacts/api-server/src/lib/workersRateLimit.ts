@@ -24,8 +24,9 @@ function pruneBuckets(now: number, windowMs: number) {
 }
 
 function clientKey(req: Request, scope: string) {
-  const forwarded = req.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const actor = req.sekayiAccount?.id ? `acct:${req.sekayiAccount.id}` : `ip:${forwarded || req.ip || "unknown"}`;
+  const actor = req.sekayiAccount?.id
+    ? `acct:${req.sekayiAccount.id}`
+    : `ip:${req.ip || req.socket.remoteAddress || "unknown"}`;
   return `${scope}:${actor}`;
 }
 

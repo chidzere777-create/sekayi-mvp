@@ -5,6 +5,7 @@ export default function WorkersAccountBar({
   onTabChange,
   account,
   unreadCount = 0,
+  transactionsEnabled = false,
 }) {
   return (
     <nav className="workers-workspace-nav" aria-label="SekayiWorkers workspace">
@@ -29,7 +30,7 @@ export default function WorkersAccountBar({
           onClick={() => onTabChange("customer")}
         >
           <ClipboardList size={16} aria-hidden="true" />
-          My Requests & Account
+          {transactionsEnabled ? "My Requests & Account" : "Account"}
           {unreadCount > 0 && (
             <span className="workers-badge-pill" aria-label={`${unreadCount} unread notifications`}>
               <Bell size={11} aria-hidden="true" /> {unreadCount}

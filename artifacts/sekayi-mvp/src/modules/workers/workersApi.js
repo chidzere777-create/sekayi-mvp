@@ -39,6 +39,8 @@ const json = (method, body) => ({
 });
 
 export const workersApi = {
+  getConfig: () => request("/config"),
+
   // Account & sessions
   createAccount: () => request("/account", { method: "POST" }),
   getAccountMe: () => request("/account/me"),
