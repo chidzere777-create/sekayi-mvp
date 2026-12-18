@@ -53,6 +53,9 @@ export default function ProviderDashboard({
   const [provider, setProvider] = useState(null);
   const [requests, setRequests] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [disputes, setDisputes] = useState([]);
+  const [disputeDetails, setDisputeDetails] = useState({});
+  const [disputeReplies, setDisputeReplies] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -91,6 +94,7 @@ export default function ProviderDashboard({
       setProvider(null);
       setRequests([]);
       setBookings([]);
+      setDisputes([]);
       return;
     }
     setLoading(true);
@@ -124,14 +128,16 @@ export default function ProviderDashboard({
         (profile.serviceAreaDetails || []).map((area) => area.slug),
       );
 
-      const [reqRows, bookingRows] = transactionsEnabled
+      const [reqRows, bookingRows, disputeData] = transactionsEnabled
         ? await Promise.all([
             workersApi.listMyProviderRequests(),
             workersApi.listMyProviderBookings(),
+            workersApi.listMyDisputes(),
           ])
-        : [[], []];
+        : [[], [], { disputes: [] }];
       setRequests(reqRows);
       setBookings(bookingRows);
+      setDisputes(Array.isArray(disputeData?.disputes) ? disputeData.disputes : []);
     } catch (err) {
       if (err.status === 404) {
         setProvider(null);
@@ -140,6 +146,34 @@ export default function ProviderDashboard({
       }
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleViewDispute(disputeId) {
+    setError("");
+    try {
+      const detail = await workersApi.getMyDispute(disputeId);
+      setDisputeDetails((prev) => ({ ...prev, [disputeId]: detail }));
+    } catch (err) {
+      setError(err.message || "Unable to load this dispute.");
+    }
+  }
+
+  async function handleDisputeReply(event, disputeId) {
+    event.preventDefault();
+    const body = (disputeReplies[disputeId] || "").trim();
+    if (!body) return;
+    setError("");
+    setMessage("");
+    try {
+      await workersApi.sendDisputeMessage(disputeId, { body });
+      setDisputeReplies((prev) => ({ ...prev, [disputeId]: "" }));
+      setMessage("Your response was added to the dispute.");
+      const detail = await workersApi.getMyDispute(disputeId);
+      setDisputeDetails((prev) => ({ ...prev, [disputeId]: detail }));
+      await loadProviderWorkspace();
+    } catch (err) {
+      setError(err.message || "Unable to send your response.");
     }
   }
 
@@ -708,6 +742,88 @@ export default function ProviderDashboard({
                       </div>
                     </li>
                   ))}
+                </ul>
+              )}
+            </div>
+            <div className="workers-subpanel">
+              <h3>Dispute cases ({disputes.length})</h3>
+              {!disputes.length ? (
+                <p className="workers-directory-description">
+                  Disputes about your bookings will appear here.
+                </p>
+              ) : (
+                <ul className="workers-record-list">
+                  {disputes.map((dispute) => {
+                    const detail = disputeDetails[dispute.id];
+                    return (
+                      <li key={dispute.id} className="workers-record-card">
+                        <div className="workers-record-header">
+                          <strong>{dispute.requestTitle}</strong>
+                          <span className="workers-status-pill">
+                            {dispute.status.replaceAll("_", " ")}
+                          </span>
+                        </div>
+                        <p className="workers-record-meta">
+                          Reason: {dispute.reasonCode.replaceAll("_", " ")}
+                        </p>
+                        <button
+                          type="button"
+                          className="workers-reset-button"
+                          onClick={() => handleViewDispute(dispute.id)}
+                        >
+                          {detail ? "Refresh case" : "View case"}
+                        </button>
+                        {detail && (
+                          <div className="workers-dispute-detail">
+                            <p>{detail.description}</p>
+                            <ol aria-label="Dispute history">
+                              {detail.entries.map((entry) => (
+                                <li key={entry.id}>
+                                  <strong>{entry.actorRole.replaceAll("_", " ")}</strong>
+                                  {entry.body && <p>{entry.body}</p>}
+                                  <time dateTime={entry.createdAt}>
+                                    {new Date(entry.createdAt).toLocaleString()}
+                                  </time>
+                                </li>
+                              ))}
+                            </ol>
+                            {!["resolved", "dismissed"].includes(detail.status) && (
+                              <form
+                                className="workers-dispute-form"
+                                onSubmit={(event) => handleDisputeReply(event, dispute.id)}
+                              >
+                                <label htmlFor={`provider-dispute-reply-${dispute.id}`}>
+                                  Your response
+                                </label>
+                                <textarea
+                                  id={`provider-dispute-reply-${dispute.id}`}
+                                  value={disputeReplies[dispute.id] || ""}
+                                  onChange={(event) =>
+                                    setDisputeReplies((prev) => ({
+                                      ...prev,
+                                      [dispute.id]: event.target.value,
+                                    }))
+                                  }
+                                  maxLength={3000}
+                                  required
+                                />
+                                <small>Evidence uploads are not enabled yet.</small>
+                                <button type="submit" className="workers-search-button">
+                                  Send response
+                                </button>
+                              </form>
+                            )}
+                            {detail.resolutionSummary && (
+                              <p>
+                                Outcome: {detail.resolutionCode?.replaceAll("_", " ")}.
+                                {" "}{detail.resolutionSummary}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

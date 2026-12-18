@@ -1885,3 +1885,59 @@
     padding: 16px;
   }
 }
+
+.workers-dispute-form,
+.workers-dispute-detail {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.workers-dispute-form {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.workers-dispute-form label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.workers-dispute-form input,
+.workers-dispute-form select,
+.workers-dispute-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  font: inherit;
+}
+
+.workers-dispute-form textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.workers-dispute-form small,
+.workers-dispute-detail time {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.workers-dispute-detail ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.workers-dispute-detail li {
+  padding-left: 4px;
+}

@@ -2,6 +2,26 @@ import { useEffect, useState } from "react";
 import { KeyRound, LogOut, ShieldCheck, Star } from "lucide-react";
 import { workersApi } from "./workersApi.js";
 
+const DISPUTE_REASONS = [
+  ["incomplete_work", "Incomplete work"],
+  ["poor_workmanship", "Poor workmanship"],
+  ["property_damage", "Property damage"],
+  ["missed_appointment", "Missed appointment"],
+  ["price_scope_dispute", "Price or scope disagreement"],
+  ["communication_issue", "Communication issue"],
+  ["other", "Other"],
+];
+
+function createDisputeIdempotencyKey() {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  if (!window.crypto?.getRandomValues) return undefined;
+  const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, "0"));
+  return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10).join("")}`;
+}
+
 export default function CustomerDashboard({
   account,
   latestRecoveryCode,
@@ -13,6 +33,10 @@ export default function CustomerDashboard({
   const [recoveryInput, setRecoveryInput] = useState("");
   const [requests, setRequests] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [disputes, setDisputes] = useState([]);
+  const [disputeDrafts, setDisputeDrafts] = useState({});
+  const [disputeDetails, setDisputeDetails] = useState({});
+  const [disputeReplies, setDisputeReplies] = useState({});
   const [notifications, setNotifications] = useState([]);
   const [reviewDrafts, setReviewDrafts] = useState({});
   const [loading, setLoading] = useState(false);
@@ -23,19 +47,22 @@ export default function CustomerDashboard({
     if (!account) {
       setRequests([]);
       setBookings([]);
+      setDisputes([]);
       setNotifications([]);
       return;
     }
     setLoading(true);
     setError("");
     try {
-      const [reqRows, bookingRows, notifRows] = await Promise.all([
+      const [reqRows, bookingRows, disputeData, notifRows] = await Promise.all([
         transactionsEnabled ? workersApi.listMyServiceRequests() : Promise.resolve([]),
         transactionsEnabled ? workersApi.listMyBookings() : Promise.resolve([]),
+        transactionsEnabled ? workersApi.listMyDisputes() : Promise.resolve({ disputes: [] }),
         workersApi.listNotifications(),
       ]);
       setRequests(reqRows);
       setBookings(bookingRows);
+      setDisputes(Array.isArray(disputeData?.disputes) ? disputeData.disputes : []);
       setNotifications(notifRows);
       onNotificationsChanged?.(notifRows);
     } catch (err) {
@@ -108,6 +135,61 @@ export default function CustomerDashboard({
       await loadCustomerData();
     } catch (err) {
       setError(err.message || "Unable to update booking status.");
+    }
+  }
+
+  async function handleOpenDispute(event, bookingId) {
+    event.preventDefault();
+    const draft = disputeDrafts[bookingId] || {
+      reasonCode: "incomplete_work",
+      description: "",
+      requestedOutcome: "",
+    };
+    setError("");
+    setMessage("");
+    try {
+      const idempotencyKey = draft.idempotencyKey || createDisputeIdempotencyKey();
+      setDisputeDrafts((prev) => ({
+        ...prev,
+        [bookingId]: { ...draft, ...(idempotencyKey ? { idempotencyKey } : {}) },
+      }));
+      await workersApi.createDispute(bookingId, {
+        reasonCode: draft.reasonCode,
+        description: draft.description.trim(),
+        requestedOutcome: draft.requestedOutcome.trim() || null,
+        ...(idempotencyKey ? { idempotencyKey } : {}),
+      });
+      setMessage("Dispute submitted. The provider has been notified.");
+      await loadCustomerData();
+    } catch (err) {
+      setError(err.message || "Unable to submit this dispute.");
+    }
+  }
+
+  async function handleViewDispute(disputeId) {
+    setError("");
+    try {
+      const detail = await workersApi.getMyDispute(disputeId);
+      setDisputeDetails((prev) => ({ ...prev, [disputeId]: detail }));
+    } catch (err) {
+      setError(err.message || "Unable to load the dispute.");
+    }
+  }
+
+  async function handleDisputeReply(event, disputeId) {
+    event.preventDefault();
+    const body = (disputeReplies[disputeId] || "").trim();
+    if (!body) return;
+    setError("");
+    setMessage("");
+    try {
+      await workersApi.sendDisputeMessage(disputeId, { body });
+      setDisputeReplies((prev) => ({ ...prev, [disputeId]: "" }));
+      setMessage("Your response was added to the dispute.");
+      await handleViewDispute(disputeId);
+      await loadCustomerData();
+    } catch (err) {
+      setError(err.message || "Unable to send your response.");
     }
   }
 
@@ -280,6 +362,21 @@ export default function CustomerDashboard({
               <ul className="workers-record-list">
                 {bookings.map((booking) => {
                   const draft = reviewDrafts[booking.id] || { rating: 5, comment: "" };
+                  const existingDispute = disputes.find((item) => item.bookingId === booking.id);
+                  const disputeDraft = disputeDrafts[booking.id] || {
+                    reasonCode: "incomplete_work",
+                    description: "",
+                    requestedOutcome: "",
+                  };
+                  const completedAt = booking.completedAt ? new Date(booking.completedAt).getTime() : 0;
+                  const completedWithinWindow =
+                    completedAt > 0 &&
+                    completedAt <= Date.now() &&
+                    Date.now() - completedAt <= 30 * 24 * 60 * 60 * 1000;
+                  const canOpenDispute =
+                    booking.status === "confirmed" ||
+                    booking.status === "in_progress" ||
+                    (booking.status === "completed" && completedWithinWindow);
                   return (
                     <li key={booking.id} className="workers-record-card">
                       <div className="workers-record-header">
@@ -316,6 +413,124 @@ export default function CustomerDashboard({
                           </button>
                         )}
                       </div>
+
+                      {existingDispute ? (
+                        <div className="workers-dispute-card" data-testid={`dispute-${existingDispute.id}`}>
+                          <strong>Dispute: {existingDispute.status.replaceAll("_", " ")}</strong>
+                          <button
+                            type="button"
+                            className="workers-reset-button"
+                            onClick={() => handleViewDispute(existingDispute.id)}
+                          >
+                            {disputeDetails[existingDispute.id] ? "Refresh case" : "View case"}
+                          </button>
+                          {disputeDetails[existingDispute.id] && (
+                            <div className="workers-dispute-detail">
+                              <p>{disputeDetails[existingDispute.id].description}</p>
+                              {disputeDetails[existingDispute.id].resolutionSummary && (
+                                <p>
+                                  Outcome: {disputeDetails[existingDispute.id].resolutionCode?.replaceAll("_", " ")}.
+                                  {" "}{disputeDetails[existingDispute.id].resolutionSummary}
+                                </p>
+                              )}
+                              <ol aria-label="Dispute history">
+                                {disputeDetails[existingDispute.id].entries.map((entry) => (
+                                  <li key={entry.id}>
+                                    <strong>{entry.actorRole.replaceAll("_", " ")}</strong>
+                                    {entry.body && <p>{entry.body}</p>}
+                                    <time dateTime={entry.createdAt}>
+                                      {new Date(entry.createdAt).toLocaleString()}
+                                    </time>
+                                  </li>
+                                ))}
+                              </ol>
+                              {!["resolved", "dismissed"].includes(disputeDetails[existingDispute.id].status) && (
+                                <form
+                                  className="workers-dispute-form"
+                                  onSubmit={(event) => handleDisputeReply(event, existingDispute.id)}
+                                >
+                                  <label htmlFor={`dispute-reply-${existingDispute.id}`}>
+                                    Add information
+                                  </label>
+                                  <textarea
+                                    id={`dispute-reply-${existingDispute.id}`}
+                                    value={disputeReplies[existingDispute.id] || ""}
+                                    onChange={(event) =>
+                                      setDisputeReplies((prev) => ({
+                                        ...prev,
+                                        [existingDispute.id]: event.target.value,
+                                      }))
+                                    }
+                                    maxLength={3000}
+                                    required
+                                  />
+                                  <button type="submit" className="workers-search-button">
+                                    Send response
+                                  </button>
+                                </form>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ) : canOpenDispute ? (
+                        <form
+                          className="workers-dispute-form"
+                          onSubmit={(event) => handleOpenDispute(event, booking.id)}
+                          data-testid={`form-dispute-${booking.id}`}
+                        >
+                          <strong>Report a problem with this booking</strong>
+                          <label htmlFor={`dispute-reason-${booking.id}`}>Reason</label>
+                          <select
+                            id={`dispute-reason-${booking.id}`}
+                            value={disputeDraft.reasonCode}
+                            onChange={(event) =>
+                              setDisputeDrafts((prev) => ({
+                                ...prev,
+                                [booking.id]: { ...disputeDraft, reasonCode: event.target.value },
+                              }))
+                            }
+                          >
+                            {DISPUTE_REASONS.map(([value, label]) => (
+                              <option key={value} value={value}>{label}</option>
+                            ))}
+                          </select>
+                          <label htmlFor={`dispute-description-${booking.id}`}>Describe the issue</label>
+                          <textarea
+                            id={`dispute-description-${booking.id}`}
+                            value={disputeDraft.description}
+                            onChange={(event) =>
+                              setDisputeDrafts((prev) => ({
+                                ...prev,
+                                [booking.id]: { ...disputeDraft, description: event.target.value },
+                              }))
+                            }
+                            minLength={10}
+                            maxLength={3000}
+                            required
+                          />
+                          <label htmlFor={`dispute-outcome-${booking.id}`}>
+                            What outcome are you seeking? (optional)
+                          </label>
+                          <input
+                            id={`dispute-outcome-${booking.id}`}
+                            value={disputeDraft.requestedOutcome}
+                            onChange={(event) =>
+                              setDisputeDrafts((prev) => ({
+                                ...prev,
+                                [booking.id]: { ...disputeDraft, requestedOutcome: event.target.value },
+                              }))
+                            }
+                            maxLength={500}
+                          />
+                          <small>
+                            Submit within 30 days after completion. Evidence uploads are not enabled yet;
+                            include the relevant details above.
+                          </small>
+                          <button type="submit" className="workers-search-button">
+                            Submit dispute
+                          </button>
+                        </form>
+                      ) : null}
 
                       {booking.status === "completed" && !booking.review && (
                         <form

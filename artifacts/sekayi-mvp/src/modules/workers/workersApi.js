@@ -119,8 +119,53 @@ export const workersApi = {
   createReview: (bookingId, body) =>
     request(`/bookings/${encodeURIComponent(bookingId)}/reviews`, json("POST", body)),
 
+  // Dispute cases
+  createDispute: (bookingId, body) =>
+    request(`/me/bookings/${encodeURIComponent(bookingId)}/disputes`, json("POST", body)),
+  listMyDisputes: () => request("/me/disputes"),
+  getMyDispute: (disputeId) =>
+    request(`/me/disputes/${encodeURIComponent(disputeId)}`),
+  sendDisputeMessage: (disputeId, body) =>
+    request(
+      `/me/disputes/${encodeURIComponent(disputeId)}/messages`,
+      json("POST", body),
+    ),
+
   // Notifications
   listNotifications: () => request("/me/notifications"),
   markNotificationRead: (notificationId) =>
     request(`/me/notifications/${notificationId}/read`, { method: "PATCH" }),
+
+  // Administrator dispute case management
+  listAdminDisputes: ({ status, limit = 50, offset = 0 } = {}) => {
+    const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (status) query.set("status", status);
+    return request(`/admin/disputes?${query}`);
+  },
+  getAdminDispute: (disputeId) =>
+    request(`/admin/disputes/${encodeURIComponent(disputeId)}`),
+  assignAdminDisputeToSelf: (disputeId) =>
+    request(`/admin/disputes/${encodeURIComponent(disputeId)}/assign`, {
+      method: "POST",
+    }),
+  addAdminDisputeNote: (disputeId, body) =>
+    request(
+      `/admin/disputes/${encodeURIComponent(disputeId)}/notes`,
+      json("POST", { body }),
+    ),
+  requestAdminDisputeInformation: (disputeId, input) =>
+    request(
+      `/admin/disputes/${encodeURIComponent(disputeId)}/request-information`,
+      json("POST", input),
+    ),
+  decideAdminDispute: (disputeId, input) =>
+    request(
+      `/admin/disputes/${encodeURIComponent(disputeId)}/decision`,
+      json("POST", input),
+    ),
+  reopenAdminDispute: (disputeId, reason) =>
+    request(
+      `/admin/disputes/${encodeURIComponent(disputeId)}/reopen`,
+      json("POST", { reason }),
+    ),
 };

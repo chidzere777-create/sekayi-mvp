@@ -3,6 +3,7 @@ import healthRouter from "./health";
 import marketplaceRouter from "./marketplace";
 import ridersRouter from "./riders";
 import workersRouter from "./workers";
+import workersDisputesRouter from "./workersDisputes";
 
 const router: IRouter = Router();
 
@@ -10,5 +11,6 @@ router.use(healthRouter);
 router.use(marketplaceRouter);
 router.use(ridersRouter);
 router.use(workersRouter);
+router.use(workersDisputesRouter);
 
 export default router;

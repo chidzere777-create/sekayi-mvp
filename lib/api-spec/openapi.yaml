@@ -840,6 +840,292 @@ paths:
           $ref: "#/components/responses/RiderError"
         "404":
           $ref: "#/components/responses/NotFound"
+  /workers/me/bookings/{bookingId}/disputes:
+    parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: openWorkersBookingDispute
+      tags: [workers]
+      summary: Open a dispute for an eligible booking
+      description: Customer only. Booking must be confirmed, in progress, or completed within 30 days. Uploads are not supported.
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkersDisputeCreateInput"
+      responses:
+        "201":
+          description: Dispute opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersDisputeOpened"
+        "200":
+          description: Idempotent replay of the original request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersDisputeOpened"
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "409":
+          $ref: "#/components/responses/RiderError"
+        "503":
+          $ref: "#/components/responses/RiderError"
+  /workers/me/disputes:
+    get:
+      operationId: listMyWorkersDisputes
+      tags: [workers]
+      summary: List dispute cases involving the signed-in Sekayi account
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Participant-safe dispute summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [disputes]
+                properties:
+                  disputes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorkersDisputeSummary"
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "503":
+          $ref: "#/components/responses/RiderError"
+  /workers/me/disputes/{disputeId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkersDisputeId"
+    get:
+      operationId: getMyWorkersDispute
+      tags: [workers]
+      summary: Read a participant-visible dispute and history
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Case details without administrator-only notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersDisputeDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /workers/me/disputes/{disputeId}/messages:
+    parameters:
+      - $ref: "#/components/parameters/WorkersDisputeId"
+    post:
+      operationId: postWorkersDisputeMessage
+      tags: [workers]
+      summary: Add a response to an open dispute
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkersDisputeMessageInput"
+      responses:
+        "201":
+          description: Participant message saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, createdAt]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  status:
+                    $ref: "#/components/schemas/WorkersDisputeStatus"
+                  createdAt:
+                    type: string
+                    format: date-time
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/RiderError"
+  /workers/admin/disputes:
+    get:
+      operationId: listWorkersAdminDisputes
+      tags: [workers]
+      summary: List disputes for administrator review
+      security:
+        - ClerkSession: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/WorkersDisputeStatus"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Bounded administrator dispute queue
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [disputes, limit, offset]
+                properties:
+                  disputes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorkersAdminDisputeSummary"
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "403":
+          $ref: "#/components/responses/RiderError"
+  /workers/admin/disputes/{disputeId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkersDisputeId"
+    get:
+      operationId: getWorkersAdminDispute
+      tags: [workers]
+      summary: Read a dispute case and its full administrator history
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Case details including administrator-only notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersDisputeAdminDetail"
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "403":
+          $ref: "#/components/responses/RiderError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /workers/admin/disputes/{disputeId}/assign:
+    post:
+      operationId: assignWorkersDisputeToSelf
+      tags: [workers]
+      summary: Assign a dispute to the current administrator
+      security:
+        - ClerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/WorkersDisputeId"
+      responses:
+        "200":
+          description: Dispute assigned
+        "403":
+          $ref: "#/components/responses/RiderError"
+  /workers/admin/disputes/{disputeId}/notes:
+    post:
+      operationId: addWorkersDisputeAdminNote
+      tags: [workers]
+      summary: Add an administrator-only case note
+      security:
+        - ClerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/WorkersDisputeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkersDisputeMessageInput"
+      responses:
+        "201":
+          description: Private note saved
+        "403":
+          $ref: "#/components/responses/RiderError"
+  /workers/admin/disputes/{disputeId}/request-information:
+    post:
+      operationId: requestWorkersDisputeInformation
+      tags: [workers]
+      summary: Request information from the customer or provider
+      security:
+        - ClerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/WorkersDisputeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkersDisputeInformationRequestInput"
+      responses:
+        "200":
+          description: Information request recorded and participant notified
+        "409":
+          $ref: "#/components/responses/RiderError"
+  /workers/admin/disputes/{disputeId}/decision:
+    post:
+      operationId: decideWorkersDispute
+      tags: [workers]
+      summary: Record a non-financial dispute outcome
+      security:
+        - ClerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/WorkersDisputeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkersDisputeDecisionInput"
+      responses:
+        "200":
+          description: Decision saved and participants notified; booking remains disputed
+        "409":
+          $ref: "#/components/responses/RiderError"
+  /workers/admin/disputes/{disputeId}/reopen:
+    post:
+      operationId: reopenWorkersDispute
+      tags: [workers]
+      summary: Reopen an existing resolved or dismissed dispute
+      security:
+        - ClerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/WorkersDisputeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 10
+                  maxLength: 1000
+      responses:
+        "200":
+          description: Existing case reopened without deleting history
+        "409":
+          $ref: "#/components/responses/RiderError"
 components:
   securitySchemes:
     ClerkSession:
@@ -886,6 +1172,13 @@ components:
       schema:
         type: string
         format: uuid
+    WorkersDisputeId:
+      in: path
+      name: disputeId
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     RiderError:
       description: Rider request rejected or rider service unavailable
@@ -900,6 +1193,241 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    WorkersDisputeStatus:
+      type: string
+      enum: [awaiting_provider, awaiting_customer, under_review, resolved, dismissed]
+    WorkersDisputeReason:
+      type: string
+      enum: [incomplete_work, poor_workmanship, property_damage, missed_appointment, price_scope_dispute, communication_issue, other]
+    WorkersDisputeResolution:
+      type: string
+      enum: [customer_supported, provider_supported, mutual_agreement, inconclusive, out_of_scope]
+    WorkersDisputeCreateInput:
+      type: object
+      required: [reasonCode, description]
+      properties:
+        reasonCode:
+          $ref: "#/components/schemas/WorkersDisputeReason"
+        description:
+          type: string
+          minLength: 10
+          maxLength: 3000
+        requestedOutcome:
+          type: ["string", "null"]
+          maxLength: 500
+        idempotencyKey:
+          type: string
+          format: uuid
+    WorkersDisputeOpened:
+      type: object
+      required: [id, status, createdAt, providerResponseDueAt, replayed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/WorkersDisputeStatus"
+        createdAt:
+          type: string
+          format: date-time
+        providerResponseDueAt:
+          type: string
+          format: date-time
+        replayed:
+          type: boolean
+    WorkersDisputeSummary:
+      type: object
+      required: [id, status, reasonCode, createdAt, updatedAt, bookingId, requestTitle, providerName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/WorkersDisputeStatus"
+        reasonCode:
+          $ref: "#/components/schemas/WorkersDisputeReason"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        bookingId:
+          type: string
+          format: uuid
+        requestTitle:
+          type: string
+        providerName:
+          type: string
+        providerResponseDueAt:
+          type: string
+          format: date-time
+        previousBookingStatus:
+          type: string
+        providerId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        responseOverdue:
+          type: boolean
+        needsAdminAttention:
+          type: boolean
+    WorkersAdminDisputeSummary:
+      type: object
+      required: [id, status, disputeStatus, reasonCode, createdAt, updatedAt, bookingId, requestId, requestTitle, providerName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [disputed]
+        disputeStatus:
+          $ref: "#/components/schemas/WorkersDisputeStatus"
+        reasonCode:
+          $ref: "#/components/schemas/WorkersDisputeReason"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        bookingId:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        requestTitle:
+          type: string
+        providerId:
+          type: string
+          format: uuid
+        providerName:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        providerResponseDueAt:
+          type: string
+          format: date-time
+        previousBookingStatus:
+          type: string
+        responseOverdue:
+          type: boolean
+        needsAdminAttention:
+          type: boolean
+    WorkersDisputeEntry:
+      type: object
+      required: [id, actorRole, entryType, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorRole:
+          type: string
+          enum: [customer, provider, admin, system]
+        entryType:
+          type: string
+        body:
+          type: ["string", "null"]
+        visibility:
+          type: string
+          enum: [participants, admin_only]
+        createdAt:
+          type: string
+          format: date-time
+    WorkersDisputeDetail:
+      type: object
+      required: [id, bookingId, status, reasonCode, description, entries]
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingId:
+          type: string
+          format: uuid
+        bookingStatus:
+          type: string
+        requestTitle:
+          type: string
+        providerName:
+          type: string
+        participantRole:
+          type: string
+          enum: [customer, provider]
+        reasonCode:
+          $ref: "#/components/schemas/WorkersDisputeReason"
+        description:
+          type: string
+        requestedOutcome:
+          type: ["string", "null"]
+        status:
+          $ref: "#/components/schemas/WorkersDisputeStatus"
+        providerResponseDueAt:
+          type: string
+          format: date-time
+        resolutionCode:
+          oneOf:
+            - $ref: "#/components/schemas/WorkersDisputeResolution"
+            - type: "null"
+        resolutionSummary:
+          type: ["string", "null"]
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkersDisputeEntry"
+    WorkersDisputeAdminDetail:
+      allOf:
+        - $ref: "#/components/schemas/WorkersDisputeDetail"
+        - type: object
+          properties:
+            customerId:
+              type: string
+              format: uuid
+            providerId:
+              type: string
+              format: uuid
+            requestDescription:
+              type: string
+            previousBookingStatus:
+              type: string
+            assignedAdminSubject:
+              type: ["string", "null"]
+    WorkersDisputeMessageInput:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 3000
+    WorkersDisputeInformationRequestInput:
+      type: object
+      required: [target, message]
+      properties:
+        target:
+          type: string
+          enum: [customer, provider]
+        message:
+          type: string
+          minLength: 5
+          maxLength: 1500
+    WorkersDisputeDecisionInput:
+      type: object
+      required: [status, resolutionCode, summary]
+      properties:
+        status:
+          type: string
+          enum: [resolved, dismissed]
+        resolutionCode:
+          $ref: "#/components/schemas/WorkersDisputeResolution"
+        summary:
+          type: string
+          minLength: 10
+          maxLength: 2000
     WorkersProviderInput:
       type: object
       required: [publicName]

@@ -27,6 +27,7 @@ vi.mock("@workspace/db", async (importOriginal) => {
 });
 
 import workersRouter from "../src/routes/workers";
+import workersDisputesRouter from "../src/routes/workersDisputes";
 
 const postgresEnabled = process.env.MARKETPLACE_POSTGRES_TESTS === "1";
 const originalTransactionsEnabled = process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED;
@@ -37,6 +38,7 @@ const fixtures: Array<{
   recipientIds: number[];
   quoteIds: number[];
   requestId?: number;
+  bookingId?: number;
 }> = [];
 const app = express();
 app.use(express.json());
@@ -45,6 +47,7 @@ app.use((req: any, _res, next) => {
   next();
 });
 app.use(workersRouter);
+app.use(workersDisputesRouter);
 
 async function createFixture(providerCount: number) {
   const fixture = {
@@ -52,6 +55,7 @@ async function createFixture(providerCount: number) {
     providerIds: [] as number[],
     recipientIds: [] as number[],
     quoteIds: [] as number[],
+    bookingId: undefined as number | undefined,
   };
   fixtures.push(fixture);
   const tag = `workers-lifecycle-${randomUUID()}`;
@@ -138,6 +142,9 @@ async function createFixture(providerCount: number) {
     recipientIds: fixture.recipientIds,
     quoteIds: fixture.quoteIds,
     requestPublicId: request.publicId,
+    customerAccountId: customer.account.id,
+    providerAccountId: providers[0]?.account.id,
+    providerId: providers[0]?.provider.id,
     customerToken: customer.token,
     providers: providers.map(({ token }) => token),
     quotePublicIds: quotes.map((quote) => quote.publicId),
@@ -145,6 +152,24 @@ async function createFixture(providerCount: number) {
 }
 
 async function cleanupFixture(fixture: (typeof fixtures)[number]) {
+  if (fixture.bookingId !== undefined) {
+    const [dispute] = await testDb
+      .select({ id: schema.workersDisputes.id })
+      .from(schema.workersDisputes)
+      .where(eq(schema.workersDisputes.bookingId, fixture.bookingId))
+      .limit(1);
+    if (dispute) {
+      await testDb
+        .delete(schema.workersDisputeEvidence)
+        .where(eq(schema.workersDisputeEvidence.disputeId, dispute.id));
+      await testDb
+        .delete(schema.workersDisputeEntries)
+        .where(eq(schema.workersDisputeEntries.disputeId, dispute.id));
+      await testDb
+        .delete(schema.workersDisputes)
+        .where(eq(schema.workersDisputes.id, dispute.id));
+    }
+  }
   if (fixture.requestId !== undefined) {
     await testDb
       .delete(schema.workersBookings)
@@ -200,6 +225,38 @@ function post(path: string, token: string) {
     origin: "http://localhost",
     cookie: `sekayi_account_session=${token}`,
   });
+}
+
+function postJson(path: string, token: string, body: unknown) {
+  return expressRequest(app, "POST", path, body, {
+    host: "localhost",
+    origin: "http://localhost",
+    cookie: `sekayi_account_session=${token}`,
+  });
+}
+
+function get(path: string, token: string) {
+  return expressRequest(app, "GET", path, {}, {
+    host: "localhost",
+    origin: "http://localhost",
+    cookie: `sekayi_account_session=${token}`,
+  });
+}
+
+async function createBookingFixture(providerCount = 1) {
+  const fixture = await createFixture(providerCount);
+  const [booking] = await testDb
+    .insert(schema.workersBookings)
+    .values({
+      requestId: fixture.requestId,
+      quoteId: fixture.quoteIds[0],
+      providerId: fixture.providerId,
+      customerAccountId: fixture.customerAccountId,
+      status: "confirmed",
+    })
+    .returning();
+  fixtures.at(-1)!.bookingId = booking.id;
+  return { ...fixture, bookingPublicId: booking.publicId, bookingId: booking.id };
 }
 
 beforeAll(async () => {
@@ -294,5 +351,46 @@ describe.skipIf(!postgresEnabled)("SekayiWorkers quote lifecycle on PostgreSQL",
       expect(quote.status).toBe("withdrawn");
       expect(recipient.status).toBe("declined");
     }
+  });
+});
+
+describe.skipIf(!postgresEnabled)("SekayiWorkers dispute lifecycle on PostgreSQL", () => {
+  it("opens disputes idempotently and restricts case access to the booking participants", async () => {
+    const fixture = await createBookingFixture(2);
+    const idempotencyKey = randomUUID();
+    const path = `/workers/me/bookings/${fixture.bookingPublicId}/disputes`;
+    const body = {
+      reasonCode: "poor_workmanship",
+      description: "The repair failed during normal use the same day.",
+      requestedOutcome: "Please arrange a return visit.",
+      idempotencyKey,
+    };
+    const first = await postJson(path, fixture.customerToken, body);
+    expect(first.status).toBe(201);
+
+    const replay = await postJson(path, fixture.customerToken, body);
+    expect(replay.status).toBe(200);
+    expect(replay.body.id).toBe(first.body.id);
+    expect(replay.body.replayed).toBe(true);
+
+    const [booking] = await testDb
+      .select({ status: schema.workersBookings.status })
+      .from(schema.workersBookings)
+      .where(eq(schema.workersBookings.id, fixture.bookingId));
+    expect(booking.status).toBe("disputed");
+
+    const providerView = await get(`/workers/me/disputes/${first.body.id}`, fixture.providers[0]);
+    expect(providerView.status).toBe(200);
+    expect(providerView.body.entries.some((entry: any) => entry.visibility === "admin_only")).toBe(false);
+    const unrelatedProviderView = await get(`/workers/me/disputes/${first.body.id}`, fixture.providers[1]);
+    expect(unrelatedProviderView.status).toBe(404);
+
+    const providerResponse = await postJson(
+      `/workers/me/disputes/${first.body.id}/messages`,
+      fixture.providers[0],
+      { body: "I will return to inspect the repair." },
+    );
+    expect(providerResponse.status).toBe(201);
+    expect(providerResponse.body.status).toBe("under_review");
   });
 });

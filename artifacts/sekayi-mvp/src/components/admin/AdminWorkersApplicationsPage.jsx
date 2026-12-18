@@ -8,6 +8,7 @@ const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const homePath = `${basePath}/`;
 const workersPath = `${basePath}/workers`;
 const adminPath = `${basePath}/admin/workers-applications`;
+const disputesPath = `${basePath}/admin/workers-disputes`;
 const signInPath = `${basePath}/sign-in?redirect_url=${encodeURIComponent(adminPath)}`;
 
 function formatDate(value) {
@@ -137,6 +138,7 @@ export default function AdminWorkersApplicationsPage() {
         </div>
         <div className="admin-workers-actions">
           <a className="admin-access-button" href={workersPath}><ArrowLeft size={16} /> Workers directory</a>
+          <a className="admin-access-button" href={disputesPath}>Disputes</a>
           <a className="admin-access-button" href={homePath}>Market</a>
           <button type="button" className="admin-access-button" onClick={() => signOut({ redirectUrl: homePath })}>
             <LogOut size={16} /> Sign out

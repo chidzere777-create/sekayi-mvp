@@ -2,11 +2,13 @@ import { ClerkProvider, SignIn, SignUp } from '@clerk/react'
 import { publishableKeyFromHost } from '@clerk/react/internal'
 import AdminBulkListingPage from './components/admin/AdminBulkListingPage.jsx'
 import AdminWorkersApplicationsPage from './components/admin/AdminWorkersApplicationsPage.jsx'
+import AdminWorkersDisputesPage from './components/admin/AdminWorkersDisputesPage.jsx'
 import './components/admin/AdminBulkListingPage.css'
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '')
 const bulkListingsPath = `${basePath}/admin/bulk-listings`
 const workersApplicationsPath = `${basePath}/admin/workers-applications`
+const workersDisputesPath = `${basePath}/admin/workers-disputes`
 const signInPath = `${basePath}/sign-in`
 const signUpPath = `${basePath}/sign-up`
 const clerkPubKey = publishableKeyFromHost(
@@ -50,7 +52,7 @@ const sekayiAppearance = {
 function AuthRoutes() {
   const pathname = window.location.pathname
   const requestedRedirect = new URLSearchParams(window.location.search).get('redirect_url')
-  const redirectPath = [bulkListingsPath, workersApplicationsPath].includes(requestedRedirect)
+  const redirectPath = [bulkListingsPath, workersApplicationsPath, workersDisputesPath].includes(requestedRedirect)
     ? requestedRedirect
     : bulkListingsPath
 
@@ -93,6 +95,10 @@ function AuthRoutes() {
     pathname === `${workersApplicationsPath}/`
   ) {
     return <AdminWorkersApplicationsPage />
+  }
+
+  if (pathname === workersDisputesPath || pathname === `${workersDisputesPath}/`) {
+    return <AdminWorkersDisputesPage />
   }
 
   window.location.replace(`${basePath}/`)

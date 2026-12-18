@@ -20,6 +20,14 @@ import {
   MAX_REQUEST_RECIPIENTS,
   PROVIDER_OWNER_TRANSITIONS,
 } from "../src/lib/workersDomain";
+import {
+  AdminDisputeDecisionBody,
+  canOpenDispute,
+  CreateDisputeBody,
+  getProviderResponseDueAt,
+  isDisputeTerminal,
+  nextStatusAfterParticipantMessage,
+} from "../src/lib/workersDisputeDomain";
 import { createWorkersRateLimiter, resetWorkersRateLimits } from "../src/lib/workersRateLimit";
 import {
   requireSameOriginWorkersRequest,
@@ -90,11 +98,16 @@ vi.mock("@workspace/db", () => ({
   workersQuotes: {},
   workersQuoteItems: {},
   workersBookings: {},
+  workersDisputes: {},
+  workersDisputeEntries: {},
+  workersDisputeEvidence: {},
   workersReviews: {},
   workersNotifications: {},
 }));
 
-import workersRouter, { loadAdminDisputeQueue } from "../src/routes/workers";
+import workersRouter from "../src/routes/workers";
+import workersDisputesRouter from "../src/routes/workersDisputes";
+import { loadAdminDisputeQueue } from "../src/routes/workersDisputes";
 
 function buildApp() {
   const app = express();
@@ -104,6 +117,7 @@ function buildApp() {
     next();
   });
   app.use(workersRouter);
+  app.use(workersDisputesRouter);
   return app;
 }
 
@@ -144,6 +158,47 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers domain rules and privacy", () => {
+  it("validates dispute reasons and requires a meaningful customer description", () => {
+    expect(CreateDisputeBody.safeParse({
+      reasonCode: "poor_workmanship",
+      description: "The agreed installation is not working.",
+      idempotencyKey: "36d94791-6cc1-4b7a-aa4b-620a7fb9a841",
+    }).success).toBe(true);
+    expect(CreateDisputeBody.safeParse({
+      reasonCode: "made_up_reason",
+      description: "Too short",
+    }).success).toBe(false);
+  });
+
+  it("enforces booking eligibility, seven-day response deadlines, and dispute transitions", () => {
+    const now = new Date("2026-12-18T10:00:00.000Z");
+    const completedAt = new Date("2026-12-01T10:00:00.000Z");
+    expect(canOpenDispute("confirmed", null, now)).toBe(true);
+    expect(canOpenDispute("in_progress", null, now)).toBe(true);
+    expect(canOpenDispute("completed", completedAt, now)).toBe(true);
+    expect(canOpenDispute("completed", new Date("2026-11-17T09:59:59.999Z"), now)).toBe(false);
+    expect(canOpenDispute("cancelled", null, now)).toBe(false);
+    expect(getProviderResponseDueAt(now).toISOString()).toBe("2026-12-25T10:00:00.000Z");
+    expect(nextStatusAfterParticipantMessage("awaiting_provider", "provider")).toBe("under_review");
+    expect(nextStatusAfterParticipantMessage("awaiting_customer", "customer")).toBe("under_review");
+    expect(nextStatusAfterParticipantMessage("under_review", "provider")).toBe("under_review");
+    expect(isDisputeTerminal("resolved")).toBe(true);
+    expect(isDisputeTerminal("awaiting_customer")).toBe(false);
+  });
+
+  it("requires a reasoned, non-financial administrator decision", () => {
+    expect(AdminDisputeDecisionBody.safeParse({
+      status: "resolved",
+      resolutionCode: "customer_supported",
+      summary: "The provider has agreed to return and complete the outstanding work.",
+    }).success).toBe(true);
+    expect(AdminDisputeDecisionBody.safeParse({
+      status: "resolved",
+      resolutionCode: "refund",
+      summary: "Refund requested.",
+    }).success).toBe(false);
+  });
+
   it("can throttle applications by IP rather than account identity", async () => {
     const app = express();
     const counts = new Map<string, number>();
@@ -413,11 +468,39 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     expect(disabled.status).toBe(503);
     const disabledDisputeQueue = await expressRequest(app, "GET", "/workers/admin/disputes");
     expect(disabledDisputeQueue.status).toBe(503);
+    const disabledCustomerDisputes = await expressRequest(app, "GET", "/workers/me/disputes");
+    expect(disabledCustomerDisputes.status).toBe(503);
+    expect(
+      (await expressRequest(app, "GET", "/workers/me/disputes/36d94791-6cc1-4b7a-aa4b-620a7fb9a841")).status,
+    ).toBe(503);
+    expect(
+      (
+        await expressRequest(
+          app,
+          "POST",
+          "/workers/me/disputes/36d94791-6cc1-4b7a-aa4b-620a7fb9a841/messages",
+          {},
+          { host: "localhost", origin: "http://localhost" },
+        )
+      ).status,
+    ).toBe(503);
     expect((await expressRequest(app, "GET", "/workers/config")).body.transactionsEnabled).toBe(false);
 
     process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
     const enabled = await expressRequest(app, "GET", "/workers/me/service-requests", {});
     expect(enabled.status).toBe(401);
+    expect((await expressRequest(app, "GET", "/workers/me/disputes")).status).toBe(401);
+    expect(
+      (
+        await expressRequest(
+          app,
+          "POST",
+          "/workers/me/bookings/36d94791-6cc1-4b7a-aa4b-620a7fb9a841/disputes",
+          {},
+          { host: "localhost", origin: "http://localhost" },
+        )
+      ).status,
+    ).toBe(401);
 
     const config = await expressRequest(app, "GET", "/workers/config");
     expect(config.body.transactionsEnabled).toBe(true);
@@ -729,53 +812,76 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     expect(providerQueue.status).toBe(401);
     const disputeQueue = await expressRequest(app, "GET", "/workers/admin/disputes");
     expect(disputeQueue.status).toBe(401);
+    const disputeDetail = await expressRequest(
+      app,
+      "GET",
+      "/workers/admin/disputes/36d94791-6cc1-4b7a-aa4b-620a7fb9a841",
+    );
+    expect(disputeDetail.status).toBe(401);
+    const adminDecision = await expressRequest(
+      app,
+      "POST",
+      "/workers/admin/disputes/36d94791-6cc1-4b7a-aa4b-620a7fb9a841/decision",
+      {},
+    );
+    expect(adminDecision.status).toBe(401);
   });
 
-  it("queries only disputed bookings and selects a minimal triage summary", async () => {
-    const sourceRows = [
-      { bookingId: "disputed-booking", status: "disputed" },
-      { bookingId: "completed-booking", status: "completed" },
-      { bookingId: "confirmed-booking", status: "confirmed" },
-    ];
-    let whereCondition: unknown[] = [];
+  it("loads a bounded admin dispute queue with status filtering and no private contact fields", async () => {
+    const rows = [{
+      id: "dispute-1",
+      status: "disputed",
+      disputeStatus: "awaiting_provider",
+      reasonCode: "missed_appointment",
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+      providerResponseDueAt: new Date("2026-12-02T00:00:00.000Z"),
+      bookingId: "booking-1",
+      requestId: "request-1",
+      previousBookingStatus: "confirmed",
+      requestTitle: "Solar inspection",
+      providerId: "provider-1",
+      providerName: "Local Services",
+      customerId: "customer-1",
+    }];
     let selectedFields: string[] = [];
+    let filterCondition: unknown[] = [];
     let requestedLimit = 0;
+    let requestedOffset = 0;
+    const query: any = {
+      from() { return query; },
+      innerJoin() { return query; },
+      where(condition: unknown[]) {
+        filterCondition = condition;
+        return query;
+      },
+      orderBy() { return query; },
+      limit(value: number) {
+        requestedLimit = value;
+        return query;
+      },
+      offset(value: number) {
+        requestedOffset = value;
+        return Promise.resolve(rows);
+      },
+    };
     (db as any).select = vi.fn((selection: Record<string, unknown>) => {
       selectedFields = Object.keys(selection);
-      const query: any = {
-        from() { return query; },
-        innerJoin() { return query; },
-        where(condition: unknown[]) {
-          whereCondition = condition;
-          return query;
-        },
-        orderBy() { return query; },
-        limit: async (limit: number) => {
-          requestedLimit = limit;
-          return sourceRows.filter((row) => row.status === whereCondition[1]);
-        },
-      };
       return query;
     });
 
-    const disputes = await loadAdminDisputeQueue();
+    const disputes = await loadAdminDisputeQueue({
+      status: "awaiting_provider",
+      limit: 20,
+      offset: 10,
+    });
 
-    expect(whereCondition[1]).toBe("disputed");
-    expect(disputes).toEqual([sourceRows[0]]);
-    expect(requestedLimit).toBe(100);
-    expect(selectedFields).toEqual([
-      "bookingId",
-      "status",
-      "createdAt",
-      "updatedAt",
-      "requestId",
-      "requestTitle",
-      "providerId",
-      "providerName",
-      "customerId",
-    ]);
-    expect(selectedFields).not.toContain("exactAddress");
+    expect(filterCondition[1]).toBe("awaiting_provider");
+    expect(requestedLimit).toBe(20);
+    expect(requestedOffset).toBe(10);
+    expect(disputes[0].needsAdminAttention).toBe(true);
     expect(selectedFields).not.toContain("privatePhone");
+    expect(selectedFields).not.toContain("exactAddress");
   });
 
   it("rejects verification submissions and review before evidence handling is approved", async () => {

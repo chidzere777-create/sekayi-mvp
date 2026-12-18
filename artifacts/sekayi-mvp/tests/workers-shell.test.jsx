@@ -7,6 +7,7 @@ import { SERVICE_CATEGORIES } from "../src/modules/workers/serviceCategories.js"
 import ProviderCard from "../src/modules/workers/ProviderCard.jsx";
 import ProviderProfile from "../src/modules/workers/ProviderProfile.jsx";
 import ProviderDashboard from "../src/modules/workers/ProviderDashboard.jsx";
+import CustomerDashboard from "../src/modules/workers/CustomerDashboard.jsx";
 import SekayiJobs from "../src/modules/workers/SekayiJobs.jsx";
 import { workersApi } from "../src/modules/workers/workersApi.js";
 import {
@@ -571,6 +572,106 @@ describe("SekayiWorkers initial shell", () => {
     await user.click(screen.getByTestId("tab-workers-customer"));
     expect(screen.getByRole("heading", { name: "Sekayi Account" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Accept quote/i })).toBeNull();
+  });
+});
+
+describe("Workers dispute screens", () => {
+  it("submits a customer dispute for an eligible booking", async () => {
+    const user = userEvent.setup();
+    const booking = {
+      id: "booking-1",
+      requestTitle: "Repair a water pump",
+      status: "confirmed",
+      providerName: "Local Services",
+      currencyCode: "USD",
+      amount: 45,
+      locationName: "Harare",
+    };
+    vi.spyOn(workersApi, "listMyServiceRequests").mockResolvedValue([]);
+    vi.spyOn(workersApi, "listMyBookings").mockResolvedValue([booking]);
+    vi.spyOn(workersApi, "listMyDisputes").mockResolvedValue({ disputes: [] });
+    vi.spyOn(workersApi, "listNotifications").mockResolvedValue([]);
+    const createDispute = vi.spyOn(workersApi, "createDispute").mockResolvedValue({
+      id: "dispute-1",
+      status: "awaiting_provider",
+    });
+
+    render(
+      <CustomerDashboard
+        account={{ publicId: "customer-account" }}
+        onAccountReady={vi.fn()}
+        onAccountCleared={vi.fn()}
+        transactionsEnabled
+      />,
+    );
+
+    await user.selectOptions(await screen.findByLabelText("Reason"), "poor_workmanship");
+    await user.type(
+      screen.getByLabelText("Describe the issue"),
+      "The pump still leaks after the provider completed the repair.",
+    );
+    await user.click(screen.getByRole("button", { name: "Submit dispute" }));
+
+    await waitFor(() => expect(createDispute).toHaveBeenCalledWith(
+      "booking-1",
+      expect.objectContaining({
+        reasonCode: "poor_workmanship",
+        description: "The pump still leaks after the provider completed the repair.",
+      }),
+    ));
+    expect(await screen.findByText("Dispute submitted. The provider has been notified.")).toBeTruthy();
+  });
+
+  it("shows provider dispute history and sends a provider response", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "provider-1",
+      providerTypeCode: "individual",
+      identity: { name: "Local Services" },
+      generalLocationId: 1,
+      generalLocationSlug: "harare",
+      status: "published",
+      skills: [],
+      serviceAreaDetails: [],
+    };
+    const dispute = {
+      id: "dispute-1",
+      bookingId: "booking-1",
+      requestTitle: "Repair a water pump",
+      status: "awaiting_provider",
+      reasonCode: "poor_workmanship",
+    };
+    const detail = {
+      id: "dispute-1",
+      status: "awaiting_provider",
+      description: "The pump still leaks.",
+      entries: [],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    vi.spyOn(workersApi, "listMyProviderRequests").mockResolvedValue([]);
+    vi.spyOn(workersApi, "listMyProviderBookings").mockResolvedValue([]);
+    vi.spyOn(workersApi, "listMyDisputes").mockResolvedValue({ disputes: [dispute] });
+    vi.spyOn(workersApi, "getMyDispute").mockResolvedValue(detail);
+    const sendDisputeMessage = vi.spyOn(workersApi, "sendDisputeMessage").mockResolvedValue({});
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "provider-account" }}
+        locations={[{ id: 1, slug: "harare", name: "Harare", locationType: "city" }]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+        transactionsEnabled
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "View case" }));
+    await user.type(screen.getByLabelText("Your response"), "I will return and inspect the repair.");
+    await user.click(screen.getByRole("button", { name: "Send response" }));
+
+    await waitFor(() => expect(sendDisputeMessage).toHaveBeenCalledWith("dispute-1", {
+      body: "I will return and inspect the repair.",
+    }));
+    expect(await screen.findByText("Your response was added to the dispute.")).toBeTruthy();
   });
 });
 

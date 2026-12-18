@@ -472,6 +472,137 @@ export const workersBookings = pgTable(
   ],
 );
 
+export const workersDisputes = pgTable(
+  "workers_disputes",
+  {
+    id: serial("id").primaryKey(),
+    publicId: uuid("public_id").defaultRandom().notNull().unique(),
+    bookingId: integer("booking_id")
+      .notNull()
+      .references(() => workersBookings.id, { onDelete: "restrict" }),
+    openedByAccountId: integer("opened_by_account_id")
+      .notNull()
+      .references(() => sekayiAccounts.id, { onDelete: "restrict" }),
+    idempotencyKey: uuid("idempotency_key"),
+    reasonCode: text("reason_code").notNull(),
+    description: text("description").notNull(),
+    requestedOutcome: text("requested_outcome"),
+    previousBookingStatus: text("previous_booking_status").notNull(),
+    status: text("status").notNull().default("awaiting_provider"),
+    providerResponseDueAt: timestamp("provider_response_due_at", { withTimezone: true }).notNull(),
+    assignedAdminSubject: text("assigned_admin_subject"),
+    resolutionCode: text("resolution_code"),
+    resolutionSummary: text("resolution_summary"),
+    version: integer("version").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("workers_disputes_booking_unique").on(table.bookingId),
+    uniqueIndex("workers_disputes_opener_idempotency_unique")
+      .on(table.openedByAccountId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
+    index("workers_disputes_status_updated_idx").on(table.status, table.updatedAt, table.id),
+    index("workers_disputes_admin_assignee_idx").on(table.assignedAdminSubject, table.status),
+    check(
+      "workers_disputes_reason_check",
+      sql`${table.reasonCode} IN ('incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other')`,
+    ),
+    check(
+      "workers_disputes_previous_booking_status_check",
+      sql`${table.previousBookingStatus} IN ('confirmed', 'in_progress', 'completed')`,
+    ),
+    check(
+      "workers_disputes_status_check",
+      sql`${table.status} IN ('awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed')`,
+    ),
+    check(
+      "workers_disputes_resolution_check",
+      sql`${table.resolutionCode} IS NULL OR ${table.resolutionCode} IN ('customer_supported', 'provider_supported', 'mutual_agreement', 'inconclusive', 'out_of_scope')`,
+    ),
+    check("workers_disputes_version_check", sql`${table.version} > 0`),
+  ],
+);
+
+export const workersDisputeEntries = pgTable(
+  "workers_dispute_entries",
+  {
+    id: serial("id").primaryKey(),
+    publicId: uuid("public_id").defaultRandom().notNull().unique(),
+    disputeId: integer("dispute_id")
+      .notNull()
+      .references(() => workersDisputes.id, { onDelete: "restrict" }),
+    actorAccountId: integer("actor_account_id").references(() => sekayiAccounts.id, {
+      onDelete: "set null",
+    }),
+    adminSubject: text("admin_subject"),
+    actorRole: text("actor_role").notNull(),
+    visibility: text("visibility").notNull().default("participants"),
+    entryType: text("entry_type").notNull(),
+    body: text("body"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("workers_dispute_entries_dispute_created_idx").on(
+      table.disputeId,
+      table.createdAt,
+      table.id,
+    ),
+    check(
+      "workers_dispute_entries_actor_role_check",
+      sql`${table.actorRole} IN ('customer', 'provider', 'admin', 'system')`,
+    ),
+    check(
+      "workers_dispute_entries_visibility_check",
+      sql`${table.visibility} IN ('participants', 'admin_only')`,
+    ),
+    check(
+      "workers_dispute_entries_type_check",
+      sql`${table.entryType} IN ('opened', 'message', 'provider_response', 'information_requested', 'assigned', 'decision', 'reopened')`,
+    ),
+    check(
+      "workers_dispute_entries_body_length_check",
+      sql`${table.body} IS NULL OR length(${table.body}) <= 5000`,
+    ),
+  ],
+);
+
+export const workersDisputeEvidence = pgTable(
+  "workers_dispute_evidence",
+  {
+    id: serial("id").primaryKey(),
+    publicId: uuid("public_id").defaultRandom().notNull().unique(),
+    disputeId: integer("dispute_id")
+      .notNull()
+      .references(() => workersDisputes.id, { onDelete: "restrict" }),
+    uploaderAccountId: integer("uploader_account_id")
+      .notNull()
+      .references(() => sekayiAccounts.id, { onDelete: "restrict" }),
+    objectKey: text("object_key").notNull().unique(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    sha256: text("sha256"),
+    scanStatus: text("scan_status").notNull().default("quarantined"),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("workers_dispute_evidence_dispute_idx").on(table.disputeId, table.uploadedAt),
+    check("workers_dispute_evidence_size_check", sql`${table.sizeBytes} > 0`),
+    check(
+      "workers_dispute_evidence_scan_status_check",
+      sql`${table.scanStatus} IN ('quarantined', 'clean', 'rejected', 'deleted')`,
+    ),
+    check(
+      "workers_dispute_evidence_content_type_check",
+      sql`${table.contentType} IN ('image/jpeg', 'image/png', 'application/pdf')`,
+    ),
+  ],
+);
+
 export const workersReviews = pgTable(
   "workers_reviews",
   {
