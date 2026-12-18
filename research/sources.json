@@ -1,0 +1,146 @@
+[
+  {
+    "key": "twilio-zw-pricing",
+    "title": "SMS Pricing in Zimbabwe for Text Messaging | Twilio",
+    "url": "https://www.twilio.com/en-us/sms/pricing/zw",
+    "date": "Current as of November 2026 (accessed 2026-12-18)",
+    "tier": 3,
+    "evidence": "research/sources/zimbabwe-sms-otp-pricing-01-twilio-pricing.md"
+  },
+  {
+    "key": "twilio-zw-guidelines",
+    "title": "Zimbabwe: SMS Guidelines | Twilio",
+    "url": "https://www.twilio.com/en-us/guidelines/zw/sms",
+    "date": "Accessed 2026-12-18",
+    "tier": 3,
+    "evidence": "research/sources/zimbabwe-sms-otp-pricing-07-twilio-guidelines.md"
+  },
+  {
+    "key": "plivo-zw-pricing",
+    "title": "SMS Messaging API Pricing - Zimbabwe | Plivo",
+    "url": "https://www.plivo.com/sms/pricing/zw",
+    "date": "Accessed 2026-12-18",
+    "tier": 3,
+    "evidence": "research/sources/zimbabwe-sms-otp-pricing-06-plivo-pricing.md"
+  },
+  {
+    "key": "budgetsms-zw-pricing",
+    "title": "SMS Gateway for Zimbabwe | BudgetSMS",
+    "url": "https://www.budgetsms.net/sms-gateway-pricing/zw/zimbabwe/",
+    "date": "Accessed 2026-12-18",
+    "tier": 3,
+    "evidence": "research/sources/zimbabwe-budget-sms-pricing.md"
+  },
+  {
+    "key": "bird-zw-pricing",
+    "title": "SMS Pricing for Zimbabwe | Bird",
+    "url": "https://bird.com/pricing/sms/zw",
+    "date": "Snippet captured 2026-12-18",
+    "tier": 3,
+    "evidence": "research/sources/zimbabwe-sms-otp-pricing-snippets.md"
+  },
+  {
+    "key": "esms-zw-product",
+    "title": "Bulk SMS Zimbabwe: SMS API, OTP, SMPP | eSMS Africa",
+    "url": "https://esmsafrica.io/sms/zimbabwe",
+    "date": "Snippet captured 2026-12-18",
+    "tier": 3,
+    "evidence": "research/sources/zimbabwe-sms-otp-pricing-snippets.md"
+  },
+  {
+    "key": "esms-zw-blog",
+    "title": "Bulk SMS Prices in Zimbabwe: Rates per SMS | eSMS Africa",
+    "url": "https://esmsafrica.io/blog/zw-pricing",
+    "date": "2026-08-07",
+    "tier": 3,
+    "evidence": "research/sources/zimbabwe-sms-otp-pricing-snippets.md"
+  },
+  {
+    "key": "smsala-zw-sender-id",
+    "title": "Zimbabwe — SMS Sender ID Regulations | SMSala",
+    "url": "https://smsala.com/country/zw",
+    "date": "2026-12-10",
+    "tier": 3,
+    "evidence": "research/sources/zimbabwe-sms-otp-pricing-snippets.md"
+  },
+  {
+    "key": "aws-ses-pricing",
+    "title": "Amazon SES Pricing",
+    "url": "https://aws.amazon.com/ses/pricing/",
+    "date": "Accessed 2026-12-18",
+    "tier": 3,
+    "evidence": "research/sources/email-otp-delivery-costs-01-amazon-ses-pricing.md"
+  },
+  {
+    "key": "resend-pricing",
+    "title": "Pricing | Resend",
+    "url": "https://resend.com/pricing",
+    "date": "Accessed 2026-12-18",
+    "tier": 3,
+    "evidence": "research/sources/email-otp-delivery-costs-02-resend-pricing.md"
+  },
+  {
+    "key": "postmark-pricing",
+    "title": "Postmark Pricing and Free Trial",
+    "url": "https://postmarkapp.com/pricing",
+    "date": "Accessed 2026-12-18",
+    "tier": 3,
+    "evidence": "research/sources/email-otp-delivery-costs-03-postmark-pricing.md"
+  },
+  {
+    "key": "mailgun-pricing",
+    "title": "Mailgun Pricing",
+    "url": "https://www.mailgun.com/pricing.md",
+    "date": "Snippet captured 2026-12-18",
+    "tier": 3,
+    "evidence": "research/sources/email-otp-delivery-costs-snippets.md"
+  },
+  {
+    "key": "sendgrid-pricing-askgpu",
+    "title": "SendGrid Pricing vs Mailgun, Postmark, SES and Resend | AskGPU",
+    "url": "https://askgpu.com/transactional-email-pricing-sendgrid-mailgun-ses/",
+    "date": "Checked 2026-12-05",
+    "tier": 3,
+    "evidence": "research/sources/email-otp-delivery-costs-snippets.md"
+  },
+  {
+    "key": "nist-800-63b-4",
+    "title": "NIST SP 800-63B-4: Digital Identity Guidelines — Authentication and Authenticator Management",
+    "url": "https://pages.nist.gov/800-63-4/sp800-63b/authenticators",
+    "date": "2025 edition (accessed 2026-12-18)",
+    "tier": 1,
+    "evidence": "research/sources/otp-recovery-zimbabwe-01-nist-authenticators.md"
+  },
+  {
+    "key": "owasp-mfa",
+    "title": "Multifactor Authentication Cheat Sheet | OWASP",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html",
+    "date": "Accessed 2026-12-18",
+    "tier": 2,
+    "evidence": "research/sources/otp-recovery-zimbabwe-02-owasp-mfa.md"
+  },
+  {
+    "key": "potraz-cross-border",
+    "title": "Cyber and Data Protection Implementation Guideline on Cross-border Transfer of Personal Information | POTRAZ",
+    "url": "https://www.potraz.gov.zw/wp-content/uploads/2026/03/Guideline-on-cross-border-transfer-final.pdf",
+    "date": "CDPG 5 of 2024 (uploaded 2026-03)",
+    "tier": 1,
+    "evidence": "research/sources/zimbabwe-potraz-cross-border-guideline.md"
+  },
+  {
+    "key": "zw-si-155-2024",
+    "title": "Statutory Instrument 155 of 2024: Cyber and Data Protection (Licensing of Data Controllers and Appointment of Data Protection Officers) Regulations",
+    "url": "https://www.potraz.gov.zw/wp-content/uploads/2025/02/sI-155-of-2024-Cyber-and-Data-Protection-Normal_250217_145108.pdf",
+    "date": "2024",
+    "tier": 1,
+    "evidence": "research/sources/zimbabwe-data-protection-si-155-2024.md"
+  },
+  {
+    "key": "zw-cdpa-2021",
+    "title": "Cyber and Data Protection Act, Chapter 12:07 (Act No. 5/2021)",
+    "url": "https://www.potraz.gov.zw/wp-content/uploads/2025/02/Cyber-and-Data-Protection-Act-Chapter-1207.pdf",
+    "date": "2021",
+    "tier": 1,
+    "evidence": "research/sources/otp-recovery-zimbabwe-snippets.md"
+  }
+]

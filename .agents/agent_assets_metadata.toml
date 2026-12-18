@@ -70,3 +70,17 @@ mtime_ms = 1797600096243
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/96f7a94e-add4-4590-b89d-1d02d07d92a4/83fad28b-e6df-4028-9c4d-7257f8d2a47e"
 storage_version_token = "1797600102580654"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "0evEGdJ3oZyMitUR-zrTW"
+uri = "file://research/sekayi-phone-email-otp-design.md"
+type = "text"
+title = "Sekayi Phone & Email OTP Implementation Design"
+description = "Detailed future authentication architecture covering Zimbabwe SMS/email providers, operating cost estimates, verification workflows, SIM-swap/recovery safeguards, and POTRAZ compliance."
+logical_id = "2da5ebb6-f41f-4904-8ea7-9e57eeb55f87"
+content_hash = "sha256:a82b82beae4f74e76fe693e5e538e5b789e7572582c43764fbdb6c8cb881ebc6"
+size = 28228
+mtime_ms = 1797600923281
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/2da5ebb6-f41f-4904-8ea7-9e57eeb55f87/c77abf8b-2cf5-4f86-b99e-f4b579dd4bc1"
+storage_version_token = "1797600924069781"
+content_type = "text/markdown"
