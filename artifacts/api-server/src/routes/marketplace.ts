@@ -476,30 +476,45 @@ router.get("/products", async (req, res) => {
     const where = conditions.length ? and(...conditions) : undefined;
     const [total] = await db.select({ count: count() }).from(products)
       .innerJoin(sellers, eq(products.sellerId, sellers.id)).where(where);
-    // Do not transfer any base64 images or galleries in listing JSON.
-    const query = db
-      .select({
-        product: {
-          id: products.id, name: products.name, details: products.details,
-          price: products.price, category: products.category, description: products.description,
-          location: products.location, sellerId: products.sellerId,
-          image: sql<string>`case when ${products.image} like 'data:image/%' then '' else ${products.image} end`,
-          hasImage: sql<boolean>`${products.image} like 'data:image/%'`,
-          createdAt: products.createdAt, updatedAt: products.updatedAt,
-        },
-        seller: sellers,
-      })
+    // Step 1: Select only matching product IDs in the requested order/page without touching TOAST image data.
+    const idQuery = db
+      .select({ id: products.id })
       .from(products)
       .innerJoin(sellers, eq(products.sellerId, sellers.id))
       .where(where)
       .orderBy(...(popular === "true" ? [sql`random()`] : [desc(products.createdAt), desc(products.id)]))
       .$dynamic();
-    if (limit !== undefined || popular === "true") query.limit(limit ?? 20);
-    if (offset !== undefined) query.offset(offset);
-    const rows = await query;
+    if (limit !== undefined || popular === "true") idQuery.limit(limit ?? 20);
+    if (offset !== undefined) idQuery.offset(offset);
+    const selectedIds = (await idQuery).map(({ id }) => id);
+
+    // Step 2: Hydrate only the selected IDs; use a prefix check to avoid detoasting full base64 images.
+    const rows = selectedIds.length
+      ? await db
+          .select({
+            product: {
+              id: products.id, name: products.name, details: products.details,
+              price: products.price, category: products.category, description: products.description,
+              location: products.location, sellerId: products.sellerId,
+              image: sql<string>`case when left(${products.image}, 11) like 'data:image/%' then '' else ${products.image} end`,
+              hasImage: sql<boolean>`left(${products.image}, 11) like 'data:image/%'`,
+              createdAt: products.createdAt, updatedAt: products.updatedAt,
+            },
+            seller: sellers,
+          })
+          .from(products)
+          .innerJoin(sellers, eq(products.sellerId, sellers.id))
+          .where(inArray(products.id, selectedIds))
+      : [];
+
+    const rowById = new Map(rows.map((row) => [row.product.id, row]));
+    const orderedRows = selectedIds
+      .map((id) => rowById.get(id))
+      .filter((row): row is NonNullable<typeof row> => row !== undefined);
+
     res.set("X-Total-Count", String(total.count));
     res.set("Cache-Control", "no-store");
-    res.json(rows.map(({ product, seller }) => ({
+    res.json(orderedRows.map(({ product, seller }) => ({
       ...serializeProduct({ product: { ...product, images: [] }, seller }),
       ...(product.hasImage ? { imageUrl: `/products/${product.id}/image?v=${product.updatedAt.getTime()}` } : {}),
     })));
