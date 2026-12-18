@@ -390,6 +390,177 @@ describe("SekayiWorkers initial shell", () => {
     );
   });
 
+  it("creates a business provider draft through the existing account and profile APIs", async () => {
+    const user = userEvent.setup();
+    const createdProfile = {
+      id: "22222222-2222-4222-8222-222222222222",
+      providerTypeCode: "business",
+      identity: { name: "Moyo Services" },
+      businessName: "Moyo Electrical and Plumbing",
+      introduction: "",
+      availability: "",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "+263771000222",
+      privateEmail: "admin@moyoservices.example",
+      publicPhone: "+263772000222",
+      publicWhatsApp: "",
+      publicContactOptIn: false,
+      status: "draft",
+      skills: [],
+      serviceAreaDetails: [],
+    };
+    vi.spyOn(workersApi, "createAccount").mockResolvedValue({
+      account: { publicId: "acct-business", roles: ["customer"] },
+      recoveryCode: "business-recovery-code-123456",
+    });
+    const createMyProvider = vi
+      .spyOn(workersApi, "createMyProvider")
+      .mockResolvedValue(createdProfile);
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(createdProfile);
+
+    render(
+      <ProviderDashboard
+        account={null}
+        locations={[{ id: 3, slug: "harare", name: "Harare", locationType: "city" }]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText("Provider type"), "business");
+    await user.type(screen.getByLabelText(/Public display name/i), "Moyo Services");
+    await user.type(
+      screen.getByLabelText("Business name"),
+      "Moyo Electrical and Plumbing",
+    );
+    await user.type(
+      screen.getByLabelText(/Private phone/i),
+      "+263771000222",
+    );
+    await user.type(
+      screen.getByLabelText(/Private email/i),
+      "admin@moyoservices.example",
+    );
+    await user.type(screen.getByLabelText("Public phone"), "+263772000222");
+    expect(
+      screen.getByLabelText(/I agree to show the public phone and WhatsApp details/i)
+        .checked,
+    ).toBe(false);
+    await user.click(screen.getByTestId("button-save-provider-profile"));
+
+    await waitFor(() => {
+      expect(createMyProvider).toHaveBeenCalledWith(
+        expect.objectContaining({
+          providerType: "business",
+          publicName: "Moyo Services",
+          businessName: "Moyo Electrical and Plumbing",
+          privatePhone: "+263771000222",
+          privateEmail: "admin@moyoservices.example",
+          publicPhone: "+263772000222",
+          publicContactOptIn: false,
+        }),
+      );
+    });
+    expect(workersApi.createAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves multiple skill categories and service coverage areas separately", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "33333333-3333-4333-8333-333333333333",
+      providerTypeCode: "business",
+      identity: { name: "Moyo Services" },
+      businessName: "Moyo Electrical and Plumbing",
+      introduction: "Local repair services.",
+      availability: "Mon-Sat",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "+263771000333",
+      privateEmail: "private@moyoservices.example",
+      publicPhone: "+263772000333",
+      publicWhatsApp: "",
+      publicContactOptIn: false,
+      status: "draft",
+      skills: [],
+      serviceAreaDetails: [
+        { slug: "harare", name: "Harare", coverageType: "primary" },
+      ],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const replaceMySkills = vi
+      .spyOn(workersApi, "replaceMySkills")
+      .mockResolvedValue({ skills: [] });
+    const replaceMyServiceAreas = vi
+      .spyOn(workersApi, "replaceMyServiceAreas")
+      .mockResolvedValue({ serviceAreas: [], serviceAreaDetails: [] });
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-business" }}
+        locations={[
+          { id: 3, slug: "harare", name: "Harare", locationType: "city" },
+          { id: 4, slug: "chitungwiza", name: "Chitungwiza", locationType: "city" },
+        ]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Private phone/i).value).toBe("+263771000333");
+      expect(screen.getByLabelText(/Private email/i).value).toBe(
+        "private@moyoservices.example",
+      );
+    });
+    expect(screen.getByLabelText("Public phone").value).toBe("+263772000333");
+    expect(
+      screen.getByLabelText(/I agree to show the public phone and WhatsApp details/i)
+        .checked,
+    ).toBe(false);
+
+    const categorySelect = screen.getByLabelText("Skill category");
+    await user.selectOptions(categorySelect, SERVICE_CATEGORIES[1].id);
+    await user.type(
+      screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
+      "Solar installation",
+    );
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    await user.selectOptions(categorySelect, SERVICE_CATEGORIES[2].id);
+    await user.type(
+      screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
+      "Pipe repairs",
+    );
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Save skills" }));
+
+    await waitFor(() => {
+      expect(replaceMySkills).toHaveBeenCalledWith([
+        {
+          categorySlug: SERVICE_CATEGORIES[1].id,
+          skillName: "Solar installation",
+          experienceYears: null,
+        },
+        {
+          categorySlug: SERVICE_CATEGORIES[2].id,
+          skillName: "Pipe repairs",
+          experienceYears: null,
+        },
+      ]);
+    });
+
+    await user.click(screen.getByRole("checkbox", { name: "Chitungwiza" }));
+    await user.click(screen.getByRole("button", { name: "Save coverage areas" }));
+
+    await waitFor(() => {
+      expect(replaceMyServiceAreas).toHaveBeenCalledWith([
+        { locationSlug: "harare", coverageType: "primary" },
+        { locationSlug: "chitungwiza", coverageType: "serves" },
+      ]);
+    });
+  });
+
   it("keeps Stage 3D customer actions unavailable unless the server enables them", async () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
