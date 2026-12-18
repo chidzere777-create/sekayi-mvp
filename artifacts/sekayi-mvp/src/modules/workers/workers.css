@@ -1726,9 +1726,162 @@
   line-height: 1.6;
 }
 
+.workers-jobs-results {
+  display: grid;
+  gap: 10px;
+}
+
+.workers-jobs-results-heading,
+.workers-jobs-vacancy-meta,
+.workers-jobs-vacancy-meta span,
+.workers-jobs-detail-facts,
+.workers-jobs-detail-facts span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.workers-jobs-results-heading {
+  justify-content: space-between;
+}
+
+.workers-jobs-results-heading p {
+  margin: 0;
+}
+
+.workers-jobs-list {
+  display: grid;
+  gap: 10px;
+}
+
+.workers-jobs-vacancy-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.workers-jobs-vacancy-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--workers-soft) 76%, var(--surface));
+  color: var(--workers-deep);
+}
+
+.workers-jobs-vacancy-copy h3,
+.workers-jobs-detail h2,
+.workers-jobs-detail-section h3,
+.workers-jobs-application h3,
+.workers-jobs-employer h2 {
+  margin: 3px 0 6px;
+  color: var(--ink);
+  font-family: var(--font-display);
+}
+
+.workers-jobs-vacancy-employer,
+.workers-jobs-vacancy-meta,
+.workers-jobs-detail-employer,
+.workers-jobs-detail-facts {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.workers-jobs-vacancy-employer {
+  margin: 0 0 8px;
+}
+
+.workers-jobs-vacancy-meta {
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.workers-jobs-vacancy-meta span,
+.workers-jobs-detail-facts span {
+  color: var(--muted);
+}
+
+.workers-jobs-vacancy-meta svg,
+.workers-jobs-detail-facts svg {
+  flex: none;
+  color: var(--workers-deep);
+}
+
+.workers-jobs-detail {
+  padding: 20px;
+}
+
+.workers-jobs-detail-employer {
+  margin: 0;
+  font-weight: 700;
+}
+
+.workers-jobs-detail-facts {
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 16px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+
+.workers-jobs-detail-section {
+  margin-top: 18px;
+}
+
+.workers-jobs-detail-section h3 {
+  font-size: 16px;
+}
+
+.workers-jobs-detail-section p,
+.workers-jobs-detail-section li {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.workers-jobs-detail-section ul {
+  padding-left: 20px;
+}
+
+.workers-jobs-application-fields {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.workers-jobs-application-fields:disabled {
+  opacity: 0.72;
+}
+
+.workers-jobs-application-fields .workers-form-field input,
+.workers-jobs-application-fields .workers-form-field textarea {
+  width: 100%;
+}
+
 @media (max-width: 640px) {
   .workers-quote-form,
   .workers-review-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workers-jobs-vacancy-card {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .workers-jobs-vacancy-card > button {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .workers-jobs-detail {
+    padding: 16px;
   }
 }

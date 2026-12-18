@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
+  ArrowLeft,
   BriefcaseBusiness,
   Building2,
+  CalendarDays,
   ClipboardCheck,
   FileText,
   MapPin,
@@ -9,13 +11,282 @@ import {
   UsersRound,
 } from "lucide-react";
 
-export default function SekayiJobs({ locations = [], onBrowseServices }) {
+const normalize = (value) =>
+  String(value ?? "")
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+function vacancyType(vacancy) {
+  return vacancy.employmentType || vacancy.type || "";
+}
+
+export function filterJobVacancies(vacancies, { searchQuery, location, employmentType }) {
+  const query = String(searchQuery || "").trim().toLocaleLowerCase();
+  const selectedLocation = normalize(location);
+
+  return vacancies.filter((vacancy) => {
+    const skills = Array.isArray(vacancy.requiredSkills)
+      ? vacancy.requiredSkills
+      : Array.isArray(vacancy.skills)
+        ? vacancy.skills
+        : [];
+    const searchable = [
+      vacancy.title,
+      vacancy.employerName,
+      vacancy.employer,
+      vacancy.location,
+      vacancy.locationName,
+      vacancy.category,
+      vacancy.description,
+      vacancy.summary,
+      vacancyType(vacancy),
+      ...skills,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase();
+    const vacancyLocation = normalize(vacancy.location || vacancy.locationName);
+    const type = normalize(vacancyType(vacancy));
+    const typeMatches =
+      employmentType === "all" ||
+      type === employmentType ||
+      (employmentType === "contract" && type.startsWith("contract"));
+
+    return (
+      (!query || searchable.includes(query)) &&
+      (!selectedLocation || vacancyLocation.includes(selectedLocation)) &&
+      typeMatches
+    );
+  });
+}
+
+function EmptyState({ title, children, testId }) {
+  return (
+    <div className="workers-empty-state" role="status" data-testid={testId}>
+      <span className="workers-empty-icon">
+        <BriefcaseBusiness size={25} aria-hidden="true" />
+      </span>
+      <div>
+        <h3>{title}</h3>
+        <p>{children}</p>
+      </div>
+    </div>
+  );
+}
+
+function VacancyCard({ vacancy, onOpen }) {
+  const employer = vacancy.employerName || vacancy.employer || "Employer";
+  const location = vacancy.location || vacancy.locationName || "Location not supplied";
+  const type = vacancyType(vacancy) || "Work type not supplied";
+
+  return (
+    <article className="workers-jobs-vacancy-card">
+      <div className="workers-jobs-vacancy-icon" aria-hidden="true">
+        <BriefcaseBusiness size={20} />
+      </div>
+      <div className="workers-jobs-vacancy-copy">
+        <p className="workers-section-kicker">
+          {[vacancy.category, type].filter(Boolean).join(" · ")}
+        </p>
+        <h3>{vacancy.title || "Untitled vacancy"}</h3>
+        <p className="workers-jobs-vacancy-employer">{employer}</p>
+        <p className="workers-jobs-vacancy-meta">
+          <span><MapPin size={14} aria-hidden="true" />{location}</span>
+          {vacancy.closingDate && (
+            <span><CalendarDays size={14} aria-hidden="true" />Closes {vacancy.closingDate}</span>
+          )}
+        </p>
+      </div>
+      <button
+        type="button"
+        className="workers-profile-link"
+        aria-label={`View ${vacancy.title || "vacancy"} at ${employer}`}
+        data-testid={`button-view-vacancy-${vacancy.id}`}
+        onClick={() => onOpen(vacancy)}
+      >
+        View details
+      </button>
+    </article>
+  );
+}
+
+function VacancyDetails({ vacancy, onBack }) {
+  if (!vacancy) {
+    return (
+      <div className="workers-dashboard-stack" role="tabpanel" id="panel-jobs-details" data-testid="panel-jobs-details">
+        <div className="workers-subpanel">
+          <div className="workers-section-heading">
+            <div>
+              <p className="workers-section-kicker">Vacancy details</p>
+              <h2>No vacancy selected</h2>
+            </div>
+          </div>
+          <p className="workers-directory-description">
+            Choose a published vacancy from the public listings to see its details.
+            Applications are not available until Sekayi Jobs supports submissions.
+          </p>
+          <button type="button" className="workers-profile-link" onClick={onBack}>
+            <ArrowLeft size={15} aria-hidden="true" /> Browse vacancies
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const employer = vacancy.employerName || vacancy.employer || "Employer details not supplied";
+  const location = vacancy.location || vacancy.locationName || "Location not supplied";
+  const type = vacancyType(vacancy) || "Work type not supplied";
+  const skills = Array.isArray(vacancy.requiredSkills)
+    ? vacancy.requiredSkills
+    : Array.isArray(vacancy.skills)
+      ? vacancy.skills
+      : [];
+
+  return (
+    <div className="workers-dashboard-stack" role="tabpanel" id="panel-jobs-details" data-testid="panel-jobs-details">
+      <button type="button" className="workers-reset-button" onClick={onBack}>
+        <ArrowLeft size={15} aria-hidden="true" /> Back to vacancies
+      </button>
+      <article className="workers-subpanel workers-jobs-detail">
+        <p className="workers-section-kicker">Vacancy details</p>
+        <h2>{vacancy.title || "Untitled vacancy"}</h2>
+        <p className="workers-jobs-detail-employer">{employer}</p>
+        <div className="workers-jobs-detail-facts">
+          <span><MapPin size={15} aria-hidden="true" />{location}</span>
+          <span><BriefcaseBusiness size={15} aria-hidden="true" />{type}</span>
+          {vacancy.closingDate && (
+            <span><CalendarDays size={15} aria-hidden="true" />Closes {vacancy.closingDate}</span>
+          )}
+        </div>
+        <section className="workers-jobs-detail-section">
+          <h3>About this role</h3>
+          <p>{vacancy.description || vacancy.summary || "No role description was supplied."}</p>
+        </section>
+        {skills.length > 0 && (
+          <section className="workers-jobs-detail-section">
+            <h3>Skills and requirements</h3>
+            <ul>{skills.map((skill) => <li key={skill}>{skill}</li>)}</ul>
+          </section>
+        )}
+      </article>
+      <section className="workers-subpanel workers-jobs-application" aria-labelledby="jobs-application-title">
+        <div className="workers-section-heading">
+          <div>
+            <p className="workers-section-kicker">Job seeker</p>
+            <h3 id="jobs-application-title">Apply for this vacancy</h3>
+          </div>
+          <span className="workers-status-pill">Not open yet</span>
+        </div>
+        <p className="workers-directory-description">
+          Application submission is not connected yet. This form is a preview only;
+          no personal information is collected or sent.
+        </p>
+        <fieldset className="workers-jobs-application-fields" disabled>
+          <label className="workers-form-field">
+            <span>Your name</span>
+            <input type="text" placeholder="Available when applications open" />
+          </label>
+          <label className="workers-form-field">
+            <span>Short note</span>
+            <textarea rows={3} placeholder="Introduce your experience for this role" />
+          </label>
+          <button type="button" className="workers-search-button" disabled>
+            Submit application
+          </button>
+        </fieldset>
+      </section>
+    </div>
+  );
+}
+
+function EmployerDashboard({ onBrowseVacancies }) {
+  return (
+    <div className="workers-dashboard-stack" role="tabpanel" id="panel-jobs-employer" data-testid="panel-jobs-employer">
+      <section className="workers-subpanel workers-jobs-employer">
+        <div className="workers-section-heading">
+          <div>
+            <p className="workers-section-kicker">Employer workspace</p>
+            <h2>Hiring tools are not open yet</h2>
+          </div>
+          <span className="workers-status-pill">Pilot phase</span>
+        </div>
+        <p className="workers-directory-description">
+          Vacancy publishing and candidate management will become available after
+          the employer workflow is approved and connected. No employer profile,
+          vacancy, or applicant is created by visiting this screen.
+        </p>
+      </section>
+      <div className="workers-jobs-grid">
+        <section className="workers-subpanel">
+          <div className="workers-record-header">
+            <h3>Your vacancies</h3>
+            <ClipboardCheck size={18} aria-hidden="true" />
+          </div>
+          <p className="workers-directory-description">
+            Posting, editing, and closing vacancies are not available yet.
+          </p>
+          <button type="button" className="workers-reset-button" disabled>
+            Post a vacancy
+          </button>
+        </section>
+        <section className="workers-subpanel">
+          <div className="workers-record-header">
+            <h3>Applications</h3>
+            <UsersRound size={18} aria-hidden="true" />
+          </div>
+          <p className="workers-directory-description">
+            Candidate applications and status updates are not available yet.
+          </p>
+        </section>
+      </div>
+      <button type="button" className="workers-profile-link" onClick={onBrowseVacancies}>
+        <BriefcaseBusiness size={15} aria-hidden="true" /> Browse public vacancies
+      </button>
+    </div>
+  );
+}
+
+export default function SekayiJobs({
+  locations = [],
+  onBrowseServices,
+  vacancies = null,
+  loading = false,
+  error = "",
+  onRetry,
+}) {
   const [section, setSection] = useState("vacancies");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLocation, setSelectedLocation] = useState("Harare");
   const [employmentType, setEmploymentType] = useState("all");
-
+  const [selectedVacancyId, setSelectedVacancyId] = useState(null);
   const cityOptions = locations.filter((loc) => loc.locationType === "city");
+  const hasVacancySource = Array.isArray(vacancies);
+  const publishedVacancies = hasVacancySource ? vacancies : [];
+  const visibleVacancies = useMemo(
+    () =>
+      filterJobVacancies(publishedVacancies, {
+        searchQuery,
+        location: selectedLocation,
+        employmentType,
+      }),
+    [publishedVacancies, searchQuery, selectedLocation, employmentType],
+  );
+  const selectedVacancy = publishedVacancies.find(
+    (vacancy) => String(vacancy.id) === String(selectedVacancyId),
+  );
+
+  function resetFilters() {
+    setSearchQuery("");
+    setSelectedLocation("");
+    setEmploymentType("all");
+  }
+
+  function showVacancy(vacancy) {
+    setSelectedVacancyId(vacancy.id);
+    setSection("details");
+  }
 
   return (
     <section
@@ -29,21 +300,18 @@ export default function SekayiJobs({ locations = [], onBrowseServices }) {
           <h1 id="workers-jobs-title">Local jobs and vacancies in Zimbabwe</h1>
           <p className="workers-positioning">Work • Skills • Opportunities</p>
           <p className="workers-intro">
-            Browse real employer vacancies, inspect role details, and apply
-            directly inside SekayiWorkers. No fabricated job posts or employers
-            are displayed.
+            Browse published opportunities and review role details. Applications
+            and employer tools will remain unavailable until their supported
+            workflows are ready.
           </p>
         </div>
 
-        <div
-          className="workers-jobs-subnav"
-          role="tablist"
-          aria-label="Sekayi Jobs sections"
-        >
+        <div className="workers-jobs-subnav" role="tablist" aria-label="Sekayi Jobs sections">
           <button
             type="button"
             role="tab"
             aria-selected={section === "vacancies"}
+            aria-controls="panel-jobs-vacancies"
             data-testid="tab-jobs-vacancies"
             className={`workers-tab-button${section === "vacancies" ? " is-active" : ""}`}
             onClick={() => setSection("vacancies")}
@@ -55,6 +323,7 @@ export default function SekayiJobs({ locations = [], onBrowseServices }) {
             type="button"
             role="tab"
             aria-selected={section === "details"}
+            aria-controls="panel-jobs-details"
             data-testid="tab-jobs-details"
             className={`workers-tab-button${section === "details" ? " is-active" : ""}`}
             onClick={() => setSection("details")}
@@ -66,6 +335,7 @@ export default function SekayiJobs({ locations = [], onBrowseServices }) {
             type="button"
             role="tab"
             aria-selected={section === "employer"}
+            aria-controls="panel-jobs-employer"
             data-testid="tab-jobs-employer"
             className={`workers-tab-button${section === "employer" ? " is-active" : ""}`}
             onClick={() => setSection("employer")}
@@ -77,7 +347,7 @@ export default function SekayiJobs({ locations = [], onBrowseServices }) {
       </div>
 
       {section === "vacancies" && (
-        <div className="workers-dashboard-stack" data-testid="panel-jobs-vacancies">
+        <div className="workers-dashboard-stack" role="tabpanel" id="panel-jobs-vacancies" data-testid="panel-jobs-vacancies">
           <div className="workers-subpanel workers-form-stack">
             <div className="workers-form-row">
               <label className="workers-form-field">
@@ -132,157 +402,82 @@ export default function SekayiJobs({ locations = [], onBrowseServices }) {
             </div>
           </div>
 
-          <div
-            className="workers-empty-state"
-            role="status"
-            data-testid="status-jobs-empty"
-          >
-            <span className="workers-empty-icon">
-              <BriefcaseBusiness size={25} aria-hidden="true" />
-            </span>
-            <div>
-              <p className="workers-section-kicker">
-                Public vacancies · {selectedLocation || "All locations"}
-              </p>
-              <h3>No live vacancies posted yet</h3>
-              <p>
-                There are currently 0 published job listings
-                {searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ""}
-                {selectedLocation ? ` in ${selectedLocation}` : ""}. Sekayi Jobs
-                shows only real employer vacancies — no sample employers,
-                salaries, or openings are invented.
-              </p>
-              <div className="workers-inline-actions" style={{ marginTop: 12 }}>
-                <button
-                  type="button"
-                  className="workers-profile-link"
-                  onClick={() => setSection("details")}
-                >
-                  Preview vacancy &amp; application layout
+          {loading ? (
+            <p className="workers-subpanel" role="status" data-testid="status-jobs-loading">
+              Loading public vacancies…
+            </p>
+          ) : error ? (
+            <div className="workers-subpanel" role="alert" data-testid="status-jobs-error">
+              <p>{error}</p>
+              {onRetry && (
+                <button type="button" className="workers-reset-button" onClick={onRetry}>
+                  Try again
                 </button>
-                {onBrowseServices && (
-                  <button
-                    type="button"
-                    className="workers-reset-button"
-                    onClick={onBrowseServices}
-                  >
-                    Browse service providers
-                  </button>
-                )}
+              )}
+            </div>
+          ) : !hasVacancySource ? (
+            <EmptyState title="Job listings are not connected yet" testId="status-jobs-unavailable">
+              Sekayi Jobs does not have a live vacancy source yet. Published roles
+              will appear here when one is available.
+            </EmptyState>
+          ) : publishedVacancies.length === 0 ? (
+            <EmptyState title="No live vacancies posted yet" testId="status-jobs-empty">
+              No published employer vacancies are available right now. Sekayi Jobs
+              shows real listings only; it does not invent employers, salaries, or
+              openings.
+            </EmptyState>
+          ) : visibleVacancies.length === 0 ? (
+            <div className="workers-dashboard-stack">
+              <EmptyState title="No vacancies match these filters" testId="status-jobs-no-results">
+                Try changing the search, location, or work type.
+              </EmptyState>
+              <button type="button" className="workers-reset-button" onClick={resetFilters}>
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <div className="workers-jobs-results" data-testid="list-jobs-results">
+              <div className="workers-jobs-results-heading">
+                <p className="workers-section-kicker" aria-live="polite">
+                  {visibleVacancies.length} {visibleVacancies.length === 1 ? "vacancy" : "vacancies"}
+                  {selectedLocation ? ` · ${selectedLocation}` : ""}
+                </p>
+                <button type="button" className="workers-reset-button" onClick={resetFilters}>
+                  Clear filters
+                </button>
+              </div>
+              <div className="workers-jobs-list">
+                {visibleVacancies.map((vacancy) => (
+                  <VacancyCard
+                    key={vacancy.id}
+                    vacancy={vacancy}
+                    onOpen={showVacancy}
+                  />
+                ))}
               </div>
             </div>
-          </div>
+          )}
+          {onBrowseServices && (
+            <button
+              type="button"
+              className="workers-reset-button"
+              onClick={onBrowseServices}
+            >
+              Browse service providers
+            </button>
+          )}
         </div>
       )}
 
       {section === "details" && (
-        <div className="workers-dashboard-stack" data-testid="panel-jobs-details">
-          <div className="workers-subpanel">
-            <div className="workers-section-heading">
-              <div>
-                <p className="workers-section-kicker">Vacancy detail &amp; application layout</p>
-                <h3>How job details and applications work</h3>
-              </div>
-              <span className="workers-status-pill">No live vacancy selected</span>
-            </div>
-            <p className="workers-directory-description">
-              When an employer publishes a real vacancy, visitors can inspect
-              the full role summary, general location, work type, and closing
-              date without creating an account, then submit an application
-              directly.
-            </p>
-            <div className="workers-jobs-grid">
-              <article className="workers-record-card">
-                <h4>Vacancy information shown</h4>
-                <ul className="workers-jobs-checklist">
-                  <li>Role title, employer name, and general Zimbabwe location</li>
-                  <li>Work type (full-time, part-time, contract, or apprenticeship)</li>
-                  <li>Key responsibilities, required skills, and closing date</li>
-                  <li>Honest verification status — never assumed without review</li>
-                </ul>
-              </article>
-              <article className="workers-record-card">
-                <h4>Job seeker application interface</h4>
-                <p className="workers-record-meta">
-                  Application submission activates once a live vacancy is open.
-                </p>
-                <div className="workers-form-stack" aria-disabled="true">
-                  <label className="workers-form-field">
-                    <span>Applicant name</span>
-                    <input
-                      type="text"
-                      disabled
-                      placeholder="Available when a live vacancy is selected"
-                    />
-                  </label>
-                  <label className="workers-form-field">
-                    <span>Short application note</span>
-                    <textarea
-                      rows={2}
-                      disabled
-                      placeholder="Introduce your experience relevant to the selected role"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="workers-reset-button"
-                    disabled
-                  >
-                    Submit application (no open vacancy)
-                  </button>
-                </div>
-              </article>
-            </div>
-          </div>
-        </div>
+        <VacancyDetails
+          vacancy={selectedVacancy}
+          onBack={() => setSection("vacancies")}
+        />
       )}
 
       {section === "employer" && (
-        <div className="workers-dashboard-stack" data-testid="panel-jobs-employer">
-          <div className="workers-subpanel">
-            <div className="workers-section-heading">
-              <div>
-                <p className="workers-section-kicker">Employer workspace</p>
-                <h3>Post vacancies &amp; manage applications</h3>
-              </div>
-              <span className="workers-status-pill">Pilot phase</span>
-            </div>
-            <p className="workers-directory-description">
-              Employer vacancy posting and candidate application management live
-              here inside SekayiWorkers. Live vacancy publishing will open after
-              the initial guest-first service provider pilot is live.
-            </p>
-          </div>
-
-          <div className="workers-jobs-grid">
-            <div className="workers-subpanel">
-              <div className="workers-record-header">
-                <h3>Your posted vacancies (0)</h3>
-                <ClipboardCheck size={18} aria-hidden="true" />
-              </div>
-              <p className="workers-directory-description">
-                No employer vacancies have been created yet. Once employer
-                posting is enabled, you will be able to draft, submit for
-                review, pause, or close openings here.
-              </p>
-              <button type="button" className="workers-reset-button" disabled>
-                Post a vacancy (opening after pilot)
-              </button>
-            </div>
-
-            <div className="workers-subpanel">
-              <div className="workers-record-header">
-                <h3>Candidate applications (0)</h3>
-                <UsersRound size={18} aria-hidden="true" />
-              </div>
-              <p className="workers-directory-description">
-                Applications submitted to your published vacancies will appear
-                here with status tracking (received, shortlisted, contacted, or
-                closed). No placeholder candidates are shown.
-              </p>
-            </div>
-          </div>
-        </div>
+        <EmployerDashboard onBrowseVacancies={() => setSection("vacancies")} />
       )}
     </section>
   );
