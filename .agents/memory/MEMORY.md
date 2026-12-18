@@ -11,3 +11,4 @@
 - [Safe checkout indexes](safe-checkout-indexes.md) — For nullable checkout keys, use a partial unique index so legacy rows stay untouched and Drizzle does not suggest truncation.
 - [Bulk Photo Listing safety](bulk-photo-listing-safety.md) — Keep this workflow Preview-only until seller authorization exists; drafts are device-local and retries reuse their UUID.
 - [SekayiWorkers release gates](sekayi-workers-release-gates.md) — Keep Stage 3D off by default; do not collect evidence or link Market accounts without separate approval.
+- [SekayiWorkers guest-first pilot](sekayi-workers-guest-first-pilot.md) — Build supply before OTP; public discovery, no-OTP applications, manual review, and explicit direct-contact consent.
