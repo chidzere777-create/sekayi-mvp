@@ -137,6 +137,7 @@ router.use("/workers/me/bookings", requireWorkersTransactionsEnabled);
 router.use("/workers/me/provider/bookings", requireWorkersTransactionsEnabled);
 router.use("/workers/bookings", requireWorkersTransactionsEnabled);
 router.use("/workers/admin/reviews", requireWorkersTransactionsEnabled);
+router.use("/workers/admin/disputes", requireWorkersTransactionsEnabled);
 
 const requireVerificationWorkflowApproval: RequestHandler = (_req, res) => {
   res.status(503).json({
@@ -2492,6 +2493,40 @@ router.patch(
 // ---------------------------------------------------------------------------
 // 7. Administrator Verification & Moderation (Clerk Admin only)
 // ---------------------------------------------------------------------------
+
+export async function loadAdminDisputeQueue() {
+  return db
+    .select({
+      bookingId: workersBookings.publicId,
+      status: workersBookings.status,
+      createdAt: workersBookings.createdAt,
+      updatedAt: workersBookings.updatedAt,
+      requestId: workersServiceRequests.publicId,
+      requestTitle: workersServiceRequests.title,
+      providerId: workersProviders.publicId,
+      providerName: workersProviders.publicName,
+      customerId: sekayiAccounts.publicId,
+    })
+    .from(workersBookings)
+    .innerJoin(workersServiceRequests, eq(workersBookings.requestId, workersServiceRequests.id))
+    .innerJoin(workersProviders, eq(workersBookings.providerId, workersProviders.id))
+    .innerJoin(sekayiAccounts, eq(workersBookings.customerAccountId, sekayiAccounts.id))
+    .where(eq(workersBookings.status, "disputed"))
+    .orderBy(asc(workersBookings.updatedAt), asc(workersBookings.id))
+    .limit(100);
+}
+
+router.get(
+  "/workers/admin/disputes",
+  requireBulkPhotoAdmin,
+  async (req, res) => {
+    try {
+      res.json({ disputes: await loadAdminDisputeQueue() });
+    } catch (error) {
+      handleWorkersError(req, res, error);
+    }
+  },
+);
 
 router.get(
   "/workers/admin/providers",

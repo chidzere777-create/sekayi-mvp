@@ -94,7 +94,7 @@ vi.mock("@workspace/db", () => ({
   workersNotifications: {},
 }));
 
-import workersRouter from "../src/routes/workers";
+import workersRouter, { loadAdminDisputeQueue } from "../src/routes/workers";
 
 function buildApp() {
   const app = express();
@@ -411,6 +411,8 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     const app = buildApp();
     const disabled = await expressRequest(app, "GET", "/workers/me/service-requests");
     expect(disabled.status).toBe(503);
+    const disabledDisputeQueue = await expressRequest(app, "GET", "/workers/admin/disputes");
+    expect(disabledDisputeQueue.status).toBe(503);
     expect((await expressRequest(app, "GET", "/workers/config")).body.transactionsEnabled).toBe(false);
 
     process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
@@ -725,6 +727,55 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     expect(response.status).toBe(401);
     const providerQueue = await expressRequest(app, "GET", "/workers/admin/providers");
     expect(providerQueue.status).toBe(401);
+    const disputeQueue = await expressRequest(app, "GET", "/workers/admin/disputes");
+    expect(disputeQueue.status).toBe(401);
+  });
+
+  it("queries only disputed bookings and selects a minimal triage summary", async () => {
+    const sourceRows = [
+      { bookingId: "disputed-booking", status: "disputed" },
+      { bookingId: "completed-booking", status: "completed" },
+      { bookingId: "confirmed-booking", status: "confirmed" },
+    ];
+    let whereCondition: unknown[] = [];
+    let selectedFields: string[] = [];
+    let requestedLimit = 0;
+    (db as any).select = vi.fn((selection: Record<string, unknown>) => {
+      selectedFields = Object.keys(selection);
+      const query: any = {
+        from() { return query; },
+        innerJoin() { return query; },
+        where(condition: unknown[]) {
+          whereCondition = condition;
+          return query;
+        },
+        orderBy() { return query; },
+        limit: async (limit: number) => {
+          requestedLimit = limit;
+          return sourceRows.filter((row) => row.status === whereCondition[1]);
+        },
+      };
+      return query;
+    });
+
+    const disputes = await loadAdminDisputeQueue();
+
+    expect(whereCondition[1]).toBe("disputed");
+    expect(disputes).toEqual([sourceRows[0]]);
+    expect(requestedLimit).toBe(100);
+    expect(selectedFields).toEqual([
+      "bookingId",
+      "status",
+      "createdAt",
+      "updatedAt",
+      "requestId",
+      "requestTitle",
+      "providerId",
+      "providerName",
+      "customerId",
+    ]);
+    expect(selectedFields).not.toContain("exactAddress");
+    expect(selectedFields).not.toContain("privatePhone");
   });
 
   it("rejects verification submissions and review before evidence handling is approved", async () => {
