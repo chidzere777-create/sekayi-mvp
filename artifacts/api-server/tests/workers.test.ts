@@ -388,6 +388,65 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     expect(config.body.transactionsEnabled).toBe(true);
   });
 
+  it("reveals a provider's private phone only for confirmed customer bookings", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    const app = buildApp();
+    const bookings = ["confirmed", "in_progress", "completed", "cancelled"].map(
+      (status, index) => ({
+        id: index + 1,
+        publicId: `booking-${index + 1}`,
+        status,
+        scheduledStartAt: null,
+        serviceTimezone: "Africa/Harare",
+        completedAt: null,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        requestTitle: "Solar inverter inspection",
+        locationName: "Harare",
+        quoteAmount: "40.00",
+        quoteCurrency: "USD",
+        providerPublicId: `provider-${index + 1}`,
+        providerName: `Provider ${index + 1}`,
+        providerContactPhone: "+263771234567",
+      }),
+    );
+    let selectCall = 0;
+    (db as any).select = vi.fn(() => {
+      selectCall += 1;
+      const rows = [
+        [{ sessionId: 2, id: 1, publicId: "account-1" }],
+        [{ role: "customer" }],
+        bookings,
+        [],
+      ][selectCall - 1] ?? [];
+      const query: any = {
+        from() { return query; },
+        innerJoin() { return query; },
+        where() { return query; },
+        orderBy() { return query; },
+        limit: async () => rows,
+        then(resolve: any, reject: any) {
+          return Promise.resolve(rows).then(resolve, reject);
+        },
+      };
+      return query;
+    });
+    (db as any).update = () => ({
+      set: () => ({ where: async () => [] }),
+    });
+
+    const response = await expressRequest(app, "GET", "/workers/me/bookings", undefined, {
+      cookie: "sekayi_account_session=opaque",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.map((booking: any) => booking.providerContactPhone)).toEqual([
+      "+263771234567",
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it("rejects public provider lookup by numeric internal ID", async () => {
     const app = buildApp();
     const response = await expressRequest(app, "GET", "/workers/providers/123");

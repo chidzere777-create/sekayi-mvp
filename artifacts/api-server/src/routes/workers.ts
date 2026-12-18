@@ -2096,7 +2096,7 @@ router.get("/workers/me/bookings", requireSekayiAccount, async (req, res) => {
         providerPublicId: row.providerPublicId,
         providerName: row.providerName,
         // Contact phone is revealed only for confirmed bookings so the customer can initiate contact.
-        providerContactPhone: row.providerContactPhone,
+        providerContactPhone: row.status === "confirmed" ? row.providerContactPhone : null,
         review: reviewByBooking.get(row.id) ?? null,
       })),
     );
