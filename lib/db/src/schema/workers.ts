@@ -519,6 +519,22 @@ export const workersNotifications = pgTable(
   (table) => [index("workers_notifications_account_created_idx").on(table.accountId, table.createdAt)],
 );
 
+export const workersRateLimitBuckets = pgTable(
+  "workers_rate_limit_buckets",
+  {
+    id: serial("id").primaryKey(),
+    scope: text("scope").notNull(),
+    keyHash: text("key_hash").notNull(),
+    requestTimestamps: jsonb("request_timestamps").$type<number[]>().notNull().default([]),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique("workers_rate_limit_buckets_scope_hash_unique").on(table.scope, table.keyHash),
+    index("workers_rate_limit_buckets_expiry_idx").on(table.expiresAt),
+  ],
+);
+
 export const insertWorkersProviderSchema = createInsertSchema(workersProviders).omit({
   id: true,
   publicId: true,

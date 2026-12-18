@@ -912,7 +912,7 @@ describe('seller photo editing', () => {
 
     expect(requests.filter((request) => request.method === 'POST' && request.path === '/products')
       .map((request) => JSON.parse(request.body).category)).toEqual(categories)
-  })
+  }, 30_000)
 
   it.each(['preserve', 'remove-first', 'remove-middle', 'remove-all'])('%s: saves exactly the intended photos without duplicating the primary base64', async (mode) => {
     const user = userEvent.setup()

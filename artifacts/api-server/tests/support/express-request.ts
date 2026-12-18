@@ -22,7 +22,7 @@ export function expressRequest(
     }),
     ...extraHeaders,
   }
-  req.socket = {}
+  req.socket = { remoteAddress: "127.0.0.1" }
   const res = new ServerResponse(req)
   return new Promise<{ status: number; headers: ReturnType<typeof res.getHeaders>; bytes: Buffer; body: any }>((resolve, reject) => {
     const chunks: Buffer[] = []

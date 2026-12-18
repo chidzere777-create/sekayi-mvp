@@ -39,6 +39,29 @@ vi.mock("../src/lib/workersReferenceData", () => ({
   ensureWorkersReferenceData: vi.fn(async () => undefined),
 }));
 
+vi.mock("../src/lib/workersRateLimit", () => {
+  const counts = new Map<string, number>();
+  return {
+    resetWorkersRateLimits: () => counts.clear(),
+    createWorkersRateLimiter: (
+      options: { scope: string; maxRequests: number },
+      consume?: (req: any, options: any) => Promise<boolean>,
+    ) => async (req: any, res: any, next: () => void) => {
+      if (consume) {
+        if (await consume(req, options)) return next();
+        return res.status(429).json({ error: "Too many requests." });
+      }
+      const key = `${options.scope}:${req.ip || req.socket.remoteAddress || "unknown"}`;
+      const count = (counts.get(key) ?? 0) + 1;
+      counts.set(key, count);
+      if (count > options.maxRequests) {
+        return res.status(429).json({ error: "Too many requests." });
+      }
+      next();
+    },
+  };
+});
+
 // Mock @workspace/db before importing workers router so unit tests stay DB-free.
 vi.mock("@workspace/db", () => ({
   db: {},
@@ -90,6 +113,7 @@ afterEach(() => {
 describe("SekayiWorkers domain rules and privacy", () => {
   it("can throttle applications by IP rather than account identity", async () => {
     const app = express();
+    const counts = new Map<string, number>();
     app.use((req: any, _res, next) => {
       req.sekayiAccount = { id: req.headers["x-test-account"] };
       next();
@@ -101,6 +125,11 @@ describe("SekayiWorkers domain rules and privacy", () => {
         maxRequests: 1,
         windowMs: 60_000,
         keyByIp: true,
+      }, async (req, options) => {
+        const key = `${options.scope}:${req.ip}`;
+        const count = (counts.get(key) ?? 0) + 1;
+        counts.set(key, count);
+        return count <= options.maxRequests;
       }),
       (_req, res) => res.json({ ok: true }),
     );
@@ -555,15 +584,19 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     expect(response.body.replayed).toBe(true);
     expect(response.body.identity.name).toBe("Tariro Moyo");
     expect(providerInsertAttempts).toBe(1);
-    expect(selectIndex).toBe(6);
+    expect(selectIndex).toBe(5);
   });
 
   it("limits repeated writes and rejects replayed recovery codes", async () => {
     const limitedApp = express();
+    let limitedCount = 0;
     const limiter = createWorkersRateLimiter({
       scope: "workers-test",
       maxRequests: 1,
       windowMs: 60_000,
+    }, async (_req, options) => {
+      limitedCount += 1;
+      return limitedCount <= options.maxRequests;
     });
     limitedApp.post("/limited", limiter, (_req, res) => res.sendStatus(204));
     expect((await expressRequest(limitedApp, "POST", "/limited")).status).toBe(204);
@@ -600,6 +633,35 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     expect(response.status).toBe(401);
     const providerQueue = await expressRequest(app, "GET", "/workers/admin/providers");
     expect(providerQueue.status).toBe(401);
+  });
+
+  it("rejects verification submissions and review before evidence handling is approved", async () => {
+    const app = buildApp();
+    const providerResponse = await expressRequest(
+      app,
+      "POST",
+      "/workers/me/provider/verification-cases",
+      { checkType: "identity", evidence: [] },
+      { host: "localhost", origin: "http://localhost" },
+    );
+    expect(providerResponse.status).toBe(503);
+    expect(providerResponse.body.error).toMatch(/secure evidence handling is approved/i);
+
+    const adminResponse = await expressRequest(
+      app,
+      "GET",
+      "/workers/admin/verification-cases",
+    );
+    expect(adminResponse.status).toBe(503);
+  });
+
+  it("ignores forwarded client addresses until the platform proxy chain is verified", async () => {
+    const app = buildApp();
+    app.get("/client-ip", (req, res) => res.json({ ip: req.ip }));
+    const response = await expressRequest(app, "GET", "/client-ip", undefined, {
+      "x-forwarded-for": "198.51.100.77, 203.0.113.19",
+    });
+    expect(response.body.ip).toBe("127.0.0.1");
   });
 
   it("treats anonymous account discovery as a guest response", async () => {

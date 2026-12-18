@@ -138,6 +138,14 @@ router.use("/workers/me/provider/bookings", requireWorkersTransactionsEnabled);
 router.use("/workers/bookings", requireWorkersTransactionsEnabled);
 router.use("/workers/admin/reviews", requireWorkersTransactionsEnabled);
 
+const requireVerificationWorkflowApproval: RequestHandler = (_req, res) => {
+  res.status(503).json({
+    error: "Provider verification is unavailable until secure evidence handling is approved.",
+  });
+};
+router.use("/workers/me/provider/verification-cases", requireVerificationWorkflowApproval);
+router.use("/workers/admin/verification-cases", requireVerificationWorkflowApproval);
+
 const accountCreateLimit = createWorkersRateLimiter({
   scope: "workers-account-create",
   maxRequests: 20,
@@ -277,7 +285,7 @@ async function hydratePublicProviders(providerRows: Array<typeof workersProvider
   if (!providerRows.length) return [];
   const providerIds = providerRows.map((row) => row.id);
 
-  const [skillRows, areaRows, verificationRows, reviewRows, allLocations] = await Promise.all([
+  const [skillRows, areaRows, reviewRows, allLocations] = await Promise.all([
     db
       .select({
         providerId: workersProviderSkills.providerId,
@@ -304,18 +312,6 @@ async function hydratePublicProviders(providerRows: Array<typeof workersProvider
       .innerJoin(workersLocations, eq(workersProviderServiceAreas.locationId, workersLocations.id))
       .where(inArray(workersProviderServiceAreas.providerId, providerIds))
       .orderBy(asc(workersLocations.name)),
-    db
-      .select({
-        providerId: workersVerificationCases.providerId,
-        checkType: workersVerificationCases.checkType,
-      })
-      .from(workersVerificationCases)
-      .where(
-        and(
-          inArray(workersVerificationCases.providerId, providerIds),
-          eq(workersVerificationCases.status, "verified"),
-        ),
-      ),
     process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED === "true"
       ? db
           .select({
@@ -332,6 +328,7 @@ async function hydratePublicProviders(providerRows: Array<typeof workersProvider
       : Promise.resolve([]),
     db.select({ id: workersLocations.id, name: workersLocations.name }).from(workersLocations),
   ]);
+  const verificationRows: Array<{ providerId: number; checkType: string }> = [];
 
   const locationById = new Map(allLocations.map((loc) => [loc.id, loc.name]));
   const skillsByProvider = new Map<number, typeof skillRows>();
@@ -851,19 +848,6 @@ router.get("/workers/me/provider", requireSekayiAccount, async (req, res) => {
           .where(eq(workersLocations.id, provider.generalLocationId))
           .limit(1)
       : [undefined];
-    const verificationCases = await db
-      .select({
-        id: workersVerificationCases.id,
-        checkType: workersVerificationCases.checkType,
-        status: workersVerificationCases.status,
-        submittedAt: workersVerificationCases.submittedAt,
-        reviewedAt: workersVerificationCases.reviewedAt,
-        decisionNote: workersVerificationCases.decisionNote,
-      })
-      .from(workersVerificationCases)
-      .where(eq(workersVerificationCases.providerId, provider.id))
-      .orderBy(desc(workersVerificationCases.submittedAt));
-
     res.json({
       ...publicView,
       status: provider.status,
@@ -877,7 +861,7 @@ router.get("/workers/me/provider", requireSekayiAccount, async (req, res) => {
       publicWhatsApp: provider.publicWhatsApp,
       publicContactOptIn: provider.publicContactOptIn,
       publicContactPendingReview: provider.publicContactPendingReview,
-      verificationCases,
+      verificationCases: [],
     });
   } catch (error) {
     handleWorkersError(req, res, error);
