@@ -20,15 +20,17 @@ export default function AdminWorkersApplicationsPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();
   const [access, setAccess] = useState({ state: "checking" });
+  const [scope, setScope] = useState("pending");
+  const [notesById, setNotesById] = useState({});
   const [retryKey, setRetryKey] = useState(0);
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
 
-  const loadApplications = useCallback(async () => {
-    const data = await workersApi.listAdminProviderApplications();
+  const loadApplications = useCallback(async (targetScope = scope) => {
+    const data = await workersApi.listAdminProviderApplications(targetScope);
     return Array.isArray(data?.applications) ? data.applications : [];
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     if (!isLoaded) return undefined;
@@ -39,7 +41,7 @@ export default function AdminWorkersApplicationsPage() {
 
     let active = true;
     setAccess({ state: "checking" });
-    loadApplications()
+    loadApplications(scope)
       .then((applications) => {
         if (active) setAccess({ state: "allowed", applications });
       })
@@ -52,21 +54,23 @@ export default function AdminWorkersApplicationsPage() {
     return () => {
       active = false;
     };
-  }, [isLoaded, isSignedIn, retryKey, loadApplications]);
+  }, [isLoaded, isSignedIn, retryKey, scope, loadApplications]);
 
   async function handleDecision(application, status) {
     setBusyId(application.id);
     setActionError("");
     setActionMessage("");
+    const customNote = (notesById[application.id] || "").trim();
     try {
       await workersApi.updateAdminProviderStatus(
         application.id,
         status,
-        `Workers pilot review: ${status.replaceAll("_", " ")}`,
+        customNote || `Workers pilot review: ${status.replaceAll("_", " ")}`,
       );
-      const applications = await loadApplications();
+      const applications = await loadApplications(scope);
       setAccess({ state: "allowed", applications });
-      setActionMessage(`Application ${status.replaceAll("_", " ")}.`);
+      setNotesById((prev) => ({ ...prev, [application.id]: "" }));
+      setActionMessage(`Provider status updated to ${status.replaceAll("_", " ")}.`);
     } catch (error) {
       setActionError(error.message || "Unable to update this application.");
     } finally {
@@ -144,97 +148,190 @@ export default function AdminWorkersApplicationsPage() {
       {actionMessage && <p className="admin-workers-notice success" role="status">{actionMessage}</p>}
 
       <div className="admin-workers-list-heading">
-        <h2>Waiting for review ({access.applications.length})</h2>
-        <button
-          type="button"
-          className="admin-access-button"
-          onClick={() => setRetryKey((value) => value + 1)}
-        >
-          <RefreshCw size={15} /> Refresh
-        </button>
+        <div className="admin-workers-tabs" role="tablist" aria-label="Provider review scope">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={scope === "pending"}
+            className={`admin-access-button${scope === "pending" ? " primary" : ""}`}
+            onClick={() => setScope("pending")}
+          >
+            Pending review
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={scope === "all"}
+            className={`admin-access-button${scope === "all" ? " primary" : ""}`}
+            onClick={() => setScope("all")}
+          >
+            All providers
+          </button>
+        </div>
+        <div className="admin-workers-actions">
+          <h2>
+            {scope === "all" ? "All providers" : "Waiting for review"} ({access.applications.length})
+          </h2>
+          <button
+            type="button"
+            className="admin-access-button"
+            onClick={() => setRetryKey((value) => value + 1)}
+          >
+            <RefreshCw size={15} /> Refresh
+          </button>
+        </div>
       </div>
 
       {access.applications.length ? (
         <div className="admin-workers-applications">
-          {access.applications.map((application) => (
-            <article key={application.id} className="admin-workers-application">
-              <header>
-                <div>
-                  <span className="admin-kicker">{application.providerType}</span>
-                  <h2>{application.identity?.name || "Unnamed provider"}</h2>
-                  {application.businessName && <p>{application.businessName}</p>}
-                </div>
-                <span className="admin-workers-status">{application.status.replaceAll("_", " ")}</span>
-              </header>
-              <p className="admin-workers-submitted">Submitted {formatDate(application.submittedAt)}</p>
-              {application.possibleDuplicate && (
-                <p className="admin-workers-notice warning">
-                  Similar contact details appear on another pending application. This is only a review hint; it does not prove identity or ownership.
+          {access.applications.map((application) => {
+            const st = application.status;
+            const canApprove = ["draft", "pending_review", "changes_requested", "paused", "rejected", "suspended"].includes(st);
+            const canRequestChanges = ["draft", "pending_review", "published", "paused", "suspended"].includes(st);
+            const canPause = st === "published";
+            const canSuspend = ["draft", "pending_review", "changes_requested", "published", "paused"].includes(st);
+            const canReject = ["draft", "pending_review", "changes_requested"].includes(st);
+            const history = Array.isArray(application.reviewHistory) ? application.reviewHistory : [];
+
+            return (
+              <article key={application.id} className="admin-workers-application">
+                <header>
+                  <div>
+                    <span className="admin-kicker">{application.providerType}</span>
+                    <h2>{application.identity?.name || "Unnamed provider"}</h2>
+                    {application.businessName && <p>{application.businessName}</p>}
+                  </div>
+                  <span className="admin-workers-status">{st.replaceAll("_", " ")}</span>
+                </header>
+                <p className="admin-workers-submitted">
+                  Submitted {formatDate(application.submittedAt)}
+                  {application.reviewedAt ? ` · Last reviewed ${formatDate(application.reviewedAt)}` : ""}
                 </p>
-              )}
-              <div className="admin-workers-application-grid">
-                <section>
-                  <h3>About</h3>
-                  <p>{application.introduction || "No introduction supplied."}</p>
-                  <p><strong>General area:</strong> {application.generalLocation || "Not supplied"}</p>
-                  <p><strong>Coverage:</strong> {(application.serviceAreas || []).join(", ") || "Not supplied"}</p>
-                </section>
-                <section>
-                  <h3>Skills and services</h3>
-                  {application.skills?.length ? (
-                    <ul>
-                      {application.skills.map((skill) => (
-                        <li key={`${skill.categoryId}-${skill.serviceName}`}>
-                          {skill.serviceName} · {skill.categoryName}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p>No skills supplied.</p>}
-                </section>
-                <section>
-                  <h3>Public contact choice</h3>
-                  {application.publicContact ? (
-                    <>
-                      {application.publicContact.phone && <p>Phone: {application.publicContact.phone}</p>}
-                      {application.publicContact.whatsapp && <p>WhatsApp: {application.publicContact.whatsapp}</p>}
-                      <p>Provider supplied; not verified.</p>
-                    </>
-                  ) : <p>No public contact was opted into.</p>}
-                </section>
-              </div>
-              <footer>
-                <button
-                  type="button"
-                  className="admin-access-button primary"
-                  disabled={busyId === application.id}
-                  onClick={() => handleDecision(application, "published")}
-                >
-                  Approve and publish
-                </button>
-                <button
-                  type="button"
-                  className="admin-access-button"
-                  disabled={busyId === application.id}
-                  onClick={() => handleDecision(application, "changes_requested")}
-                >
-                  Request changes
-                </button>
-                <button
-                  type="button"
-                  className="admin-access-button danger"
-                  disabled={busyId === application.id}
-                  onClick={() => handleDecision(application, "rejected")}
-                >
-                  Reject
-                </button>
-              </footer>
-            </article>
-          ))}
+                {application.possibleDuplicate && (
+                  <p className="admin-workers-notice warning">
+                    Similar contact details appear on another pending application. This is only a review hint; it does not prove identity or ownership.
+                  </p>
+                )}
+                <div className="admin-workers-application-grid">
+                  <section>
+                    <h3>About</h3>
+                    <p>{application.introduction || "No introduction supplied."}</p>
+                    <p><strong>General area:</strong> {application.generalLocation || "Not supplied"}</p>
+                    <p><strong>Coverage:</strong> {(application.serviceAreas || []).join(", ") || "Not supplied"}</p>
+                  </section>
+                  <section>
+                    <h3>Skills and services</h3>
+                    {application.skills?.length ? (
+                      <ul>
+                        {application.skills.map((skill) => (
+                          <li key={`${skill.categoryId}-${skill.serviceName}`}>
+                            {skill.serviceName} · {skill.categoryName}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p>No skills supplied.</p>}
+                  </section>
+                  <section>
+                    <h3>Public contact choice</h3>
+                    {application.publicContact ? (
+                      <>
+                        {application.publicContact.phone && <p>Phone: {application.publicContact.phone}</p>}
+                        {application.publicContact.whatsapp && <p>WhatsApp: {application.publicContact.whatsapp}</p>}
+                        <p>Provider supplied; not verified.</p>
+                      </>
+                    ) : <p>No public contact was opted into.</p>}
+                  </section>
+                  <section>
+                    <h3>Review status &amp; history</h3>
+                    {history.length ? (
+                      <ul>
+                        {history.map((entry, idx) => (
+                          <li key={`${application.id}-hist-${idx}`}>
+                            <strong>{(entry.to || entry.action).replaceAll("_", " ")}</strong>
+                            {entry.note ? ` — ${entry.note}` : ""} ({formatDate(entry.createdAt)})
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p>No review history recorded yet.</p>}
+                  </section>
+                </div>
+                <div className="admin-workers-note-row">
+                  <label htmlFor={`note-${application.id}`}>Review note (optional)</label>
+                  <input
+                    id={`note-${application.id}`}
+                    type="text"
+                    maxLength={500}
+                    placeholder="Add moderation note for audit history"
+                    value={notesById[application.id] || ""}
+                    onChange={(event) =>
+                      setNotesById((prev) => ({ ...prev, [application.id]: event.target.value }))
+                    }
+                  />
+                </div>
+                <footer>
+                  {canApprove && (
+                    <button
+                      type="button"
+                      className="admin-access-button primary"
+                      disabled={busyId === application.id}
+                      onClick={() => handleDecision(application, "published")}
+                    >
+                      Approve and publish
+                    </button>
+                  )}
+                  {canRequestChanges && (
+                    <button
+                      type="button"
+                      className="admin-access-button"
+                      disabled={busyId === application.id}
+                      onClick={() => handleDecision(application, "changes_requested")}
+                    >
+                      Request changes
+                    </button>
+                  )}
+                  {canPause && (
+                    <button
+                      type="button"
+                      className="admin-access-button"
+                      disabled={busyId === application.id}
+                      onClick={() => handleDecision(application, "paused")}
+                    >
+                      Pause provider
+                    </button>
+                  )}
+                  {canSuspend && (
+                    <button
+                      type="button"
+                      className="admin-access-button danger"
+                      disabled={busyId === application.id}
+                      onClick={() => handleDecision(application, "suspended")}
+                    >
+                      Suspend
+                    </button>
+                  )}
+                  {canReject && (
+                    <button
+                      type="button"
+                      className="admin-access-button danger"
+                      disabled={busyId === application.id}
+                      onClick={() => handleDecision(application, "rejected")}
+                    >
+                      Reject
+                    </button>
+                  )}
+                </footer>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="admin-workers-empty">
-          <h2>No applications are waiting</h2>
-          <p>New provider applications will appear here after submission.</p>
+          <h2>{scope === "all" ? "No provider profiles yet" : "No applications are waiting"}</h2>
+          <p>
+            {scope === "all"
+              ? "Provider applications will appear here as providers register."
+              : "New provider applications will appear here after submission."}
+          </p>
         </div>
       )}
     </main>

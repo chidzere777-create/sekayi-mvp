@@ -30,6 +30,7 @@ import ProviderProfile from "./ProviderProfile.jsx";
 import WorkersAccountBar from "./WorkersAccountBar.jsx";
 import CustomerDashboard from "./CustomerDashboard.jsx";
 import ProviderDashboard from "./ProviderDashboard.jsx";
+import SekayiJobs from "./SekayiJobs.jsx";
 import ServiceRequestModal from "./ServiceRequestModal.jsx";
 import "./workers.css";
 
@@ -240,7 +241,12 @@ export default function WorkersHome({ theme, onThemeChange }) {
           transactionsEnabled={transactionsEnabled}
         />
 
-        {activeTab === "customer" ? (
+        {activeTab === "jobs" ? (
+          <SekayiJobs
+            locations={locations}
+            onBrowseServices={() => setActiveTab("discover")}
+          />
+        ) : activeTab === "customer" ? (
           <CustomerDashboard
             account={account}
             latestRecoveryCode={latestRecoveryCode}

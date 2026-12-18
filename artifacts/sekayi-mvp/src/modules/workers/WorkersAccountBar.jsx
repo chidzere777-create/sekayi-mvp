@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, ClipboardList, Compass, Bell } from "lucide-react";
+import { BriefcaseBusiness, ClipboardList, Compass, Bell, Building2 } from "lucide-react";
 
 export default function WorkersAccountBar({
   activeTab,
@@ -20,6 +20,17 @@ export default function WorkersAccountBar({
         >
           <Compass size={16} aria-hidden="true" />
           Discover
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "jobs"}
+          data-testid="tab-workers-jobs"
+          className={`workers-tab-button${activeTab === "jobs" ? " is-active" : ""}`}
+          onClick={() => onTabChange("jobs")}
+        >
+          <Building2 size={16} aria-hidden="true" />
+          Sekayi Jobs
         </button>
         <button
           type="button"

@@ -1657,6 +1657,75 @@
   color: #1c2a1f;
 }
 
+.workers-status-banner {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.workers-status-banner strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.workers-status-banner p {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.workers-status-banner.is-pending {
+  border-left-color: var(--workers-primary);
+  background: #fff8f2;
+}
+
+.workers-status-banner.is-warning {
+  border-left-color: #c65a16;
+  background: #fff5ea;
+}
+
+.workers-status-banner.is-success {
+  border-left-color: #276844;
+  background: #eef7f1;
+}
+
+.workers-status-banner.is-danger {
+  border-left-color: #a32a22;
+  background: #fff1f0;
+}
+
+.workers-jobs-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.workers-jobs-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workers-jobs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.workers-jobs-checklist {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 @media (max-width: 640px) {
   .workers-quote-form,
   .workers-review-form {

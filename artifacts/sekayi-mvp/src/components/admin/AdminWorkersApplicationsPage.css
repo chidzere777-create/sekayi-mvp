@@ -158,6 +158,33 @@
   color: #765400;
 }
 
+.admin-workers-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-workers-note-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.admin-workers-note-row label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4d594d;
+}
+
+.admin-workers-note-row input {
+  padding: 9px 11px;
+  border: 1px solid #d5dcd1;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+}
+
 .admin-workers-empty {
   color: #5d6759;
   text-align: center;

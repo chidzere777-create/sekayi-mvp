@@ -30,6 +30,9 @@ export default function ProviderProfile({
     : [];
   const publicContact = provider.publicContact || null;
   const whatsappNumber = publicContact?.whatsapp?.replace(/\D/g, "") || "";
+  const isBusiness =
+    provider.providerTypeCode === "business" ||
+    /business/i.test(provider.providerType || "");
 
   return (
     <section
@@ -56,6 +59,8 @@ export default function ProviderProfile({
           <span className="workers-profile-avatar" aria-hidden="true">
             {provider.identity?.image ? (
               <img src={provider.identity.image} alt="" />
+            ) : isBusiness ? (
+              <Building2 size={32} aria-hidden="true" />
             ) : (
               <UserRound size={32} aria-hidden="true" />
             )}
@@ -67,6 +72,14 @@ export default function ProviderProfile({
             <h2 id="workers-profile-title">
               {supplied(provider.identity?.name)}
             </h2>
+            {isBusiness &&
+              provider.businessName &&
+              provider.businessName !== provider.identity?.name && (
+                <p className="workers-profile-location">
+                  <Building2 size={15} aria-hidden="true" />
+                  {provider.businessName}
+                </p>
+              )}
             <p className="workers-profile-location">
               <MapPin size={16} aria-hidden="true" />
               {supplied(provider.generalLocation)}

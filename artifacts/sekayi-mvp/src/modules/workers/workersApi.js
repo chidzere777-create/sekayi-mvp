@@ -64,7 +64,12 @@ export const workersApi = {
   getProvider: (providerId) => request(`/providers/${encodeURIComponent(providerId)}`),
 
   // Administrator moderation
-  listAdminProviderApplications: () => request("/admin/providers"),
+  listAdminProviderApplications: (scope = "pending") =>
+    request(
+      scope && scope !== "pending"
+        ? `/admin/providers?scope=${encodeURIComponent(scope)}`
+        : "/admin/providers",
+    ),
   updateAdminProviderStatus: (providerId, status, note = "") =>
     request(
       `/admin/providers/${encodeURIComponent(providerId)}/status`,

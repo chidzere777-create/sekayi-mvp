@@ -14,7 +14,7 @@ export const PROVIDER_ADMIN_TRANSITIONS: Record<string, string[]> = {
   draft: ["published", "changes_requested", "rejected", "suspended"],
   pending_review: ["published", "changes_requested", "rejected", "suspended"],
   changes_requested: ["published", "rejected", "suspended"],
-  published: ["changes_requested", "suspended"],
+  published: ["paused", "changes_requested", "suspended"],
   paused: ["published", "changes_requested", "suspended"],
   rejected: ["pending_review", "published"],
   suspended: ["published", "changes_requested"],
@@ -151,7 +151,7 @@ export const CreateReviewBody = z.object({
 });
 
 export const AdminProviderStatusBody = z.object({
-  status: z.enum(["published", "changes_requested", "rejected", "suspended"]),
+  status: z.enum(["published", "paused", "changes_requested", "rejected", "suspended"]),
   note: z.string().trim().max(500).optional(),
 });
 

@@ -3,6 +3,44 @@ import { Plus, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { SERVICE_CATEGORIES } from "./serviceCategories.js";
 import { workersApi } from "./workersApi.js";
 
+const PROVIDER_STATUS_COPY = {
+  draft: {
+    tone: "neutral",
+    title: "Draft application",
+    body: "Add your skills and service coverage areas below, then click Submit for review so a Sekayi administrator can review your profile before publication.",
+  },
+  pending_review: {
+    tone: "pending",
+    title: "Application pending review",
+    body: "Your provider application is in the administrator review queue. It will appear in the public directory only after approval. Keep your one-time recovery code saved.",
+  },
+  changes_requested: {
+    tone: "warning",
+    title: "Changes requested by administrator",
+    body: "Please review your profile details, skills, service areas, or public-contact choice below, save your updates, and click Submit for review again.",
+  },
+  rejected: {
+    tone: "danger",
+    title: "Application not approved",
+    body: "This application was not approved for publication in its current form. Your profile is hidden from the public directory.",
+  },
+  published: {
+    tone: "success",
+    title: "Published provider profile",
+    body: "Your profile is live in the public SekayiWorkers directory. Private phone and email remain hidden; public phone or WhatsApp appears only if you explicitly opted in.",
+  },
+  paused: {
+    tone: "warning",
+    title: "Provider profile paused",
+    body: "Your profile is temporarily hidden from the public directory while paused.",
+  },
+  suspended: {
+    tone: "danger",
+    title: "Provider profile suspended",
+    body: "Your profile has been suspended by an administrator and is hidden from the public directory.",
+  },
+};
+
 export default function ProviderDashboard({
   account,
   locations,
@@ -269,6 +307,23 @@ export default function ProviderDashboard({
 
       {error && <p className="workers-error-banner" role="alert">{error}</p>}
       {message && <p className="workers-success-banner" role="status">{message}</p>}
+      {provider && PROVIDER_STATUS_COPY[provider.status] && (
+        <div
+          className={`workers-status-banner is-${PROVIDER_STATUS_COPY[provider.status].tone}`}
+          role="status"
+          data-testid="status-provider-application-banner"
+        >
+          <strong>{PROVIDER_STATUS_COPY[provider.status].title}</strong>
+          <p>{PROVIDER_STATUS_COPY[provider.status].body}</p>
+          {provider.publicContactPendingReview && (
+            <p>
+              <strong>Public contact update pending review:</strong> Your
+              updated public phone or WhatsApp details stay hidden until an
+              administrator approves them.
+            </p>
+          )}
+        </div>
+      )}
       {visibleRecoveryCode && (
         <div className="workers-recovery-box" data-testid="box-provider-recovery-code">
           <div className="workers-recovery-heading">

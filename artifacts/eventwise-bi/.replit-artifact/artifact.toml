@@ -14,15 +14,6 @@ localPort = 22578
 [services.development]
 run = "pnpm --filter @workspace/eventwise-bi run dev"
 
-[services.production]
-build = [ "pnpm", "--filter", "@workspace/eventwise-bi", "run", "build" ]
-serve = "static"
-publicDir = "artifacts/eventwise-bi/dist/public"
-
-[[services.production.rewrites]]
-from = "/*"
-to = "/index.html"
-
 [services.env]
 PORT = "22578"
 BASE_PATH = "/eventwise-bi/"

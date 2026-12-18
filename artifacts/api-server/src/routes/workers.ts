@@ -2452,18 +2452,64 @@ router.get(
   async (req, res) => {
     try {
       await ensureWorkersReferenceData();
-      const providerRows = await db
+      const scope = typeof req.query.scope === "string" ? req.query.scope.trim().toLowerCase() : "pending";
+      const providerQuery = db
         .select()
-        .from(workersProviders)
-        .where(
-          or(
-            eq(workersProviders.status, "pending_review"),
-            eq(workersProviders.publicContactPendingReview, true),
-          ),
-        )
-        .orderBy(asc(workersProviders.submittedAt), asc(workersProviders.id))
-        .limit(100);
+        .from(workersProviders);
+      const providerRows = scope === "all"
+        ? await providerQuery
+            .orderBy(desc(workersProviders.updatedAt), desc(workersProviders.id))
+            .limit(100)
+        : await providerQuery
+            .where(
+              or(
+                eq(workersProviders.status, "pending_review"),
+                eq(workersProviders.publicContactPendingReview, true),
+              ),
+            )
+            .orderBy(asc(workersProviders.submittedAt), asc(workersProviders.id))
+            .limit(100);
       const publicViews = await hydratePublicProviders(providerRows);
+      const providerPublicIds = providerRows.map((row) => row.publicId);
+      const historyRows = providerPublicIds.length
+        ? await db
+            .select({
+              subjectId: workersAuditEvents.subjectId,
+              action: workersAuditEvents.action,
+              metadata: workersAuditEvents.metadata,
+              createdAt: workersAuditEvents.createdAt,
+            })
+            .from(workersAuditEvents)
+            .where(
+              and(
+                eq(workersAuditEvents.subjectType, "workers_provider"),
+                inArray(workersAuditEvents.subjectId, providerPublicIds),
+              ),
+            )
+            .orderBy(desc(workersAuditEvents.createdAt))
+            .limit(200)
+        : [];
+      const historyByProvider = new Map<string, Array<{
+        action: string;
+        from: string | null;
+        to: string | null;
+        note: string | null;
+        createdAt: Date;
+      }>>();
+      for (const item of historyRows) {
+        const list = historyByProvider.get(item.subjectId) ?? [];
+        if (list.length < 5) {
+          const meta = (item.metadata && typeof item.metadata === "object" ? item.metadata : {}) as Record<string, unknown>;
+          list.push({
+            action: item.action,
+            from: typeof meta.from === "string" ? meta.from : null,
+            to: typeof meta.to === "string" ? meta.to : null,
+            note: typeof meta.note === "string" ? meta.note : null,
+            createdAt: item.createdAt,
+          });
+          historyByProvider.set(item.subjectId, list);
+        }
+      }
       const matches = new Map<string, number[]>();
 
       for (const provider of providerRows) {
@@ -2491,6 +2537,8 @@ router.get(
           ...publicViews[index],
           status: provider.status,
           submittedAt: provider.submittedAt,
+          reviewedAt: provider.reviewedAt,
+          publicContactPendingReview: provider.publicContactPendingReview,
           publicContact:
             provider.publicContactOptIn
               ? {
@@ -2500,6 +2548,7 @@ router.get(
                 }
               : null,
           possibleDuplicate: duplicateIds.has(provider.id),
+          reviewHistory: historyByProvider.get(provider.publicId) ?? [],
         })),
       });
     } catch (error) {
