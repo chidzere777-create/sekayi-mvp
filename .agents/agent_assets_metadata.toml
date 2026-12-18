@@ -56,3 +56,17 @@ mtime_ms = 1793302162256
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/025c1326-a942-43e9-a389-52b3f8719c49/c7dcbc95-d5c8-4958-84de-8b15874758a0"
 storage_version_token = "1793302162506048"
 content_type = "text/html;profile=replit-chart"
+
+[[outputs]]
+id = "4QMjCB_0zBlf-JIoWiXfW"
+uri = "file://research/notes.md"
+type = "text"
+title = "Research Notes: Sekayi OTP Design"
+description = "The research scope and open questions for the future verified phone-and-email authentication design."
+logical_id = "96f7a94e-add4-4590-b89d-1d02d07d92a4"
+content_hash = "sha256:bedde36e1eb084af4c12f36bd50ca7e6ac0e8dfb7a7bfe71033ec467f6d5d687"
+size = 2601
+mtime_ms = 1797600096243
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/96f7a94e-add4-4590-b89d-1d02d07d92a4/83fad28b-e6df-4028-9c4d-7257f8d2a47e"
+storage_version_token = "1797600102580654"
+content_type = "text/markdown"
