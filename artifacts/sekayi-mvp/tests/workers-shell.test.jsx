@@ -26,6 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   document.documentElement.removeAttribute("data-theme");
   vi.unstubAllGlobals();
 });
@@ -549,7 +550,12 @@ describe("SekayiWorkers initial shell", () => {
           experienceYears: null,
         },
       ]);
+      expect(screen.getByTestId("provider-save-feedback-skills").textContent).toBe(
+        "Skills saved successfully.",
+      );
     });
+    expect(screen.getByText(/Solar installation/)).toBeTruthy();
+    expect(screen.getByText(/Pipe repairs/)).toBeTruthy();
 
     await user.click(screen.getByRole("checkbox", { name: "Chitungwiza" }));
     await user.click(screen.getByRole("button", { name: "Save coverage areas" }));
@@ -559,7 +565,198 @@ describe("SekayiWorkers initial shell", () => {
         { locationSlug: "harare", coverageType: "primary" },
         { locationSlug: "chitungwiza", coverageType: "serves" },
       ]);
+      expect(
+        screen.getByTestId("provider-save-feedback-areas").textContent,
+      ).toBe("Service coverage areas saved successfully.");
     });
+    expect(screen.queryByTestId("provider-save-feedback-skills")).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Chitungwiza" }).checked).toBe(true);
+  });
+
+  it("confirms profile saves temporarily without clearing persisted editing fields", async () => {
+    const profile = {
+      id: "44444444-4444-4444-8444-444444444444",
+      providerTypeCode: "individual",
+      identity: { name: "Tariro Plumbing" },
+      introduction: "Plumbing and repairs.",
+      availability: "Weekdays",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "+263771111111",
+      privateEmail: "",
+      publicPhone: "",
+      publicWhatsApp: "",
+      publicContactOptIn: false,
+      status: "pending_review",
+      skills: [],
+      serviceAreaDetails: [{ slug: "harare", name: "Harare", coverageType: "primary" }],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const updateMyProvider = vi
+      .spyOn(workersApi, "updateMyProvider")
+      .mockResolvedValue(profile);
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-profile-feedback" }}
+        locations={[{ id: 3, slug: "harare", name: "Harare", locationType: "city" }]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Public display name/i).value).toBe("Tariro Plumbing");
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("button-save-provider-profile"));
+
+    expect(updateMyProvider).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("provider-save-feedback-profile").textContent).toBe(
+      "Profile saved successfully.",
+    );
+    expect(screen.getByLabelText(/Public display name/i).value).toBe("Tariro Plumbing");
+    expect(screen.getByLabelText(/Private phone/i).value).toBe("+263771111111");
+
+    await new Promise((resolve) => setTimeout(resolve, 3100));
+    expect(screen.queryByTestId("provider-save-feedback-profile")).toBeNull();
+  });
+
+  it("retains all form values and selections after each save fails", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "55555555-5555-4555-8555-555555555555",
+      providerTypeCode: "individual",
+      identity: { name: "Saved Provider" },
+      introduction: "",
+      availability: "",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "",
+      privateEmail: "",
+      publicPhone: "",
+      publicWhatsApp: "",
+      publicContactOptIn: false,
+      status: "draft",
+      skills: [],
+      serviceAreaDetails: [{ slug: "harare", name: "Harare", coverageType: "primary" }],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    vi.spyOn(workersApi, "updateMyProvider").mockRejectedValue(
+      new Error("Profile service is temporarily unavailable."),
+    );
+    vi.spyOn(workersApi, "replaceMySkills").mockRejectedValue(
+      new Error("Skills could not be saved. Try again."),
+    );
+    vi.spyOn(workersApi, "replaceMyServiceAreas").mockRejectedValue(
+      new Error("Coverage could not be saved. Try again."),
+    );
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-save-errors" }}
+        locations={[
+          { id: 3, slug: "harare", name: "Harare", locationType: "city" },
+          { id: 4, slug: "chitungwiza", name: "Chitungwiza", locationType: "city" },
+        ]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Public display name/i).value).toBe("Saved Provider");
+    });
+    await user.clear(screen.getByLabelText(/Public display name/i));
+    await user.type(screen.getByLabelText(/Public display name/i), "Updated Provider");
+    await user.click(screen.getByTestId("button-save-provider-profile"));
+    expect(await screen.findByText("Profile service is temporarily unavailable.")).toBeTruthy();
+    expect(screen.getByLabelText(/Public display name/i).value).toBe("Updated Provider");
+    expect(screen.queryByTestId("provider-save-feedback-profile")).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText("Skill category"), SERVICE_CATEGORIES[1].id);
+    await user.type(
+      screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
+      "Solar installation",
+    );
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Save skills" }));
+    expect(await screen.findByText("Skills could not be saved. Try again.")).toBeTruthy();
+    expect(screen.getByText(/Solar installation/)).toBeTruthy();
+    expect(screen.queryByTestId("provider-save-feedback-skills")).toBeNull();
+
+    await user.click(screen.getByRole("checkbox", { name: "Chitungwiza" }));
+    await user.click(screen.getByRole("button", { name: "Save coverage areas" }));
+    expect(await screen.findByText("Coverage could not be saved. Try again.")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Chitungwiza" }).checked).toBe(true);
+    expect(screen.queryByTestId("provider-save-feedback-areas")).toBeNull();
+  });
+
+  it("prevents duplicate profile, skills, and coverage saves while requests are pending", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "66666666-6666-4666-8666-666666666666",
+      providerTypeCode: "individual",
+      identity: { name: "Saved Provider" },
+      introduction: "",
+      availability: "",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "",
+      privateEmail: "",
+      publicPhone: "",
+      publicWhatsApp: "",
+      publicContactOptIn: false,
+      status: "draft",
+      skills: [],
+      serviceAreaDetails: [{ slug: "harare", name: "Harare", coverageType: "primary" }],
+    };
+    let resolveProfile;
+    let resolveSkills;
+    let resolveAreas;
+    const profileRequest = new Promise((resolve) => { resolveProfile = resolve; });
+    const skillsRequest = new Promise((resolve) => { resolveSkills = resolve; });
+    const areasRequest = new Promise((resolve) => { resolveAreas = resolve; });
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const saveProfile = vi.spyOn(workersApi, "updateMyProvider").mockReturnValue(profileRequest);
+    const saveSkills = vi.spyOn(workersApi, "replaceMySkills").mockReturnValue(skillsRequest);
+    const saveAreas = vi.spyOn(workersApi, "replaceMyServiceAreas").mockReturnValue(areasRequest);
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-save-locks" }}
+        locations={[
+          { id: 3, slug: "harare", name: "Harare", locationType: "city" },
+          { id: 4, slug: "chitungwiza", name: "Chitungwiza", locationType: "city" },
+        ]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Public display name/i).value).toBe("Saved Provider");
+    });
+
+    await user.click(screen.getByTestId("button-save-provider-profile"));
+    expect(screen.getByTestId("button-save-provider-profile").disabled).toBe(true);
+    await user.click(screen.getByTestId("button-save-provider-profile"));
+    expect(saveProfile).toHaveBeenCalledOnce();
+    resolveProfile(profile);
+    await screen.findByTestId("provider-save-feedback-profile");
+
+    await user.click(screen.getByRole("button", { name: "Save skills" }));
+    expect(screen.getByRole("button", { name: "Saving skills…" }).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Saving skills…" }));
+    expect(saveSkills).toHaveBeenCalledOnce();
+    resolveSkills({ skills: [] });
+    await screen.findByTestId("provider-save-feedback-skills");
+
+    await user.click(screen.getByRole("checkbox", { name: "Chitungwiza" }));
+    await user.click(screen.getByRole("button", { name: "Save coverage areas" }));
+    expect(screen.getByRole("button", { name: "Saving service areas…" }).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Saving service areas…" }));
+    expect(saveAreas).toHaveBeenCalledOnce();
+    resolveAreas({ serviceAreas: [] });
+    await screen.findByTestId("provider-save-feedback-areas");
   });
 
   it("keeps Stage 3D customer actions unavailable unless the server enables them", async () => {

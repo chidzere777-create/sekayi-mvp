@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { SERVICE_CATEGORIES } from "./serviceCategories.js";
 import { workersApi } from "./workersApi.js";
@@ -59,6 +59,15 @@ export default function ProviderDashboard({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [saveConfirmation, setSaveConfirmation] = useState(null);
+  const [saveErrors, setSaveErrors] = useState({});
+  const [saving, setSaving] = useState({
+    profile: false,
+    skills: false,
+    areas: false,
+  });
+  const saveLocks = useRef({ profile: false, skills: false, areas: false });
+  const confirmationTimer = useRef(null);
   const [visibleRecoveryCode, setVisibleRecoveryCode] = useState(latestRecoveryCode);
 
   // Profile form fields
@@ -185,10 +194,49 @@ export default function ProviderDashboard({
     setVisibleRecoveryCode(latestRecoveryCode || "");
   }, [latestRecoveryCode]);
 
-  async function handleSaveProfile(event) {
-    event.preventDefault();
+  useEffect(
+    () => () => {
+      if (confirmationTimer.current) clearTimeout(confirmationTimer.current);
+    },
+    [],
+  );
+
+  function clearSaveFeedback() {
+    if (confirmationTimer.current) {
+      clearTimeout(confirmationTimer.current);
+      confirmationTimer.current = null;
+    }
+    setSaveConfirmation(null);
+  }
+
+  function beginSave(section) {
+    if (saveLocks.current[section]) return false;
+    saveLocks.current[section] = true;
+    setSaving((current) => ({ ...current, [section]: true }));
+    clearSaveFeedback();
+    setSaveErrors((current) => ({ ...current, [section]: "" }));
     setError("");
     setMessage("");
+    return true;
+  }
+
+  function finishSave(section) {
+    saveLocks.current[section] = false;
+    setSaving((current) => ({ ...current, [section]: false }));
+  }
+
+  function showSaveConfirmation(section, text) {
+    clearSaveFeedback();
+    setSaveConfirmation({ section, text });
+    confirmationTimer.current = setTimeout(() => {
+      setSaveConfirmation(null);
+      confirmationTimer.current = null;
+    }, 3000);
+  }
+
+  async function handleSaveProfile(event) {
+    event.preventDefault();
+    if (!beginSave("profile")) return;
     try {
       let createdAccount = null;
       if (!account) {
@@ -213,22 +261,19 @@ export default function ProviderDashboard({
       };
       if (!provider) {
         const saved = await workersApi.createMyProvider(payload);
-        setMessage(
-          saved?.replayed
-            ? "Your existing provider profile was recovered. Continue editing it below."
-            : "Draft provider profile created. Add your skills and service areas, then submit for review.",
-        );
+        setProvider(saved);
       } else {
         const updated = await workersApi.updateMyProvider(payload);
-        setMessage(
-          updated?.publicContactPendingReview
-            ? "Public contact changes are hidden until an administrator reviews them."
-            : "Provider profile saved.",
-        );
+        setProvider(updated);
       }
-      await loadProviderWorkspace(true);
+      showSaveConfirmation("profile", "Profile saved successfully.");
     } catch (err) {
-      setError(err.message || "Unable to save provider profile.");
+      setSaveErrors((current) => ({
+        ...current,
+        profile: err.message || "Unable to save provider profile. Please try again.",
+      }));
+    } finally {
+      finishSave("profile");
     }
   }
 
@@ -245,14 +290,17 @@ export default function ProviderDashboard({
   }
 
   async function handleSaveSkills() {
-    setError("");
-    setMessage("");
+    if (!beginSave("skills")) return;
     try {
       await workersApi.replaceMySkills(skills);
-      setMessage("Skills saved.");
-      await loadProviderWorkspace();
+      showSaveConfirmation("skills", "Skills saved successfully.");
     } catch (err) {
-      setError(err.message || "Unable to save skills.");
+      setSaveErrors((current) => ({
+        ...current,
+        skills: err.message || "Unable to save skills. Please try again.",
+      }));
+    } finally {
+      finishSave("skills");
     }
   }
 
@@ -271,8 +319,7 @@ export default function ProviderDashboard({
   }
 
   async function handleSaveAreas() {
-    setError("");
-    setMessage("");
+    if (!beginSave("areas")) return;
     try {
       await workersApi.replaceMyServiceAreas(
         selectedAreaSlugs.map((slug, idx) => ({
@@ -280,10 +327,14 @@ export default function ProviderDashboard({
           coverageType: idx === 0 ? "primary" : "serves",
         })),
       );
-      setMessage("Service coverage areas saved.");
-      await loadProviderWorkspace();
+      showSaveConfirmation("areas", "Service coverage areas saved successfully.");
     } catch (err) {
-      setError(err.message || "Unable to save service areas.");
+      setSaveErrors((current) => ({
+        ...current,
+        areas: err.message || "Unable to save service coverage areas. Please try again.",
+      }));
+    } finally {
+      finishSave("areas");
     }
   }
 
@@ -373,6 +424,12 @@ export default function ProviderDashboard({
       <div className="workers-dashboard-stack">
         <form className="workers-subpanel workers-form-stack" onSubmit={handleSaveProfile}>
           <h3>Profile details</h3>
+          {saveErrors.profile && <p className="workers-error-banner" role="alert">{saveErrors.profile}</p>}
+          {saveConfirmation?.section === "profile" && (
+            <p className="workers-success-banner" role="status" data-testid="provider-save-feedback-profile">
+              {saveConfirmation.text}
+            </p>
+          )}
           <label className="workers-honeypot" aria-hidden="true">
             Leave this field blank
             <input
@@ -522,8 +579,13 @@ export default function ProviderDashboard({
           </fieldset>
 
           <div className="workers-inline-actions">
-            <button type="submit" className="workers-search-button" data-testid="button-save-provider-profile">
-              {provider ? "Save profile" : "Create draft profile"}
+            <button
+              type="submit"
+              className="workers-search-button"
+              data-testid="button-save-provider-profile"
+              disabled={saving.profile}
+            >
+              {saving.profile ? "Saving profile…" : provider ? "Save profile" : "Create draft profile"}
             </button>
             {provider && (provider.status === "draft" || provider.status === "changes_requested") && (
               <button
@@ -541,6 +603,12 @@ export default function ProviderDashboard({
           <>
             <div className="workers-subpanel workers-form-stack">
               <h3>Skills & categories</h3>
+              {saveErrors.skills && <p className="workers-error-banner" role="alert">{saveErrors.skills}</p>}
+              {saveConfirmation?.section === "skills" && (
+                <p className="workers-success-banner" role="status" data-testid="provider-save-feedback-skills">
+                  {saveConfirmation.text}
+                </p>
+              )}
               <div className="workers-form-row">
                 <select
                   aria-label="Skill category"
@@ -586,14 +654,25 @@ export default function ProviderDashboard({
                 ))}
               </ul>
               <div>
-                <button type="button" className="workers-profile-link" onClick={handleSaveSkills}>
-                  Save skills
+                <button
+                  type="button"
+                  className="workers-profile-link"
+                  onClick={handleSaveSkills}
+                  disabled={saving.skills}
+                >
+                  {saving.skills ? "Saving skills…" : "Save skills"}
                 </button>
               </div>
             </div>
 
             <div className="workers-subpanel workers-form-stack">
               <h3>Service coverage areas</h3>
+              {saveErrors.areas && <p className="workers-error-banner" role="alert">{saveErrors.areas}</p>}
+              {saveConfirmation?.section === "areas" && (
+                <p className="workers-success-banner" role="status" data-testid="provider-save-feedback-areas">
+                  {saveConfirmation.text}
+                </p>
+              )}
               <div className="workers-area-checkboxes">
                 {selectableLocations.map((loc) => {
                   const checked = selectedAreaSlugs.includes(loc.slug);
@@ -614,8 +693,13 @@ export default function ProviderDashboard({
                 })}
               </div>
               <div>
-                <button type="button" className="workers-profile-link" onClick={handleSaveAreas}>
-                  Save coverage areas
+                <button
+                  type="button"
+                  className="workers-profile-link"
+                  onClick={handleSaveAreas}
+                  disabled={saving.areas}
+                >
+                  {saving.areas ? "Saving service areas…" : "Save coverage areas"}
                 </button>
               </div>
             </div>
