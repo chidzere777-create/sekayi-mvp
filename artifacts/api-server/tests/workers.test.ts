@@ -28,7 +28,11 @@ import {
   isDisputeTerminal,
   nextStatusAfterParticipantMessage,
 } from "../src/lib/workersDisputeDomain";
-import { createWorkersRateLimiter, resetWorkersRateLimits } from "../src/lib/workersRateLimit";
+import {
+  createWorkersRateLimiter,
+  resetWorkersRateLimits,
+  setWorkersRateLimitUnavailableForTests,
+} from "../src/lib/workersRateLimit";
 import {
   requireSameOriginWorkersRequest,
   requireSekayiAccount,
@@ -55,12 +59,21 @@ vi.mock("../src/lib/workersReferenceData", () => ({
 
 vi.mock("../src/lib/workersRateLimit", () => {
   const counts = new Map<string, number>();
+  let unavailable = false;
   return {
     resetWorkersRateLimits: () => counts.clear(),
+    setWorkersRateLimitUnavailableForTests: (value: boolean) => {
+      unavailable = value;
+    },
     createWorkersRateLimiter: (
       options: { scope: string; maxRequests: number },
       consume?: (req: any, options: any) => Promise<boolean>,
     ) => async (req: any, res: any, next: () => void) => {
+      if (unavailable) {
+        return res.status(503).json({
+          error: "Rate limiting is temporarily unavailable. Please try again.",
+        });
+      }
       if (consume) {
         if (await consume(req, options)) return next();
         return res.status(429).json({ error: "Too many requests." });
@@ -151,6 +164,7 @@ function mockWorkersAccountQueries() {
 afterEach(() => {
   delete process.env.SEKAYI_WORKERS_DISABLED;
   delete process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED;
+  setWorkersRateLimitUnavailableForTests(false);
   (db as any).select = undefined;
   (db as any).update = undefined;
   (db as any).transaction = undefined;
@@ -799,6 +813,100 @@ describe("SekayiWorkers router auth & rollback gate", () => {
     expect(replay.status).toBe(401);
     (db as any).transaction = undefined;
     (db as any).select = undefined;
+  });
+
+  it("fails closed on account registration when rate-limit storage is unavailable", async () => {
+    setWorkersRateLimitUnavailableForTests(true);
+    const transaction = vi.fn();
+    (db as any).transaction = transaction;
+
+    const response = await expressRequest(
+      buildApp(),
+      "POST",
+      "/workers/account",
+      {},
+      { host: "localhost", origin: "http://localhost" },
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.body.error).toMatch(/rate limiting is temporarily unavailable/i);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on account recovery when rate-limit storage is unavailable", async () => {
+    setWorkersRateLimitUnavailableForTests(true);
+    const transaction = vi.fn();
+    (db as any).transaction = transaction;
+
+    const response = await expressRequest(
+      buildApp(),
+      "POST",
+      "/workers/account/recover",
+      { recoveryCode: "valid-shaped-recovery-code-1234" },
+      { host: "localhost", origin: "http://localhost" },
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.body.error).toMatch(/rate limiting is temporarily unavailable/i);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("registers and recovers accounts when rate limiting works", async () => {
+    const createdAccount = { id: 99, publicId: "account-public-test", status: "active" };
+    let registrationInsertCount = 0;
+    const registrationTx = {
+      insert: () => ({
+        values: () => ({
+          returning: async () => registrationInsertCount++ === 0 ? [createdAccount] : [],
+        }),
+      }),
+    };
+    const registrationTransaction = vi.fn(async (callback: (tx: any) => unknown) =>
+      callback(registrationTx),
+    );
+    (db as any).transaction = registrationTransaction;
+    (db as any).insert = vi.fn(() => ({ values: async () => undefined }));
+    const registration = await expressRequest(
+      buildApp(),
+      "POST",
+      "/workers/account",
+      {},
+      { host: "localhost", origin: "http://localhost" },
+    );
+    expect(registrationTransaction).toHaveBeenCalledOnce();
+    expect(registration.status).toBe(201);
+    expect(registration.body.account.publicId).toBe(createdAccount.publicId);
+    expect(registration.body.recoveryCode).toEqual(expect.any(String));
+
+    let selectCall = 0;
+    const recoveryTx = {
+      update: () => ({
+        set: () => ({
+          where: () => ({
+            returning: async () => [{ accountId: createdAccount.id }],
+          }),
+        }),
+      }),
+      select: () => queryResult(
+        selectCall++ === 0 ? [createdAccount] : [{ role: "customer" }],
+      ),
+      insert: () => ({ values: async () => undefined }),
+    };
+    const recoveryTransaction = vi.fn(async (callback: (tx: any) => unknown) =>
+      callback(recoveryTx),
+    );
+    (db as any).transaction = recoveryTransaction;
+    const recovery = await expressRequest(
+      buildApp(),
+      "POST",
+      "/workers/account/recover",
+      { recoveryCode: "valid-shaped-recovery-code-1234" },
+      { host: "localhost", origin: "http://localhost" },
+    );
+    expect(recoveryTransaction).toHaveBeenCalledOnce();
+    expect(recovery.status).toBe(200);
+    expect(recovery.body.account.publicId).toBe(createdAccount.publicId);
+    expect(recovery.body.recoveryCode).toEqual(expect.any(String));
   });
 
   it("requires Clerk administrator authentication for review endpoints", async () => {
