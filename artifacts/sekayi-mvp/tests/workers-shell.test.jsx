@@ -32,18 +32,42 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers initial shell", () => {
-  it("shows Sekayi branding and the Harare services discovery page", () => {
+  it("shows the updated SekayiWorkers home and opens the existing search from the header", async () => {
+    const user = userEvent.setup();
     render(<WorkersApp />);
 
     expect(screen.getByRole("img", { name: "Sekayi" })).toBeTruthy();
     expect(screen.getByText("Simple • Local • Trusted")).toBeTruthy();
-    expect(screen.getByText("Work • Skills • Opportunities")).toBeTruthy();
     expect(
-      screen.getByRole("heading", { name: "Sekayi Workers" }),
+      screen.getByRole("heading", { name: "SekayiWorkers" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Hire trusted workers across Zimbabwe • Harare, Bulawayo & more",
+      ),
     ).toBeTruthy();
     expect(screen.getByTestId("button-find-workers")).toBeTruthy();
     expect(screen.getByTestId("button-find-workers").textContent).toContain(
       "Find Workers",
+    );
+    expect(screen.queryByText("Post a Job")).toBeNull();
+    expect(
+      screen.queryByRole("searchbox", {
+        name: "Search workers or services",
+      }),
+    ).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Search workers" }));
+    expect(
+      screen.getByRole("button", { name: "Close worker search" }).getAttribute(
+        "aria-expanded",
+      ),
+    ).toBe("true");
+    const searchInput = screen.getByRole("searchbox", {
+      name: "Search workers or services",
+    });
+    expect(document.activeElement).toBe(searchInput);
+    expect(screen.getByRole("combobox", { name: "Service area" }).value).toBe(
+      "Harare",
     );
     const marketShortcut = screen.getByRole("link", {
       name: "Go to Sekayi Market",
@@ -51,9 +75,6 @@ describe("SekayiWorkers initial shell", () => {
     expect(marketShortcut.getAttribute("href")).toBe("/");
     expect(marketShortcut.textContent).toContain("Sekayi Market");
     expect(document.querySelector(".workers-market-return")).toBeNull();
-    expect(screen.getByRole("combobox", { name: "Service area" }).value).toBe(
-      "Harare",
-    );
     expect(screen.getByRole("status", { name: "" }).textContent).toMatch(
       /No provider listings yet/,
     );
@@ -62,6 +83,30 @@ describe("SekayiWorkers initial shell", () => {
         /No names, ratings, reviews, prices or availability are being inferred/,
       ),
     ).toBeTruthy();
+  });
+
+  it("preserves the search draft when the compact header panel closes", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
+
+    await user.click(screen.getByRole("button", { name: "Search workers" }));
+    const input = screen.getByRole("searchbox", {
+      name: "Search workers or services",
+    });
+    await user.type(input, "pipe installation");
+    await user.click(screen.getByRole("button", { name: "Close worker search" }));
+    expect(
+      screen.queryByRole("searchbox", {
+        name: "Search workers or services",
+      }),
+    ).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Search workers" }));
+    expect(
+      screen.getByRole("searchbox", {
+        name: "Search workers or services",
+      }).value,
+    ).toBe("pipe installation");
   });
 
   it("renders the 12 approved categories in PRD order and supports multi-skill profiles in the directory plan", () => {
@@ -109,6 +154,7 @@ describe("SekayiWorkers initial shell", () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
 
+    await user.click(screen.getByRole("button", { name: "Search workers" }));
     await user.type(
       screen.getByRole("searchbox", { name: "Search workers or services" }),
       "unlisted skill",
@@ -348,7 +394,7 @@ describe("SekayiWorkers initial shell", () => {
 
     await user.click(screen.getByTestId("tab-workers-discover"));
     expect(
-      screen.getByRole("heading", { name: "Sekayi Workers" }),
+      screen.getByRole("heading", { name: "SekayiWorkers" }),
     ).toBeTruthy();
   });
 

@@ -68,6 +68,8 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const heroRef = useRef(null);
   const directoryRef = useRef(null);
   const [searchInput, setSearchInput] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef(null);
   const [activeSearch, setActiveSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [location, setLocation] = useState("Harare");
@@ -87,6 +89,10 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const [selectedProviders, setSelectedProviders] = useState([]);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [marketFabOccluded, setMarketFabOccluded] = useState(false);
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
 
   useEffect(() => {
     function updateMarketFabVisibility() {
@@ -260,6 +266,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
   }
 
   function navigateToTab(tab, customerSection = "account") {
+    setSearchOpen(false);
     setActiveTab(tab);
     if (tab === "customer") {
       setActiveCustomerSection(customerSection);
@@ -276,6 +283,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
   }
 
   function navigateCustomer(destination) {
+    setSearchOpen(false);
     if (destination === "home" || destination === "workers") {
       setActiveTab("discover");
       setCustomerDestination(destination);
@@ -339,7 +347,6 @@ export default function WorkersHome({ theme, onThemeChange }) {
   return (
     <div className="workers-app" data-active-tab={activeTab}>
       <header className="workers-header">
-        <span className="workers-header-balance" aria-hidden="true" />
         <a
           className="workers-brand"
           href={marketHref}
@@ -352,19 +359,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
           />
           <span className="workers-tagline">Simple • Local • Trusted</span>
         </a>
-        <div className="workers-header-actions">
-          <button
-            type="button"
-            ref={drawerTriggerRef}
-            className="workers-icon-button"
-            aria-label={drawerOpen ? "Close menu" : "Open menu"}
-            aria-expanded={drawerOpen}
-            aria-controls="workers-side-drawer"
-            data-testid="button-open-workers-drawer"
-            onClick={() => setDrawerOpen((open) => !open)}
-          >
-            <Menu size={20} aria-hidden="true" />
-          </button>
+        <div className="workers-header-tools-left">
           <button
             type="button"
             className="workers-icon-button"
@@ -393,7 +388,122 @@ export default function WorkersHome({ theme, onThemeChange }) {
             <ArrowLeft size={20} aria-hidden="true" />
           </a>
         </div>
+        <div className="workers-header-actions">
+          {activeTab === "discover" && !profile && (
+            <button
+              type="button"
+              className="workers-icon-button"
+              aria-label={searchOpen ? "Close worker search" : "Search workers"}
+              aria-expanded={searchOpen}
+              aria-controls="workers-search-panel"
+              data-testid="button-toggle-worker-search"
+              onClick={() => setSearchOpen((open) => !open)}
+            >
+              <Search size={19} aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            ref={drawerTriggerRef}
+            className="workers-icon-button"
+            aria-label={drawerOpen ? "Close menu" : "Open menu"}
+            aria-expanded={drawerOpen}
+            aria-controls="workers-side-drawer"
+            data-testid="button-open-workers-drawer"
+            onClick={() => setDrawerOpen((open) => !open)}
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
+        </div>
       </header>
+
+      {searchOpen && activeTab === "discover" && !profile && (
+        <div className="workers-header-search-shell">
+          <div
+            id="workers-search-panel"
+            className="workers-discovery-panel workers-header-search-panel"
+            role="region"
+            aria-label="Search workers"
+          >
+            <form
+              className="workers-search-form"
+              role="search"
+              onSubmit={handleSearch}
+            >
+              <label
+                className="workers-field-label"
+                htmlFor="workers-provider-search"
+              >
+                Search workers or services
+              </label>
+              <div className="workers-search-control">
+                <Search size={19} aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  id="workers-provider-search"
+                  data-testid="input-provider-search"
+                  type="search"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Search workers or services near you"
+                  autoComplete="off"
+                />
+                {searchInput && (
+                  <button
+                    className="workers-clear-search"
+                    data-testid="button-clear-provider-search"
+                    type="button"
+                    onClick={() => {
+                      setSearchInput("");
+                      setActiveSearch("");
+                    }}
+                    aria-label="Clear provider or service search"
+                  >
+                    Clear
+                  </button>
+                )}
+                <button
+                  className="workers-search-button"
+                  data-testid="button-search-providers"
+                  type="submit"
+                >
+                  Search
+                </button>
+              </div>
+            </form>
+
+            <label
+              className="workers-location-field"
+              htmlFor="workers-location"
+            >
+              <span className="workers-field-label">Service area</span>
+              <span className="workers-location-control">
+                <MapPin size={19} aria-hidden="true" />
+                <select
+                  id="workers-location"
+                  data-testid="select-service-area"
+                  aria-label="Service area"
+                  value={location}
+                  onChange={(event) => setLocation(event.target.value)}
+                >
+                  <option value="">Any location</option>
+                  <option value="Harare">Harare, Zimbabwe</option>
+                  {cityOptions
+                    .filter((city) => city.name !== "Harare")
+                    .map((city) => (
+                      <option key={city.slug} value={city.name}>
+                        {city.name}, Zimbabwe
+                      </option>
+                    ))}
+                </select>
+              </span>
+              <span className="workers-location-hint">
+                Initial services launch location
+              </span>
+            </label>
+          </div>
+        </div>
+      )}
 
       <main className="workers-main">
         <WorkersAccountBar
@@ -474,16 +584,10 @@ export default function WorkersHome({ theme, onThemeChange }) {
               aria-labelledby="workers-title"
             >
               <div className="workers-service-hero-copy">
-                <p className="workers-eyebrow">
-                  SekayiWorkers · Services marketplace
-                </p>
-                <h1 id="workers-title">Sekayi Workers</h1>
+                <h1 id="workers-title">SekayiWorkers</h1>
                 <p className="workers-positioning">
-                  Work • Skills • Opportunities
-                </p>
-                <p className="workers-intro">
-                  Find service providers, explore categories, and view their
-                  public profiles.
+                  Hire trusted workers across Zimbabwe • Harare, Bulawayo &amp;
+                  more
                 </p>
                 <button
                   className="workers-find-workers"
@@ -496,83 +600,6 @@ export default function WorkersHome({ theme, onThemeChange }) {
                 </button>
               </div>
 
-              <div className="workers-discovery-panel">
-                <form
-                  className="workers-search-form"
-                  role="search"
-                  onSubmit={handleSearch}
-                >
-                  <label
-                    className="workers-field-label"
-                    htmlFor="workers-provider-search"
-                  >
-                    Search workers or services
-                  </label>
-                  <div className="workers-search-control">
-                    <Search size={19} aria-hidden="true" />
-                    <input
-                      id="workers-provider-search"
-                      data-testid="input-provider-search"
-                      type="search"
-                      value={searchInput}
-                      onChange={(event) => setSearchInput(event.target.value)}
-                      placeholder="Search workers or services near you"
-                      autoComplete="off"
-                    />
-                    {searchInput && (
-                      <button
-                        className="workers-clear-search"
-                        data-testid="button-clear-provider-search"
-                        type="button"
-                        onClick={() => {
-                          setSearchInput("");
-                          setActiveSearch("");
-                        }}
-                        aria-label="Clear provider or service search"
-                      >
-                        Clear
-                      </button>
-                    )}
-                    <button
-                      className="workers-search-button"
-                      data-testid="button-search-providers"
-                      type="submit"
-                    >
-                      Search
-                    </button>
-                  </div>
-                </form>
-
-                <label
-                  className="workers-location-field"
-                  htmlFor="workers-location"
-                >
-                  <span className="workers-field-label">Service area</span>
-                  <span className="workers-location-control">
-                    <MapPin size={19} aria-hidden="true" />
-                    <select
-                      id="workers-location"
-                      data-testid="select-service-area"
-                      aria-label="Service area"
-                      value={location}
-                      onChange={(event) => setLocation(event.target.value)}
-                    >
-                      <option value="">Any location</option>
-                      <option value="Harare">Harare, Zimbabwe</option>
-                      {cityOptions
-                        .filter((city) => city.name !== "Harare")
-                        .map((city) => (
-                          <option key={city.slug} value={city.name}>
-                            {city.name}, Zimbabwe
-                          </option>
-                        ))}
-                    </select>
-                  </span>
-                  <span className="workers-location-hint">
-                    Initial services launch location
-                  </span>
-                </label>
-              </div>
             </section>
 
             <section
