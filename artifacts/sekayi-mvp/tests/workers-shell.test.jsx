@@ -45,6 +45,12 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByTestId("button-find-workers").textContent).toContain(
       "Find Workers",
     );
+    const marketShortcut = screen.getByRole("link", {
+      name: "Go to Sekayi Market",
+    });
+    expect(marketShortcut.getAttribute("href")).toBe("/");
+    expect(marketShortcut.textContent).toContain("Sekayi Market");
+    expect(document.querySelector(".workers-market-return")).toBeNull();
     expect(screen.getByRole("combobox", { name: "Service area" }).value).toBe(
       "Harare",
     );
@@ -295,18 +301,18 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.queryByText(/rating|reviews|price|jobs/i)).toBeNull();
   });
 
-  it("provides clear Market return links and preserves the shared theme preference", async () => {
+  it("provides Market shortcuts and preserves the shared theme preference", async () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
 
-    const returnLinks = screen.getAllByRole("link", {
+    const headerMarketLink = screen.getByRole("link", {
       name: "Return to SekayiMarket",
     });
-    expect(returnLinks).toHaveLength(2);
-    expect(returnLinks.map((link) => link.getAttribute("href"))).toEqual([
-      "/",
-      "/",
-    ]);
+    expect(headerMarketLink.getAttribute("href")).toBe("/");
+    const marketShortcut = screen.getByRole("link", {
+      name: "Go to Sekayi Market",
+    });
+    expect(marketShortcut.getAttribute("href")).toBe("/");
 
     const themeToggle = screen.getByRole("button", {
       name: "Switch to dark mode",

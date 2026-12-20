@@ -92,7 +92,7 @@
 
 .workers-icon-button:focus-visible,
 .workers-brand:focus-visible,
-.workers-market-return:focus-visible,
+.workers-market-fab:focus-visible,
 .workers-app button:focus-visible,
 .workers-app input:focus-visible,
 .workers-app select:focus-visible {
@@ -196,19 +196,69 @@
   color: var(--workers-hover-ink);
 }
 
-.workers-market-return {
+.workers-market-fab {
+  position: fixed;
+  right: 14px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 34;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-  color: var(--workers-deep);
+  gap: 7px;
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid rgb(255 252 245 / 48%);
+  border-radius: 999px;
+  background: #1f5d3a;
+  box-shadow: 0 6px 18px rgb(31 93 58 / 30%);
+  color: #fffcf5;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 750;
+  letter-spacing: .01em;
   text-decoration: none;
+  animation: workersMarketFabPulse 3s ease-in-out infinite;
+  transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
 
-.workers-market-return:hover {
-  text-decoration: underline;
+.workers-market-fab:hover {
+  transform: translateY(-1px);
+  background: #173d32;
+  box-shadow: 0 8px 22px rgb(23 61 50 / 38%);
+}
+
+.workers-market-fab:active {
+  transform: translateY(0) scale(.97);
+}
+
+.workers-market-fab[data-occluded="true"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@keyframes workersMarketFabPulse {
+  0%, 100% { box-shadow: 0 6px 18px rgb(31 93 58 / 30%), 0 0 0 0 rgb(31 93 58 / 24%); }
+  50% { box-shadow: 0 8px 20px rgb(31 93 58 / 34%), 0 0 0 6px rgb(31 93 58 / 0%); }
+}
+
+@media (max-width: 700px) {
+  .workers-app[data-active-tab="provider"] .workers-market-fab {
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 701px) {
+  .workers-market-fab {
+    right: 22px;
+    bottom: 24px;
+    padding: 10px 16px;
+    font-size: 13.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workers-market-fab {
+    animation: none;
+    transition: none;
+  }
 }
 
 .workers-discovery-panel {

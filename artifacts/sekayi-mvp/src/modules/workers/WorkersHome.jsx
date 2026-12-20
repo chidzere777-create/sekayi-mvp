@@ -21,6 +21,7 @@ import {
   Zap,
   Droplets,
   RotateCcw,
+  ShoppingBag,
 } from "lucide-react";
 import { getMarketHref } from "../../appRouting.js";
 import { SERVICE_CATEGORIES } from "./serviceCategories.js";
@@ -63,6 +64,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const [customerNavRequest, setCustomerNavRequest] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerTriggerRef = useRef(null);
+  const marketFabRef = useRef(null);
   const heroRef = useRef(null);
   const directoryRef = useRef(null);
   const [searchInput, setSearchInput] = useState("");
@@ -84,6 +86,42 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [selectedProviders, setSelectedProviders] = useState([]);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [marketFabOccluded, setMarketFabOccluded] = useState(false);
+
+  useEffect(() => {
+    function updateMarketFabVisibility() {
+      const fab = marketFabRef.current;
+      if (!fab || window.innerWidth > 700) {
+        setMarketFabOccluded(false);
+        return;
+      }
+
+      const fabRect = fab.getBoundingClientRect();
+      const blockers = document.querySelectorAll(
+        ".workers-main button, .workers-main a, .workers-main input, .workers-main select, .workers-main textarea, .workers-main form, .workers-main [role='button']",
+      );
+      const overlapsControl = Array.from(blockers).some((element) => {
+        const rect = element.getBoundingClientRect();
+        return (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          rect.left < fabRect.right &&
+          rect.right > fabRect.left &&
+          rect.top < fabRect.bottom &&
+          rect.bottom > fabRect.top
+        );
+      });
+      setMarketFabOccluded(overlapsControl);
+    }
+
+    updateMarketFabVisibility();
+    window.addEventListener("scroll", updateMarketFabVisibility, true);
+    window.addEventListener("resize", updateMarketFabVisibility);
+    return () => {
+      window.removeEventListener("scroll", updateMarketFabVisibility, true);
+      window.removeEventListener("resize", updateMarketFabVisibility);
+    };
+  }, [activeTab, profile, activeSearch, selectedCategory, location, liveProviders.length]);
 
   useEffect(() => {
     if (activeTab !== "discover" || customerNavRequest === 0) return;
@@ -456,10 +494,6 @@ export default function WorkersHome({ theme, onThemeChange }) {
                   <UsersRound size={18} aria-hidden="true" />
                   Find Workers
                 </button>
-                <a className="workers-market-return" href={marketHref}>
-                  <ArrowLeft size={15} aria-hidden="true" />
-                  Return to SekayiMarket
-                </a>
               </div>
 
               <div className="workers-discovery-panel">
@@ -775,6 +809,18 @@ export default function WorkersHome({ theme, onThemeChange }) {
           onNavigate={navigateCustomer}
         />
       )}
+      <a
+        ref={marketFabRef}
+        className="workers-market-fab"
+        href={marketHref}
+        aria-label="Go to Sekayi Market"
+        title="Sekayi Market"
+        data-occluded={marketFabOccluded ? "true" : undefined}
+        data-testid="link-sekayi-market-shortcut"
+      >
+        <ShoppingBag size={17} strokeWidth={2.1} aria-hidden="true" />
+        <span>Sekayi Market</span>
+      </a>
     </div>
   );
 }
