@@ -109,18 +109,46 @@ describe("SekayiWorkers initial shell", () => {
     ).toBe("pipe installation");
   });
 
-  it("renders the 12 approved categories in PRD order and supports multi-skill profiles in the directory plan", () => {
+  it("shows six categories initially and expands the ordered category list without navigation", async () => {
+    const user = userEvent.setup();
     render(<WorkersApp />);
 
-    const categoryButtons = screen
-      .getByRole("group", { name: "Approved service categories" })
-      .querySelectorAll("button");
-    expect(
+    const categoryGroup = screen.getByRole("group", {
+      name: "Approved service categories",
+    });
+    const readCategoryNames = () =>
       Array.from(
-        categoryButtons,
-        (button) => button.querySelector(".workers-category-name").textContent,
-      ),
-    ).toEqual(SERVICE_CATEGORIES.map((category) => category.name));
+        categoryGroup.querySelectorAll("button .workers-category-name"),
+        (node) => node.textContent,
+      );
+    expect(readCategoryNames()).toEqual(
+      SERVICE_CATEGORIES.slice(0, 6).map((category) => category.name),
+    );
+    const expand = screen.getByTestId("button-toggle-all-categories");
+    expect(expand.textContent).toBe("View All");
+    expect(expand.getAttribute("aria-expanded")).toBe("false");
+    await user.click(expand);
+    expect(readCategoryNames()).toEqual(
+      SERVICE_CATEGORIES.map((category) => category.name),
+    );
+    expect(expand.textContent).toBe("Show Less");
+    expect(expand.getAttribute("aria-expanded")).toBe("true");
+    await user.click(expand);
+    expect(readCategoryNames()).toEqual(
+      SERVICE_CATEGORIES.slice(0, 6).map((category) => category.name),
+    );
+    await user.click(screen.getByTestId("button-toggle-all-categories"));
+    for (const category of SERVICE_CATEGORIES) {
+      const button = screen.getByTestId(`button-category-${category.id}`);
+      await user.click(button);
+      expect(button.getAttribute("aria-pressed")).toBe("true");
+      expect(
+        screen.getByRole("heading", {
+          name: `${category.name} providers`,
+        }),
+      ).toBeTruthy();
+      await user.click(button);
+    }
     expect(
       SERVICE_CATEGORIES.every((category) =>
         Array.isArray(category.subcategories),
@@ -241,7 +269,7 @@ describe("SekayiWorkers initial shell", () => {
     ).toBe(false);
   });
 
-  it("renders data-driven multi-skill profiles and only the supplied verification level", () => {
+  it("renders complete multi-skill profiles and only the supplied verification level", () => {
     const record = {
       ...PROFILE_PREVIEW,
       providerType: "Individual professional",
@@ -279,6 +307,10 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByText("Pipe repairs")).toBeTruthy();
     expect(screen.getByText("Water line repair")).toBeTruthy();
     expect(screen.getByText("6 years in this service")).toBeTruthy();
+    expect(screen.getAllByText("Harare")).toHaveLength(2);
+    expect(screen.getByText("Travels to customers")).toBeTruthy();
+    expect(screen.getByText("Fixture business details")).toBeTruthy();
+    expect(screen.getByText("Availability fixture")).toBeTruthy();
     expect(screen.getByText("Chitungwiza, Norton")).toBeTruthy();
     expect(
       screen.getByText("Qualifications and training · provider-supplied"),
@@ -286,6 +318,8 @@ describe("SekayiWorkers initial shell", () => {
     expect(
       screen.getByText("Supplied by this provider; not verified by Sekayi."),
     ).toBeTruthy();
+    expect(screen.getByText("Trade certificate")).toBeTruthy();
+    expect(screen.getByText("TF", { selector: ".workers-profile-initials" })).toBeTruthy();
     expect(screen.getAllByText("Identity Verified")).toHaveLength(2);
     expect(screen.getAllByText("Completed")).toHaveLength(1);
     expect(screen.getAllByText("Status not supplied")).toHaveLength(2);
@@ -321,6 +355,56 @@ describe("SekayiWorkers initial shell", () => {
     expect(
       screen.getByText(/have not been verified by Sekayi/i),
     ).toBeTruthy();
+  });
+
+  it("does not show contact links when public contact was not supplied", () => {
+    const record = {
+      ...PROFILE_PREVIEW,
+      identity: { name: "Contact-free fixture", image: null },
+      generalLocation: "",
+      primaryLocation: "",
+      introduction: "",
+      skills: [],
+      serviceAreas: [],
+      deliveryModes: [],
+      experience: null,
+      qualifications: [],
+      publicContact: null,
+      verificationStatus: null,
+    };
+    render(<ProviderProfile provider={record} />);
+
+    expect(
+      screen.getByText("No direct contact details are available for this provider."),
+    ).toBeTruthy();
+    expect(screen.getAllByText("Not supplied").length).toBeGreaterThan(0);
+    expect(
+      document.querySelector(".workers-qualification-list").textContent,
+    ).toContain("Not supplied");
+    expect(screen.queryByTestId("link-provider-phone")).toBeNull();
+    expect(screen.queryByTestId("link-provider-whatsapp")).toBeNull();
+    expect(
+      screen.getByText("No verification status supplied. No level is shown as earned."),
+    ).toBeTruthy();
+  });
+
+  it("uses a supplied photo and does not claim an absent verification level", () => {
+    const record = {
+      ...PROFILE_PREVIEW,
+      identity: { name: "Photo fixture", image: "/fixture-provider.jpg" },
+      verificationStatus: null,
+    };
+    render(<ProviderProfile provider={record} />);
+
+    expect(
+      document.querySelector(".workers-profile-avatar img").getAttribute("src"),
+    ).toBe("/fixture-provider.jpg");
+    expect(
+      screen.queryByText("Registered", {
+        selector: ".workers-verification-chip",
+      }),
+    ).toBeNull();
+    expect(screen.getByText(/No verification status supplied/)).toBeTruthy();
   });
 
   it("provider cards display supplied data and do not invent metrics", () => {

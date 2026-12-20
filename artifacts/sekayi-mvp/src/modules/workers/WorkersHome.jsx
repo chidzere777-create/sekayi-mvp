@@ -72,6 +72,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const searchInputRef = useRef(null);
   const [activeSearch, setActiveSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   const [location, setLocation] = useState("Harare");
   const [profile, setProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -613,17 +614,33 @@ export default function WorkersHome({ theme, onThemeChange }) {
                     Explore service categories
                   </h2>
                 </div>
-                <span className="workers-category-count">
-                  {SERVICE_CATEGORIES.length} approved categories
-                </span>
+                <div className="workers-category-heading-actions">
+                  <span className="workers-category-count">
+                    {SERVICE_CATEGORIES.length} approved categories
+                  </span>
+                  <button
+                    className="workers-category-toggle"
+                    type="button"
+                    data-testid="button-toggle-all-categories"
+                    aria-expanded={categoriesExpanded}
+                    aria-controls="workers-category-list"
+                    onClick={() => setCategoriesExpanded((expanded) => !expanded)}
+                  >
+                    {categoriesExpanded ? "Show Less" : "View All"}
+                  </button>
+                </div>
               </div>
 
               <div
+                id="workers-category-list"
                 className="workers-category-scroller"
                 role="group"
                 aria-label="Approved service categories"
               >
-                {SERVICE_CATEGORIES.map((category) => {
+                {(categoriesExpanded
+                  ? SERVICE_CATEGORIES
+                  : SERVICE_CATEGORIES.slice(0, 6)
+                ).map((category) => {
                   const Icon = CATEGORY_ICONS[category.id];
                   const isSelected = selectedCategory === category.id;
 

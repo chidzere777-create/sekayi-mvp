@@ -4,12 +4,21 @@ import {
   BriefcaseBusiness,
   Clock3,
   Building2,
-  UserRound,
 } from "lucide-react";
 import VerificationBadge from "./VerificationBadge.jsx";
 
 function supplied(value) {
-  return value || "Not supplied";
+  return typeof value === "string" && value.trim() ? value : "Not supplied";
+}
+
+function initials(name) {
+  const words = (typeof name === "string" ? name : "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  return words.length
+    ? words.slice(0, 2).map((word) => word[0].toLocaleUpperCase()).join("")
+    : "—";
 }
 
 export default function ProviderProfile({
@@ -19,8 +28,11 @@ export default function ProviderProfile({
   onRequestService,
 }) {
   const skills = Array.isArray(provider.skills) ? provider.skills : [];
+  const primaryLocation = provider.primaryLocation || provider.generalLocation;
   const areas = Array.isArray(provider.serviceAreas)
     ? provider.serviceAreas
+        .filter((area) => typeof area === "string" && area.trim())
+        .filter((area) => area !== primaryLocation)
     : [];
   const modes = Array.isArray(provider.deliveryModes)
     ? provider.deliveryModes
@@ -33,6 +45,7 @@ export default function ProviderProfile({
   const isBusiness =
     provider.providerTypeCode === "business" ||
     /business/i.test(provider.providerType || "");
+  const providerName = supplied(provider.identity?.name);
 
   return (
     <section
@@ -59,18 +72,25 @@ export default function ProviderProfile({
           <span className="workers-profile-avatar" aria-hidden="true">
             {provider.identity?.image ? (
               <img src={provider.identity.image} alt="" />
-            ) : isBusiness ? (
-              <Building2 size={32} aria-hidden="true" />
             ) : (
-              <UserRound size={32} aria-hidden="true" />
+              <span className="workers-profile-initials">
+                {initials(provider.identity?.name)}
+              </span>
             )}
           </span>
           <div>
             <p className="workers-profile-kicker">
-              {supplied(provider.providerType)}
+              {supplied(
+                provider.providerType ||
+                  (provider.providerTypeCode === "business"
+                    ? "Business provider"
+                    : provider.providerTypeCode === "individual"
+                      ? "Independent provider"
+                      : ""),
+              )}
             </p>
             <h2 id="workers-profile-title">
-              {supplied(provider.identity?.name)}
+              {providerName}
             </h2>
             {isBusiness &&
               provider.businessName &&
@@ -82,7 +102,7 @@ export default function ProviderProfile({
               )}
             <p className="workers-profile-location">
               <MapPin size={16} aria-hidden="true" />
-              {supplied(provider.generalLocation)}
+              {supplied(primaryLocation)}
             </p>
           </div>
         </div>
@@ -110,11 +130,18 @@ export default function ProviderProfile({
                     <strong>
                       {supplied(skill.serviceName || skill.categoryName)}
                     </strong>
-                    <span>{supplied(skill.categoryName)}</span>
+                    {skill.serviceName &&
+                      skill.categoryName &&
+                      skill.serviceName !== skill.categoryName && (
+                        <span>{skill.categoryName}</span>
+                      )}
                     {skill.subcategory && <small>{skill.subcategory}</small>}
-                    {typeof skill.experienceYears === "number" && (
-                      <small>{skill.experienceYears} years in this service</small>
-                    )}
+                    {Number.isFinite(skill.experienceYears) &&
+                      skill.experienceYears >= 0 && (
+                        <small>
+                          {skill.experienceYears} years in this service
+                        </small>
+                      )}
                   </li>
                 ))}
               </ul>
@@ -130,7 +157,7 @@ export default function ProviderProfile({
             <dl className="workers-profile-facts">
               <div>
                 <dt>Primary location</dt>
-                <dd>{supplied(provider.primaryLocation)}</dd>
+                <dd>{supplied(primaryLocation)}</dd>
               </div>
               <div>
                 <dt>Additional areas</dt>
@@ -149,7 +176,8 @@ export default function ProviderProfile({
             <h3>Experience & details</h3>
             <p>
               <BriefcaseBusiness size={16} aria-hidden="true" />{" "}
-              {provider.experience
+              {Number.isFinite(provider.experience) &&
+              provider.experience >= 0
                 ? `${provider.experience} years’ experience`
                 : "Experience not supplied"}
             </p>

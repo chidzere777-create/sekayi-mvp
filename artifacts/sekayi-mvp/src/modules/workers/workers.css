@@ -1249,6 +1249,204 @@
   }
 }
 
+/* Stage 60: compact category chooser and a more legible public profile. */
+.workers-category-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  flex: none;
+}
+
+.workers-category-toggle {
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid color-mix(in srgb, var(--workers-primary) 50%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--workers-soft) 48%, var(--surface));
+  color: var(--workers-deep);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.workers-category-toggle:hover {
+  border-color: var(--workers-primary);
+  background: var(--workers-soft);
+}
+
+.workers-category-scroller {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.workers-category-card {
+  min-height: 96px;
+  padding: 10px;
+  border-radius: 13px;
+}
+
+.workers-category-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.workers-category-name {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.workers-category-action {
+  font-size: 10px;
+}
+
+.workers-profile-view {
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--workers-primary) 18%, var(--border));
+}
+
+.workers-profile-toolbar {
+  margin-bottom: 18px;
+}
+
+.workers-profile-hero {
+  min-width: 0;
+  padding: clamp(17px, 3vw, 28px);
+  border-radius: 19px;
+  background:
+    radial-gradient(ellipse at 95% 0%, color-mix(in srgb, var(--workers-gold, #c98a12) 18%, transparent), transparent 42%),
+    linear-gradient(118deg, color-mix(in srgb, var(--workers-soft) 86%, var(--surface)), var(--surface) 76%);
+}
+
+.workers-profile-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 16px;
+}
+
+.workers-profile-identity > div {
+  min-width: 0;
+}
+
+.workers-profile-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 3px solid color-mix(in srgb, var(--workers-primary) 28%, var(--surface));
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--workers-soft) 78%, var(--surface));
+  color: var(--workers-deep);
+  box-shadow: 0 4px 14px rgb(80 51 27 / 9%);
+}
+
+.workers-profile-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.workers-profile-initials {
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: .03em;
+}
+
+.workers-profile-identity h2 {
+  overflow-wrap: anywhere;
+}
+
+.workers-profile-hero > .workers-verification-chip {
+  flex: none;
+}
+
+.workers-profile-grid {
+  gap: 18px;
+}
+
+.workers-profile-main-column,
+.workers-profile-side-column {
+  gap: 16px;
+}
+
+.workers-profile-section,
+.workers-verification-panel,
+.workers-profile-actions {
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgb(74 51 31 / 3%);
+}
+
+.workers-profile-skills li {
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--workers-primary) 14%, var(--border));
+  border-left: 3px solid color-mix(in srgb, var(--workers-primary) 70%, var(--workers-gold, #c98a12));
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.workers-profile-skills li strong {
+  font-size: 14px;
+}
+
+.workers-profile-actions a:focus-visible,
+.workers-category-toggle:focus-visible,
+.workers-profile-actions button:focus-visible {
+  outline: 2px solid var(--workers-primary);
+  outline-offset: 3px;
+}
+
+@media (max-width: 560px) {
+  .workers-category-section .workers-section-heading {
+    align-items: center;
+  }
+
+  .workers-category-heading-actions {
+    gap: 5px;
+  }
+
+  .workers-category-count {
+    display: none;
+  }
+
+  .workers-category-card {
+    min-height: 104px;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .workers-category-scroller {
+    gap: 7px;
+  }
+
+  .workers-category-card {
+    min-height: 106px;
+  }
+
+  .workers-category-name {
+    font-size: 11px;
+  }
+
+  .workers-category-action {
+    font-size: 9px;
+  }
+
+  .workers-profile-identity {
+    gap: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workers-category-card {
+    transition: none;
+  }
+}
+
 @media (max-width: 420px) {
   .workers-directory .workers-section-heading {
     align-items: flex-start;
