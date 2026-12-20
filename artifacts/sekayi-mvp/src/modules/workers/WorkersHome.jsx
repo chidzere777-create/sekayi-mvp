@@ -65,6 +65,10 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [location, setLocation] = useState("Harare");
   const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const profileRequestId = useRef(0);
+  const [directoryRefreshKey, setDirectoryRefreshKey] = useState(0);
 
   // Live API-backed state (honestly starts empty without fabricated records)
   const [liveProviders, setLiveProviders] = useState(PROVIDERS);
@@ -159,9 +163,53 @@ export default function WorkersHome({ theme, onThemeChange }) {
         // Keep honest empty state if API is unavailable in offline unit tests.
       });
     return () => controller.abort();
-  }, [activeSearch, selectedCategory, location]);
+  }, [activeSearch, selectedCategory, location, directoryRefreshKey]);
 
   const visibleProviders = liveProviders;
+
+  function closeProviderProfile() {
+    profileRequestId.current += 1;
+    setProfile(null);
+    setProfileLoading(false);
+    setProfileError("");
+  }
+
+  async function openProviderProfile(selected) {
+    const requestId = ++profileRequestId.current;
+    setProfile(null);
+    setProfileError("");
+    setProfileLoading(true);
+    try {
+      const currentProfile = await workersApi.getProvider(selected.id);
+      if (requestId === profileRequestId.current) {
+        setProfile({ provider: currentProfile, preview: false });
+      }
+    } catch (error) {
+      if (requestId === profileRequestId.current) {
+        setProfileError(
+          error.message || "Unable to load the latest provider profile.",
+        );
+      }
+    } finally {
+      if (requestId === profileRequestId.current) setProfileLoading(false);
+    }
+  }
+
+  function openProfilePreview() {
+    profileRequestId.current += 1;
+    setProfileError("");
+    setProfileLoading(false);
+    setProfile({ provider: PROFILE_PREVIEW, preview: true });
+  }
+
+  function navigateToTab(tab, customerSection = "account") {
+    setActiveTab(tab);
+    if (tab === "customer") setActiveCustomerSection(customerSection);
+    if (tab === "discover") {
+      setDirectoryRefreshKey((current) => current + 1);
+    }
+    closeProviderProfile();
+  }
 
   const selectedCategoryName = SERVICE_CATEGORIES.find(
     (category) => category.id === selectedCategory,
@@ -267,11 +315,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
       <main className="workers-main">
         <WorkersAccountBar
           activeTab={activeTab}
-          onTabChange={(nextTab) => {
-            setActiveTab(nextTab);
-            if (nextTab === "customer") setActiveCustomerSection("account");
-            setProfile(null);
-          }}
+          onTabChange={(nextTab) => navigateToTab(nextTab)}
           account={account}
           unreadCount={unreadCount}
           transactionsEnabled={transactionsEnabled}
@@ -280,7 +324,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
         {activeTab === "jobs" ? (
           <SekayiJobs
             locations={locations}
-            onBrowseServices={() => setActiveTab("discover")}
+            onBrowseServices={() => navigateToTab("discover")}
           />
         ) : activeTab === "customer" ? (
           <CustomerDashboard
@@ -302,16 +346,31 @@ export default function WorkersHome({ theme, onThemeChange }) {
             latestRecoveryCode={latestRecoveryCode}
             onRecoveryCode={handleRecoveryCode}
             onAccountReady={handleAccountReady}
-            onGoToCustomerTab={() => {
-              setActiveTab("customer");
-              setActiveCustomerSection("account");
-            }}
+            onGoToCustomerTab={() => navigateToTab("customer")}
+            onSkillsSaved={() =>
+              setDirectoryRefreshKey((current) => current + 1)
+            }
           />
+        ) : profileLoading ? (
+          <div className="workers-empty-state" role="status">
+            Loading the latest provider profile…
+          </div>
+        ) : profileError ? (
+          <div className="workers-error-banner" role="alert">
+            <p>{profileError}</p>
+            <button
+              type="button"
+              className="workers-profile-link"
+              onClick={closeProviderProfile}
+            >
+              Back to directory
+            </button>
+          </div>
         ) : profile ? (
           <ProviderProfile
             provider={profile.provider}
             preview={profile.preview}
-            onBack={() => setProfile(null)}
+            onBack={closeProviderProfile}
             onRequestService={
               profile.preview || !transactionsEnabled
                 ? undefined
@@ -558,9 +617,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
                           selectedProviders.length >= MAX_SELECTED_PROVIDERS
                         }
                         onToggleSelect={transactionsEnabled ? toggleSelectProvider : undefined}
-                        onViewProfile={(selected) =>
-                          setProfile({ provider: selected, preview: false })
-                        }
+                        onViewProfile={openProviderProfile}
                       />
                     );
                   })}
@@ -612,9 +669,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
                   className="workers-profile-link"
                   data-testid="button-preview-provider-profile"
                   type="button"
-                  onClick={() =>
-                    setProfile({ provider: PROFILE_PREVIEW, preview: true })
-                  }
+                  onClick={openProfilePreview}
                 >
                   Preview profile layout
                 </button>
@@ -634,9 +689,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
         theme={theme}
         onThemeChange={onThemeChange}
         onNavigate={(tab, section) => {
-          setActiveTab(tab);
-          setActiveCustomerSection(section);
-          setProfile(null);
+          navigateToTab(tab, section);
           setDrawerOpen(false);
           drawerTriggerRef.current?.focus();
         }}
@@ -652,8 +705,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
           onSuccess={() => {
             setRequestModalOpen(false);
             setSelectedProviders([]);
-            setActiveTab("customer");
-            setActiveCustomerSection("requests");
+            navigateToTab("customer", "requests");
           }}
           onClose={() => setRequestModalOpen(false)}
         />

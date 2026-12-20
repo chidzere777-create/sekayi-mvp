@@ -41,11 +41,41 @@ const PROVIDER_STATUS_COPY = {
   },
 };
 
+function normalizeSkill(skill) {
+  return {
+    categorySlug: String(skill.categorySlug ?? skill.categoryId ?? "").trim(),
+    skillName: String(skill.skillName ?? skill.serviceName ?? "").trim(),
+    experienceYears: skill.experienceYears ?? null,
+  };
+}
+
+function skillSetFingerprint(skills) {
+  const seen = new Set();
+  return skills
+    .map(normalizeSkill)
+    .filter((skill) => skill.categorySlug && skill.skillName)
+    .filter((skill) => {
+      const identity = `${skill.categorySlug.toLowerCase()}:${skill.skillName.toLowerCase()}`;
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    })
+    .map((skill) =>
+      JSON.stringify([
+        skill.categorySlug.toLowerCase(),
+        skill.skillName.toLowerCase(),
+        skill.experienceYears,
+      ]),
+    )
+    .sort();
+}
+
 export default function ProviderDashboard({
   account,
   locations,
   onAccountReady,
   onGoToCustomerTab,
+  onSkillsSaved,
   transactionsEnabled = false,
   latestRecoveryCode = "",
   onRecoveryCode,
@@ -292,7 +322,18 @@ export default function ProviderDashboard({
   async function handleSaveSkills() {
     if (!beginSave("skills")) return;
     try {
-      await workersApi.replaceMySkills(skills);
+      const result = await workersApi.replaceMySkills(skills);
+      if (
+        !Array.isArray(result?.skills) ||
+        JSON.stringify(skillSetFingerprint(skills)) !==
+          JSON.stringify(skillSetFingerprint(result.skills))
+      ) {
+        throw new Error(
+          "The server did not confirm the selected skills. Your selections are still here; refresh and try again.",
+        );
+      }
+      setSkills(result.skills.map(normalizeSkill));
+      onSkillsSaved?.();
       showSaveConfirmation("skills", "Skills saved successfully.");
     } catch (err) {
       setSaveErrors((current) => ({

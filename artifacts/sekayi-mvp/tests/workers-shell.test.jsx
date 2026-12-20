@@ -492,7 +492,17 @@ describe("SekayiWorkers initial shell", () => {
     vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
     const replaceMySkills = vi
       .spyOn(workersApi, "replaceMySkills")
-      .mockResolvedValue({ skills: [] });
+      .mockImplementation(async (skills) => ({
+        skills: skills.map((skill) => ({
+          categoryId: skill.categorySlug,
+          categoryName:
+            SERVICE_CATEGORIES.find((category) => category.id === skill.categorySlug)?.name ??
+            skill.categorySlug,
+          subcategory: null,
+          serviceName: skill.skillName,
+          experienceYears: skill.experienceYears,
+        })),
+      }));
     const replaceMyServiceAreas = vi
       .spyOn(workersApi, "replaceMyServiceAreas")
       .mockResolvedValue({ serviceAreas: [], serviceAreaDetails: [] });
@@ -571,6 +581,67 @@ describe("SekayiWorkers initial shell", () => {
     });
     expect(screen.queryByTestId("provider-save-feedback-skills")).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Chitungwiza" }).checked).toBe(true);
+  });
+
+  it("does not report a skills save when the server omits submitted skills", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "william-provider",
+      providerTypeCode: "individual",
+      identity: { name: "William R" },
+      introduction: "Plumber",
+      status: "published",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "",
+      privateEmail: "",
+      publicPhone: "",
+      publicWhatsApp: "",
+      publicContactOptIn: false,
+      skills: [],
+      serviceAreaDetails: [{ slug: "harare", name: "Harare", coverageType: "primary" }],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const saveSkills = vi
+      .spyOn(workersApi, "replaceMySkills")
+      .mockResolvedValue({ skills: [] });
+    const onSkillsSaved = vi.fn();
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-william" }}
+        locations={[{ id: 3, slug: "harare", name: "Harare", locationType: "city" }]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+        onSkillsSaved={onSkillsSaved}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Public display name/i).value).toBe("William R");
+    });
+    await user.selectOptions(
+      screen.getByLabelText("Skill category"),
+      "plumbing-water-systems",
+    );
+    await user.type(
+      screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
+      "Pipe repairs",
+    );
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Save skills" }));
+
+    expect(await screen.findByText(/server did not confirm the selected skills/i)).toBeTruthy();
+    expect(saveSkills).toHaveBeenCalledWith([
+      {
+        categorySlug: "plumbing-water-systems",
+        skillName: "Pipe repairs",
+        experienceYears: null,
+      },
+    ]);
+    expect(screen.getByText(/Pipe repairs/)).toBeTruthy();
+    expect(screen.queryByTestId("provider-save-feedback-skills")).toBeNull();
+    expect(onSkillsSaved).not.toHaveBeenCalled();
   });
 
   it("confirms profile saves temporarily without clearing persisted editing fields", async () => {
