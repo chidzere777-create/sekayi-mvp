@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "migrations": [
+    {
+      "id": "20261115_add_products_bulk_import_key",
+      "file": "20261115_add_products_bulk_import_key.sql",
+      "sha256": "49b65b1c7df0773695f46c257ff5bc9ec1e1506e6d7a4beb378bac042447026c",
+      "transactional": true,
+      "transactionOwner": "migration_file"
+    },
+    {
+      "id": "20261218_workers_disputes",
+      "file": "20261218_workers_disputes.sql",
+      "sha256": "79e31a5f449f0950a68cce4c0ae6024c27e8e93feeac3fae639e0d37b3da614a",
+      "transactional": true
+    }
+  ]
+}
