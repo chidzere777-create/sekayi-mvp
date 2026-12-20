@@ -186,6 +186,44 @@ export function providerTypeLabel(type: string) {
   return type === "business" ? "Business" : "Individual professional";
 }
 
+export function matchesPublicProviderSearch(
+  provider: {
+    identity?: { name?: string | null } | null;
+    businessName?: string | null;
+    introduction?: string | null;
+    generalLocation?: string | null;
+    primaryLocation?: string | null;
+    serviceAreas?: string[] | null;
+    skills?: Array<{
+      serviceName?: string | null;
+      categoryName?: string | null;
+      subcategory?: string | null;
+    }> | null;
+  },
+  searchTerm: string,
+) {
+  const term = searchTerm.trim().toLocaleLowerCase();
+  if (!term) return true;
+  const searchable = [
+    provider.identity?.name,
+    provider.businessName,
+    provider.introduction,
+    provider.generalLocation,
+    provider.primaryLocation,
+    ...(provider.serviceAreas ?? []),
+    ...(provider.skills ?? []).flatMap((skill) => [
+      skill.serviceName,
+      skill.categoryName,
+      skill.subcategory,
+    ]),
+  ];
+  return searchable.some(
+    (value) =>
+      typeof value === "string" &&
+      value.toLocaleLowerCase().includes(term),
+  );
+}
+
 export function formatPublicProvider(input: {
   provider: {
     id: number;

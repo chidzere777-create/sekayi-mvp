@@ -18,6 +18,15 @@ import {
 beforeEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
+  vi.spyOn(workersApi, "listProviders").mockResolvedValue({
+    items: [],
+    total: 0,
+  });
+  vi.spyOn(workersApi, "listLocations").mockResolvedValue([
+    { id: 1, parentId: null, slug: "harare", name: "Harare", locationType: "city" },
+    { id: 2, parentId: 1, slug: "mbare", name: "Mbare", locationType: "suburb" },
+    { id: 3, parentId: null, slug: "bulawayo", name: "Bulawayo", locationType: "city" },
+  ]);
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({ matches: false })),
@@ -26,6 +35,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   document.documentElement.removeAttribute("data-theme");
   vi.unstubAllGlobals();
@@ -75,12 +85,10 @@ describe("SekayiWorkers initial shell", () => {
     expect(marketShortcut.getAttribute("href")).toBe("/");
     expect(marketShortcut.textContent).toContain("Sekayi Market");
     expect(document.querySelector(".workers-market-return")).toBeNull();
-    expect(screen.getByRole("status", { name: "" }).textContent).toMatch(
-      /No provider listings yet/,
-    );
+    expect(await screen.findByText("No providers in Harare")).toBeTruthy();
     expect(
       screen.getByText(
-        /No names, ratings, reviews, prices or availability are being inferred/,
+        /no sample workers, ratings, prices, or distances are inferred/i,
       ),
     ).toBeTruthy();
   });
@@ -107,6 +115,171 @@ describe("SekayiWorkers initial shell", () => {
         name: "Search workers or services",
       }).value,
     ).toBe("pipe installation");
+  });
+
+  it("combines submitted search, category, and supported-area filters, then clears search only", async () => {
+    const user = userEvent.setup();
+    const listProviders = vi.mocked(workersApi.listProviders);
+    render(<WorkersApp />);
+
+    await user.click(
+      screen.getByRole("button", { name: /Building & Construction/ }),
+    );
+    await waitFor(() => {
+      expect(listProviders.mock.calls.at(-1)[0].categoryId).toBe(
+        SERVICE_CATEGORIES[0].id,
+      );
+    });
+    await user.click(screen.getByRole("button", { name: "Search workers" }));
+    const requestsBeforeTyping = listProviders.mock.calls.length;
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search workers or services" }),
+      "Mbare",
+    );
+    expect(listProviders.mock.calls).toHaveLength(requestsBeforeTyping);
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Service area" }),
+      "Mbare",
+    );
+
+    await waitFor(() => {
+      const [params] = listProviders.mock.calls.at(-1);
+      expect(params).toMatchObject({
+        search: "Mbare",
+        categoryId: SERVICE_CATEGORIES[0].id,
+        location: "Mbare",
+        limit: 50,
+        offset: 0,
+      });
+    });
+    expect(
+      screen.getByRole("option", { name: "Mbare, Harare" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: "Building & Construction providers",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("Search: “Mbare”")).toBeTruthy();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Clear provider or service search",
+      }),
+    );
+    await waitFor(() => {
+      const [params] = listProviders.mock.calls.at(-1);
+      expect(params).toMatchObject({
+        search: undefined,
+        categoryId: SERVICE_CATEGORIES[0].id,
+        location: "Mbare",
+      });
+    });
+  });
+
+  it("counts results accurately and sorts only the current API page", async () => {
+    const user = userEvent.setup();
+    const listProviders = vi.mocked(workersApi.listProviders);
+    const firstPage = Array.from({ length: 50 }, (_, index) => ({
+      id: `provider-${index + 1}`,
+      identity: {
+        name:
+          index === 0
+            ? "Zulu"
+            : index === 1
+              ? "Alpha"
+              : `Provider ${String(index + 1).padStart(2, "0")}`,
+        image: null,
+      },
+      skills: [],
+      serviceAreas: [],
+      experience: index + 1,
+    }));
+    listProviders.mockImplementation(async (params) =>
+      params.offset === 0
+        ? { items: firstPage, total: 51 }
+        : {
+            items: [
+              {
+                id: "provider-51",
+                identity: { name: "Provider 51", image: null },
+                skills: [],
+                serviceAreas: [],
+                experience: 51,
+              },
+            ],
+            total: 51,
+          },
+    );
+    render(<WorkersApp />);
+
+    expect(
+      await screen.findByText("Showing 1–50 of 51 providers"),
+    ).toBeTruthy();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Sort current page" }),
+      "name",
+    );
+    expect(
+      document.querySelector(".workers-provider-card h3").textContent,
+    ).toBe("Alpha");
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Sort current page" }),
+      "experience",
+    );
+    expect(
+      document.querySelector(".workers-provider-card h3").textContent,
+    ).toBe("Provider 50");
+    await user.click(screen.getByTestId("button-provider-next-page"));
+    expect(
+      await screen.findByText("Showing 51–51 of 51 providers"),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Provider 51" }),
+    ).toBeTruthy();
+    expect(listProviders.mock.calls.at(-1)[0].offset).toBe(50);
+    expect(
+      screen.getByText("Page 2 of 2. Sorting applies to this page."),
+    ).toBeTruthy();
+  });
+
+  it("shows provider loading, location-specific empty, and recoverable error states", async () => {
+    const user = userEvent.setup();
+    const listProviders = vi.mocked(workersApi.listProviders);
+    let resolveInitial;
+    listProviders
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveInitial = resolve;
+          }),
+      )
+      .mockRejectedValueOnce(new Error("Provider directory unavailable."))
+      .mockResolvedValue({ items: [], total: 0 });
+    render(<WorkersApp />);
+
+    expect(screen.getByRole("heading", { name: "Loading providers" })).toBeTruthy();
+    resolveInitial({ items: [], total: 0 });
+    expect(await screen.findByText("No providers in Harare")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Search workers" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Service area" }),
+      "Bulawayo",
+    );
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      expect.stringContaining("Provider directory unavailable."),
+    );
+    expect(screen.getByText("Provider count unavailable")).toBeTruthy();
+    await user.click(screen.getByTestId("button-retry-provider-search"));
+    expect(await screen.findByText("No providers in Bulawayo")).toBeTruthy();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Service area" }),
+      "",
+    );
+    expect(await screen.findByText("No providers registered yet")).toBeTruthy();
   });
 
   it("shows six categories initially and expands the ordered category list without navigation", async () => {
@@ -172,9 +345,7 @@ describe("SekayiWorkers initial shell", () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByText(
-        /There are no provider records to show for Plumbing & Water Systems in Harare/,
-      ),
+      screen.getByRole("heading", { name: "No providers in this category" }),
     ).toBeTruthy();
   });
 
@@ -192,9 +363,9 @@ describe("SekayiWorkers initial shell", () => {
     );
 
     expect(screen.getByText("Search: “unlisted skill”")).toBeTruthy();
-    expect(screen.getByRole("status", { name: "" }).textContent).toMatch(
-      /No provider listings yet/,
-    );
+    expect(
+      screen.getByRole("heading", { name: "No providers match this search" }),
+    ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Reset filters/ }));
     expect(screen.queryByText("Search: “unlisted skill”")).toBeNull();
     expect(screen.getByRole("combobox", { name: "Service area" }).value).toBe(
@@ -266,7 +437,14 @@ describe("SekayiWorkers initial shell", () => {
         categoryId: SERVICE_CATEGORIES[0].id,
         location: "Harare",
       }),
-    ).toBe(false);
+    ).toBe(true);
+    expect(
+      providerMatches(record, {
+        search: "Chitungwiza",
+        categoryId: SERVICE_CATEGORIES[0].id,
+        location: "Harare",
+      }),
+    ).toBe(true);
   });
 
   it("renders complete multi-skill profiles and only the supplied verification level", () => {

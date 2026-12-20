@@ -18,6 +18,7 @@ import {
   UpdateProviderBody,
   deriveVerificationStatus,
   formatPublicProvider,
+  matchesPublicProviderSearch,
   MAX_REQUEST_RECIPIENTS,
   PROVIDER_OWNER_TRANSITIONS,
 } from "../src/lib/workersDomain";
@@ -173,6 +174,39 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers domain rules and privacy", () => {
+  it("searches public provider identity, skills, categories, and supported service locations", () => {
+    const provider = {
+      identity: { name: "Harare Pipe Works" },
+      businessName: "Harare Pipe Works",
+      introduction: "Residential water repairs.",
+      generalLocation: "Harare",
+      primaryLocation: "Mbare",
+      serviceAreas: ["Norton", "Chitungwiza"],
+      skills: [
+        {
+          serviceName: "Pipe installation",
+          categoryName: "Plumbing & Water Systems",
+          subcategory: "Water tanks",
+        },
+      ],
+    };
+
+    for (const term of [
+      "pipe works",
+      "water repairs",
+      "pipe installation",
+      "plumbing",
+      "water tanks",
+      "mbare",
+      "norton",
+      "chitungwiza",
+    ]) {
+      expect(matchesPublicProviderSearch(provider, term)).toBe(true);
+    }
+    expect(matchesPublicProviderSearch(provider, "carpentry")).toBe(false);
+    expect(matchesPublicProviderSearch(provider, "  ")).toBe(true);
+  });
+
   it("validates dispute reasons and requires a meaningful customer description", () => {
     expect(CreateDisputeBody.safeParse({
       reasonCode: "poor_workmanship",

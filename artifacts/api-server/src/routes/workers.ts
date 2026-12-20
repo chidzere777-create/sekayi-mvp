@@ -51,6 +51,7 @@ import {
   CreateVerificationCaseBody,
   formatPublicProvider,
   ListProvidersQuery,
+  matchesPublicProviderSearch,
   MAX_REQUEST_RECIPIENTS,
   PROVIDER_ADMIN_TRANSITIONS,
   PROVIDER_OWNER_TRANSITIONS,
@@ -719,7 +720,7 @@ router.get("/workers/providers", async (req, res) => {
       }
     }
 
-    const searchTerm = query.search?.toLowerCase() || "";
+    const searchTerm = query.search || "";
     const categoryFilter = query.categoryId?.toLowerCase() || "";
 
     const filtered = hydrated.filter((provider) => {
@@ -748,21 +749,7 @@ router.get("/workers/providers", async (req, res) => {
         if (!matchesLoc) return false;
       }
 
-      if (searchTerm) {
-        const searchable = [
-          provider.identity.name,
-          provider.businessName,
-          provider.introduction,
-          ...provider.skills.flatMap((skill) => [
-            skill.serviceName,
-            skill.categoryName,
-            skill.subcategory ?? "",
-          ]),
-        ]
-          .filter(Boolean)
-          .map((value) => value.toLowerCase());
-        if (!searchable.some((value) => value.includes(searchTerm))) return false;
-      }
+      if (!matchesPublicProviderSearch(provider, searchTerm)) return false;
 
       return true;
     });

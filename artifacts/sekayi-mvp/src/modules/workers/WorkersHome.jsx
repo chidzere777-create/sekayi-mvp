@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Armchair,
@@ -54,6 +54,7 @@ const CATEGORY_ICONS = {
 };
 
 const MAX_SELECTED_PROVIDERS = 5;
+const PROVIDER_PAGE_SIZE = 50;
 
 export default function WorkersHome({ theme, onThemeChange }) {
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -74,6 +75,8 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   const [location, setLocation] = useState("Harare");
+  const [providerSort, setProviderSort] = useState("recent");
+  const [providerOffset, setProviderOffset] = useState(0);
   const [profile, setProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState("");
@@ -82,6 +85,9 @@ export default function WorkersHome({ theme, onThemeChange }) {
 
   // Live API-backed state (honestly starts empty without fabricated records)
   const [liveProviders, setLiveProviders] = useState(PROVIDERS);
+  const [providerTotal, setProviderTotal] = useState(0);
+  const [providersLoading, setProvidersLoading] = useState(true);
+  const [providersError, setProvidersError] = useState("");
   const [locations, setLocations] = useState([]);
   const [account, setAccount] = useState(null);
   const [latestRecoveryCode, setLatestRecoveryCode] = useState("");
@@ -207,29 +213,67 @@ export default function WorkersHome({ theme, onThemeChange }) {
   // Query live published providers when filters change
   useEffect(() => {
     const controller = new AbortController();
+    setProvidersLoading(true);
+    setProvidersError("");
     workersApi
       .listProviders(
         {
           search: activeSearch || undefined,
           categoryId: selectedCategory || undefined,
           location: location || undefined,
-          limit: 50,
-          offset: 0,
+          limit: PROVIDER_PAGE_SIZE,
+          offset: providerOffset,
         },
         controller.signal,
       )
       .then((page) => {
-        if (Array.isArray(page?.items)) {
-          setLiveProviders(page.items);
+        const items = Array.isArray(page?.items) ? page.items : [];
+        if (!controller.signal.aborted) {
+          const total = Number(page?.total);
+          setLiveProviders(items);
+          setProviderTotal(
+            Number.isFinite(total) && total >= 0 ? total : items.length,
+          );
+          setProvidersLoading(false);
         }
       })
-      .catch(() => {
-        // Keep honest empty state if API is unavailable in offline unit tests.
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setLiveProviders([]);
+        setProviderTotal(0);
+        setProvidersError(
+          error.message || "Unable to load providers. Please try again.",
+        );
+        setProvidersLoading(false);
       });
     return () => controller.abort();
-  }, [activeSearch, selectedCategory, location, directoryRefreshKey]);
+  }, [
+    activeSearch,
+    selectedCategory,
+    location,
+    providerOffset,
+    directoryRefreshKey,
+  ]);
 
-  const visibleProviders = liveProviders;
+  const visibleProviders = useMemo(() => {
+    const sorted = [...liveProviders];
+    if (providerSort === "name") {
+      sorted.sort((a, b) =>
+        (a.identity?.name || a.businessName || "").localeCompare(
+          b.identity?.name || b.businessName || "",
+          undefined,
+          { sensitivity: "base", numeric: true },
+        ),
+      );
+    } else if (providerSort === "experience") {
+      sorted.sort((a, b) => {
+        const first = Number.isFinite(a.experience) ? a.experience : -1;
+        const second = Number.isFinite(b.experience) ? b.experience : -1;
+        return second - first;
+      });
+    }
+    return sorted;
+  }, [liveProviders, providerSort]);
 
   function closeProviderProfile() {
     profileRequestId.current += 1;
@@ -309,6 +353,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
 
   function handleSearch(event) {
     event.preventDefault();
+    setProviderOffset(0);
     setActiveSearch(searchInput.trim());
   }
 
@@ -317,6 +362,15 @@ export default function WorkersHome({ theme, onThemeChange }) {
     setActiveSearch("");
     setSelectedCategory(null);
     setLocation("Harare");
+    setProviderOffset(0);
+  }
+
+  function clearAllDiscoveryFilters() {
+    setSearchInput("");
+    setActiveSearch("");
+    setSelectedCategory(null);
+    setLocation("");
+    setProviderOffset(0);
   }
 
   function toggleSelectProvider(provider) {
@@ -343,7 +397,30 @@ export default function WorkersHome({ theme, onThemeChange }) {
     setUnreadCount(0);
   }
 
-  const cityOptions = locations.filter((loc) => loc.locationType === "city");
+  const locationOptions = locations.filter(
+    (loc) => loc.locationType === "city" || loc.locationType === "suburb",
+  );
+  const selectedLocation = locationOptions.find(
+    (item) => item.name === location,
+  );
+  const selectedLocationParent = selectedLocation?.parentId
+    ? locations.find((item) => item.id === selectedLocation.parentId)
+    : null;
+  const locationLabel = selectedLocation
+    ? selectedLocation.locationType === "suburb" && selectedLocationParent
+      ? `${selectedLocation.name}, ${selectedLocationParent.name}`
+      : `${selectedLocation.name}, Zimbabwe`
+    : location || "Any location";
+  const pageNumber = Math.floor(providerOffset / PROVIDER_PAGE_SIZE) + 1;
+  const pageCount = Math.max(
+    1,
+    Math.ceil(providerTotal / PROVIDER_PAGE_SIZE),
+  );
+  const resultsFrom = providerTotal > 0 ? providerOffset + 1 : 0;
+  const resultsTo = Math.min(
+    providerOffset + liveProviders.length,
+    providerTotal,
+  );
 
   return (
     <div className="workers-app" data-active-tab={activeTab}>
@@ -457,6 +534,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
                     onClick={() => {
                       setSearchInput("");
                       setActiveSearch("");
+                      setProviderOffset(0);
                     }}
                     aria-label="Clear provider or service search"
                   >
@@ -485,17 +563,29 @@ export default function WorkersHome({ theme, onThemeChange }) {
                   data-testid="select-service-area"
                   aria-label="Service area"
                   value={location}
-                  onChange={(event) => setLocation(event.target.value)}
+                  onChange={(event) => {
+                    setLocation(event.target.value);
+                    setProviderOffset(0);
+                  }}
                 >
-                  <option value="">Any location</option>
+                  <option value="">Any supported location</option>
                   <option value="Harare">Harare, Zimbabwe</option>
-                  {cityOptions
-                    .filter((city) => city.name !== "Harare")
-                    .map((city) => (
-                      <option key={city.slug} value={city.name}>
-                        {city.name}, Zimbabwe
-                      </option>
-                    ))}
+                  {locationOptions
+                    .filter((item) => item.name !== "Harare")
+                    .map((item) => {
+                      const parent = item.parentId
+                        ? locations.find((candidate) => candidate.id === item.parentId)
+                        : null;
+                      const label =
+                        item.locationType === "suburb" && parent
+                          ? `${item.name}, ${parent.name}`
+                          : `${item.name}, Zimbabwe`;
+                      return (
+                        <option key={item.slug} value={item.name}>
+                          {label}
+                        </option>
+                      );
+                    })}
                 </select>
               </span>
               <span className="workers-location-hint">
@@ -651,9 +741,10 @@ export default function WorkersHome({ theme, onThemeChange }) {
                       type="button"
                       data-testid={`button-category-${category.id}`}
                       aria-pressed={isSelected}
-                      onClick={() =>
-                        setSelectedCategory(isSelected ? null : category.id)
-                      }
+                      onClick={() => {
+                        setSelectedCategory(isSelected ? null : category.id);
+                        setProviderOffset(0);
+                      }}
                     >
                       <span className="workers-category-icon">
                         <Icon size={23} strokeWidth={1.8} aria-hidden="true" />
@@ -681,7 +772,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
               <div className="workers-section-heading">
                 <div>
                   <p className="workers-section-kicker">
-                    Provider directory · {location || "Any location"}
+                    Provider directory · {locationLabel}
                   </p>
                   <h2 id="workers-directory-title">
                     {selectedCategoryName
@@ -691,8 +782,27 @@ export default function WorkersHome({ theme, onThemeChange }) {
                 </div>
                 <div className="workers-directory-heading-actions">
                   <span className="workers-directory-status">
-                    {visibleProviders.length} listings
+                    {providersLoading
+                      ? "Loading…"
+                      : providersError
+                        ? "Unavailable"
+                        : providerTotal === 1
+                          ? "1 provider"
+                          : `${providerTotal} providers`}
                   </span>
+                  <label className="workers-sort-control">
+                    <span>Sort</span>
+                    <select
+                      aria-label="Sort current page"
+                      data-testid="select-provider-sort"
+                      value={providerSort}
+                      onChange={(event) => setProviderSort(event.target.value)}
+                    >
+                      <option value="recent">Recently updated</option>
+                      <option value="name">Name, A–Z</option>
+                      <option value="experience">Experience, most</option>
+                    </select>
+                  </label>
                   <button
                     className="workers-reset-button"
                     data-testid="button-reset-provider-filters"
@@ -713,6 +823,19 @@ export default function WorkersHome({ theme, onThemeChange }) {
                   Search: “{activeSearch}”
                 </p>
               )}
+              <p
+                className="workers-result-range"
+                data-testid="text-provider-result-range"
+                aria-live="polite"
+              >
+                {providersError
+                  ? "Provider count unavailable"
+                  : providerTotal > 0
+                  ? `Showing ${resultsFrom}–${resultsTo} of ${providerTotal} providers`
+                  : providersLoading
+                    ? "Loading provider results"
+                    : "0 providers"}
+              </p>
 
               {selectedProviders.length > 0 && (
                 <div className="workers-selection-bar" role="status">
@@ -739,7 +862,32 @@ export default function WorkersHome({ theme, onThemeChange }) {
                 </div>
               )}
 
-              {visibleProviders.length ? (
+              {providersError ? (
+                <div className="workers-error-banner" role="alert">
+                  <p>{providersError}</p>
+                  <button
+                    className="workers-reset-button"
+                    data-testid="button-retry-provider-search"
+                    type="button"
+                    onClick={() =>
+                      setDirectoryRefreshKey((current) => current + 1)
+                    }
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : providersLoading ? (
+                <div className="workers-empty-state" role="status">
+                  <span className="workers-empty-icon">
+                    <UsersRound size={25} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="workers-section-kicker">Provider directory</p>
+                    <h3>Loading providers</h3>
+                    <p>Checking the latest public listings for these filters.</p>
+                  </div>
+                </div>
+              ) : visibleProviders.length ? (
                 <div className="workers-provider-grid">
                   {visibleProviders.map((provider) => {
                     const isSelected = selectedProviders.some(
@@ -769,29 +917,70 @@ export default function WorkersHome({ theme, onThemeChange }) {
                     <UsersRound size={25} aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="workers-section-kicker">
-                      Directory opening soon
-                    </p>
-                    <h3>No provider listings yet</h3>
+                    <p className="workers-section-kicker">Provider directory</p>
+                    <h3>
+                      {activeSearch
+                        ? "No providers match this search"
+                        : selectedCategory
+                          ? "No providers in this category"
+                          : location
+                            ? `No providers in ${location}`
+                            : "No providers registered yet"}
+                    </h3>
                     <p>
-                      There are no provider records to show
-                      {selectedCategoryName
-                        ? ` for ${selectedCategoryName}`
-                        : ""}{" "}
-                      {location ? `in ${location}` : "for any location"}. No
-                      names, ratings, reviews, prices or availability are being
-                      inferred.
+                      {activeSearch
+                        ? "Try a broader name, skill, category, or location."
+                        : location
+                          ? "Try another supported location or choose Any supported location."
+                          : "Listings will appear here as providers publish their profiles."}
                     </p>
-                    {(activeSearch ||
-                      selectedCategory ||
-                      location !== "Harare") && (
-                      <p className="workers-empty-selection">
-                        Try a different search or clear filters to browse the
-                        directory.
-                      </p>
+                    <p>
+                      Only published provider listings are shown; no sample
+                      workers, ratings, prices, or distances are inferred.
+                    </p>
+                    {(activeSearch || selectedCategory || location) && (
+                      <button
+                        className="workers-reset-button"
+                        data-testid="button-clear-provider-filters"
+                        type="button"
+                        onClick={clearAllDiscoveryFilters}
+                      >
+                        Clear filters
+                      </button>
                     )}
                   </div>
                 </div>
+              )}
+              {!providersError && !providersLoading && providerTotal > PROVIDER_PAGE_SIZE && (
+                <nav className="workers-provider-pagination" aria-label="Provider result pages">
+                  <button
+                    className="workers-reset-button"
+                    data-testid="button-provider-previous-page"
+                    type="button"
+                    disabled={providerOffset === 0}
+                    onClick={() =>
+                      setProviderOffset((current) =>
+                        Math.max(0, current - PROVIDER_PAGE_SIZE),
+                      )
+                    }
+                  >
+                    Previous
+                  </button>
+                  <span>
+                    Page {pageNumber} of {pageCount}. Sorting applies to this page.
+                  </span>
+                  <button
+                    className="workers-reset-button"
+                    data-testid="button-provider-next-page"
+                    type="button"
+                    disabled={providerOffset + PROVIDER_PAGE_SIZE >= providerTotal}
+                    onClick={() =>
+                      setProviderOffset((current) => current + PROVIDER_PAGE_SIZE)
+                    }
+                  >
+                    Next
+                  </button>
+                </nav>
               )}
               <div className="workers-profile-preview-prompt">
                 <div>

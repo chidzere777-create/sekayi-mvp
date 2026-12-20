@@ -42,15 +42,16 @@ export function providerMatches(
 ) {
   const term = search.trim().toLocaleLowerCase();
   const skills = Array.isArray(provider.skills) ? provider.skills : [];
-  const categorySkills = categoryId
-    ? skills.filter((skill) => skill.categoryId === categoryId)
-    : skills;
   const matchesSearch =
     !term ||
     [
       provider.identity?.name,
+      provider.businessName,
       provider.introduction,
-      ...categorySkills.flatMap((skill) => [
+      provider.generalLocation,
+      provider.primaryLocation,
+      ...(Array.isArray(provider.serviceAreas) ? provider.serviceAreas : []),
+      ...skills.flatMap((skill) => [
         skill.serviceName,
         skill.subcategory,
         skill.categoryName,
