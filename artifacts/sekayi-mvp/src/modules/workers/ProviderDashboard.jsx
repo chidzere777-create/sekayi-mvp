@@ -41,6 +41,11 @@ const PROVIDER_STATUS_COPY = {
   },
 };
 
+const DELIVERY_MODE_OPTIONS = [
+  "Travels to customers",
+  "Works from own premises",
+];
+
 function normalizeSkill(skill) {
   return {
     categorySlug: String(skill.categorySlug ?? skill.categoryId ?? "").trim(),
@@ -70,12 +75,21 @@ function skillSetFingerprint(skills) {
     .sort();
 }
 
+function stringListMatches(expected, returned) {
+  return (
+    Array.isArray(returned) &&
+    expected.length === returned.length &&
+    expected.every((value, index) => value === returned[index])
+  );
+}
+
 export default function ProviderDashboard({
   account,
   locations,
   onAccountReady,
   onGoToCustomerTab,
   onSkillsSaved,
+  onProviderProfileSaved,
   transactionsEnabled = false,
   latestRecoveryCode = "",
   onRecoveryCode,
@@ -113,6 +127,9 @@ export default function ProviderDashboard({
   const [publicWhatsApp, setPublicWhatsApp] = useState("");
   const [publicContactOptIn, setPublicContactOptIn] = useState(false);
   const [website, setWebsite] = useState("");
+  const [qualifications, setQualifications] = useState([]);
+  const [qualificationDraft, setQualificationDraft] = useState("");
+  const [deliveryModes, setDeliveryModes] = useState([]);
 
   // Skills & service areas
   const [skills, setSkills] = useState([]);
@@ -134,6 +151,9 @@ export default function ProviderDashboard({
       setRequests([]);
       setBookings([]);
       setDisputes([]);
+      setQualifications([]);
+      setDeliveryModes([]);
+      setQualificationDraft("");
       return;
     }
     setLoading(true);
@@ -156,6 +176,12 @@ export default function ProviderDashboard({
       setPublicPhone(profile.publicPhone || "");
       setPublicWhatsApp(profile.publicWhatsApp || "");
       setPublicContactOptIn(profile.publicContactOptIn === true);
+      setQualifications(
+        Array.isArray(profile.qualifications) ? profile.qualifications : [],
+      );
+      setDeliveryModes(
+        Array.isArray(profile.deliveryModes) ? profile.deliveryModes : [],
+      );
       setSkills(
         (profile.skills || []).map((skill) => ({
           categorySlug: skill.categoryId,
@@ -287,15 +313,25 @@ export default function ProviderDashboard({
         publicPhone: publicPhone.trim() || null,
         publicWhatsApp: publicWhatsApp.trim() || null,
         publicContactOptIn,
+        qualifications: qualifications.map((item) => item.trim()).filter(Boolean),
+        deliveryModes,
         website,
       };
-      if (!provider) {
-        const saved = await workersApi.createMyProvider(payload);
-        setProvider(saved);
-      } else {
-        const updated = await workersApi.updateMyProvider(payload);
-        setProvider(updated);
+      const saved = provider
+        ? await workersApi.updateMyProvider(payload)
+        : await workersApi.createMyProvider(payload);
+      if (
+        !stringListMatches(payload.qualifications, saved?.qualifications) ||
+        !stringListMatches(payload.deliveryModes, saved?.deliveryModes)
+      ) {
+        throw new Error(
+          "The server did not confirm your qualifications and service delivery details. Your entries are still here; refresh and try again.",
+        );
       }
+      setProvider(saved);
+      setQualifications(saved.qualifications);
+      setDeliveryModes(saved.deliveryModes);
+      onProviderProfileSaved?.();
       showSaveConfirmation("profile", "Profile saved successfully.");
     } catch (err) {
       setSaveErrors((current) => ({
@@ -357,6 +393,13 @@ export default function ProviderDashboard({
     ]);
     setNewSkillName("");
     setNewSkillYears("");
+  }
+
+  function handleAddQualification() {
+    const qualification = qualificationDraft.trim();
+    if (!qualification || qualifications.length >= 15) return;
+    setQualifications((current) => [...current, qualification]);
+    setQualificationDraft("");
   }
 
   async function handleSaveAreas() {
@@ -557,6 +600,92 @@ export default function ProviderDashboard({
             />
           </label>
 
+          <fieldset className="workers-profile-completeness-fieldset">
+            <legend>Qualifications and training</legend>
+            <p>
+              These are provider-supplied details and are not verified by
+              Sekayi.
+            </p>
+            <div className="workers-form-row">
+              <input
+                type="text"
+                value={qualificationDraft}
+                onChange={(event) => setQualificationDraft(event.target.value)}
+                placeholder="e.g. Trade certificate or relevant training"
+                maxLength={160}
+                aria-label="Add a qualification or training"
+              />
+              <button
+                type="button"
+                className="workers-reset-button"
+                onClick={handleAddQualification}
+                disabled={!qualificationDraft.trim() || qualifications.length >= 15}
+              >
+                <Plus size={14} aria-hidden="true" /> Add qualification
+              </button>
+            </div>
+            {qualifications.length > 0 ? (
+              <ul className="workers-qualification-editor">
+                {qualifications.map((qualification, index) => (
+                  <li key={`qualification-${index}`}>
+                    <input
+                      type="text"
+                      value={qualification}
+                      onChange={(event) =>
+                        setQualifications((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index ? event.target.value : item,
+                          ),
+                        )
+                      }
+                      maxLength={160}
+                      aria-label={`Qualification or training ${index + 1}`}
+                    />
+                    <button
+                      type="button"
+                      className="workers-reset-button"
+                      aria-label={`Remove qualification ${index + 1}`}
+                      onClick={() =>
+                        setQualifications((current) =>
+                          current.filter((_, itemIndex) => itemIndex !== index),
+                        )
+                      }
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="workers-directory-description">
+                No qualifications or training added.
+              </p>
+            )}
+          </fieldset>
+
+          <fieldset className="workers-profile-completeness-fieldset">
+            <legend>Service delivery</legend>
+            <p>Select one or both options. Only selected arrangements are shown publicly.</p>
+            <div className="workers-area-checkboxes">
+              {DELIVERY_MODE_OPTIONS.map((mode) => (
+                <label key={mode} className="workers-checkbox-pill">
+                  <input
+                    type="checkbox"
+                    checked={deliveryModes.includes(mode)}
+                    onChange={() =>
+                      setDeliveryModes((current) =>
+                        current.includes(mode)
+                          ? current.filter((item) => item !== mode)
+                          : [...current, mode],
+                      )
+                    }
+                  />
+                  <span>{mode}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="workers-form-row">
             <label className="workers-form-field">
               <span>Private phone (hidden from public directory)</span>
@@ -675,15 +804,44 @@ export default function ProviderDashboard({
                   value={newSkillYears}
                   onChange={(e) => setNewSkillYears(e.target.value)}
                   placeholder="Years"
+                  aria-label="Years of experience for new skill"
                 />
                 <button type="button" className="workers-reset-button" onClick={handleAddSkill}>
-                  <Plus size={14} aria-hidden="true" /> Add
+                  <Plus size={14} aria-hidden="true" /> Add skill
                 </button>
               </div>
-              <ul className="workers-chip-edit-list">
+              <ul className="workers-chip-edit-list workers-skill-editor-list">
                 {skills.map((skill, idx) => (
-                  <li key={`${skill.categorySlug}-${skill.skillName}-${idx}`} className="workers-skill-chip">
-                    {skill.skillName} ({skill.categorySlug})
+                  <li
+                    key={`${skill.categorySlug}-${skill.skillName}-${idx}`}
+                    className="workers-skill-chip workers-skill-editor-row"
+                  >
+                    <span>{skill.skillName} ({skill.categorySlug})</span>
+                    <label>
+                      Years
+                      <input
+                        type="number"
+                        min={0}
+                        max={80}
+                        step={1}
+                        value={skill.experienceYears ?? ""}
+                        aria-label={`Years of experience in ${skill.skillName}`}
+                        onChange={(event) =>
+                          setSkills((current) =>
+                            current.map((item, itemIndex) =>
+                              itemIndex === idx
+                                ? {
+                                    ...item,
+                                    experienceYears: event.target.value
+                                      ? Number(event.target.value)
+                                      : null,
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
                     <button
                       type="button"
                       aria-label={`Remove ${skill.skillName}`}

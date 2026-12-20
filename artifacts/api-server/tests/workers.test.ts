@@ -15,6 +15,7 @@ import {
   CreateVerificationCaseBody,
   ReplaceServiceAreasBody,
   ReplaceSkillsBody,
+  UpdateProviderBody,
   deriveVerificationStatus,
   formatPublicProvider,
   MAX_REQUEST_RECIPIENTS,
@@ -357,6 +358,14 @@ describe("SekayiWorkers domain rules and privacy", () => {
       verified: false,
     });
     expect(formatted.experience).toBe(7);
+    expect(formatted.qualifications).toEqual(["Class 1 Electrician"]);
+    expect(formatted.deliveryModes).toEqual(["Travels to customers"]);
+    expect(formatted.skills[0]).toEqual(
+      expect.objectContaining({
+        serviceName: "Solar inverter setup",
+        experienceYears: 7,
+      }),
+    );
     expect("privatePhone" in formatted).toBe(false);
     expect("privateEmail" in formatted).toBe(false);
     expect("ownerAccountId" in formatted).toBe(false);
@@ -427,11 +436,33 @@ describe("SekayiWorkers domain rules and privacy", () => {
     expect(
       ReplaceSkillsBody.safeParse({
         skills: [
-          { categorySlug: "electrical-solar", skillName: "Solar installation" },
+          {
+            categorySlug: "electrical-solar",
+            skillName: "Solar installation",
+            experienceYears: 7,
+          },
           { categorySlug: "plumbing", skillName: "Pipe repairs" },
         ],
       }).success,
     ).toBe(true);
+    expect(
+      ReplaceSkillsBody.safeParse({
+        skills: [
+          { categorySlug: "plumbing", skillName: "Pipe repairs", experienceYears: 81 },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      UpdateProviderBody.safeParse({
+        qualifications: ["Trade certificate"],
+        deliveryModes: ["Travels to customers", "Works from own premises"],
+      }).success,
+    ).toBe(true);
+    expect(
+      UpdateProviderBody.safeParse({
+        qualifications: Array.from({ length: 16 }, () => "Qualification"),
+      }).success,
+    ).toBe(false);
     expect(
       ReplaceServiceAreasBody.safeParse({
         areas: [

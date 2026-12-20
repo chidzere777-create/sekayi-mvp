@@ -112,6 +112,9 @@ export default function ProviderProfile({
                     </strong>
                     <span>{supplied(skill.categoryName)}</span>
                     {skill.subcategory && <small>{skill.subcategory}</small>}
+                    {typeof skill.experienceYears === "number" && (
+                      <small>{skill.experienceYears} years in this service</small>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -159,7 +162,10 @@ export default function ProviderProfile({
               {supplied(provider.availability)}
             </p>
             <div className="workers-qualification-list">
-              <strong>Qualifications</strong>
+              <strong>Qualifications and training · provider-supplied</strong>
+              <p className="workers-provider-supplied-note">
+                Supplied by this provider; not verified by Sekayi.
+              </p>
               {qualifications.length ? (
                 <ul>
                   {qualifications.map((item, index) => (

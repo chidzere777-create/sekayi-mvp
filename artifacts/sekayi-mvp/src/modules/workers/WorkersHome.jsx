@@ -350,6 +350,9 @@ export default function WorkersHome({ theme, onThemeChange }) {
             onSkillsSaved={() =>
               setDirectoryRefreshKey((current) => current + 1)
             }
+            onProviderProfileSaved={() =>
+              setDirectoryRefreshKey((current) => current + 1)
+            }
           />
         ) : profileLoading ? (
           <div className="workers-empty-state" role="status">

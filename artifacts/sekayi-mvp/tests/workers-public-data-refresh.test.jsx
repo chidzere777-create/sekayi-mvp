@@ -103,7 +103,7 @@ describe("public provider data freshness", () => {
       screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
       "Pipe repairs",
     );
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Add skill" }));
     await user.click(screen.getByRole("button", { name: "Save skills" }));
     await screen.findByTestId("provider-save-feedback-skills");
     await waitFor(() => expect(listProviders.mock.calls.length).toBeGreaterThan(callsBeforeSave));

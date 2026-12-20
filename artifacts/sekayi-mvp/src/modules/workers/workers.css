@@ -885,6 +885,10 @@
   font-size: 12px;
 }
 
+.workers-qualification-list .workers-provider-supplied-note {
+  line-height: 1.5;
+}
+
 .workers-qualification-list ul {
   padding-left: 17px;
 }
@@ -1758,12 +1762,97 @@
   list-style: none;
 }
 
+.workers-profile-completeness-fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.workers-profile-completeness-fieldset legend {
+  padding: 0 5px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.workers-profile-completeness-fieldset > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.workers-qualification-editor {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workers-qualification-editor li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.workers-skill-editor-list {
+  display: grid;
+}
+
+.workers-skill-editor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 140px) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  border-radius: 12px;
+}
+
+.workers-skill-editor-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workers-skill-editor-row label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.workers-skill-editor-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
 .workers-chip-edit-list button {
   border: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
   margin-left: 5px;
+}
+
+@media (max-width: 640px) {
+  .workers-skill-editor-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .workers-skill-editor-row label {
+    grid-column: 1 / -1;
+  }
 }
 
 .workers-checkbox-pill {

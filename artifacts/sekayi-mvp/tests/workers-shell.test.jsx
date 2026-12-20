@@ -140,6 +140,9 @@ describe("SekayiWorkers initial shell", () => {
       screen.getByRole("button", { name: /Request a Quotation/ }).disabled,
     ).toBe(true);
     expect(screen.queryByRole("link", { name: /Message on WhatsApp/ })).toBeNull();
+    expect(screen.getByText("Experience not supplied")).toBeTruthy();
+    expect(screen.getByText(/Qualifications and training · provider-supplied/)).toBeTruthy();
+    expect(screen.getAllByText("Not supplied").length).toBeGreaterThan(0);
     await user.click(screen.getByRole("button", { name: /Back to directory/ }));
     expect(
       screen.getByRole("heading", { name: "Service providers" }),
@@ -195,6 +198,7 @@ describe("SekayiWorkers initial shell", () => {
           categoryId: SERVICE_CATEGORIES[0].id,
           categoryName: SERVICE_CATEGORIES[0].name,
           serviceName: "Blockwork",
+          experienceYears: 6,
         },
         {
           categoryId: SERVICE_CATEGORIES[2].id,
@@ -218,7 +222,14 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByText("Blockwork")).toBeTruthy();
     expect(screen.getByText("Pipe repairs")).toBeTruthy();
     expect(screen.getByText("Water line repair")).toBeTruthy();
+    expect(screen.getByText("6 years in this service")).toBeTruthy();
     expect(screen.getByText("Chitungwiza, Norton")).toBeTruthy();
+    expect(
+      screen.getByText("Qualifications and training · provider-supplied"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Supplied by this provider; not verified by Sekayi."),
+    ).toBeTruthy();
     expect(screen.getAllByText("Identity Verified")).toHaveLength(2);
     expect(screen.getAllByText("Completed")).toHaveLength(1);
     expect(screen.getAllByText("Status not supplied")).toHaveLength(2);
@@ -346,6 +357,8 @@ describe("SekayiWorkers initial shell", () => {
       privateEmail: "",
       status: "draft",
       skills: [],
+      qualifications: [],
+      deliveryModes: [],
       serviceAreaDetails: [],
     };
     const onAccountReady = vi.fn();
@@ -410,6 +423,8 @@ describe("SekayiWorkers initial shell", () => {
       publicContactOptIn: false,
       status: "draft",
       skills: [],
+      qualifications: [],
+      deliveryModes: [],
       serviceAreaDetails: [],
     };
     vi.spyOn(workersApi, "createAccount").mockResolvedValue({
@@ -537,14 +552,14 @@ describe("SekayiWorkers initial shell", () => {
       screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
       "Solar installation",
     );
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Add skill" }));
 
     await user.selectOptions(categorySelect, SERVICE_CATEGORIES[2].id);
     await user.type(
       screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
       "Pipe repairs",
     );
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Add skill" }));
     await user.click(screen.getByRole("button", { name: "Save skills" }));
 
     await waitFor(() => {
@@ -628,7 +643,7 @@ describe("SekayiWorkers initial shell", () => {
       screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
       "Pipe repairs",
     );
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Add skill" }));
     await user.click(screen.getByRole("button", { name: "Save skills" }));
 
     expect(await screen.findByText(/server did not confirm the selected skills/i)).toBeTruthy();
@@ -660,6 +675,8 @@ describe("SekayiWorkers initial shell", () => {
       publicContactOptIn: false,
       status: "pending_review",
       skills: [],
+      qualifications: [],
+      deliveryModes: [],
       serviceAreaDetails: [{ slug: "harare", name: "Harare", coverageType: "primary" }],
     };
     vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
@@ -692,6 +709,189 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.queryByTestId("provider-save-feedback-profile")).toBeNull();
   });
 
+  it("edits skill experience, qualifications, and service delivery from saved values", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "profile-completeness-provider",
+      providerTypeCode: "individual",
+      identity: { name: "Saved Provider" },
+      businessName: "",
+      introduction: "Provider-supplied introduction.",
+      availability: "",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "",
+      privateEmail: "",
+      publicPhone: "",
+      publicWhatsApp: "",
+      publicContactOptIn: false,
+      status: "published",
+      skills: [
+        {
+          categoryId: "plumbing-water-systems",
+          categoryName: "Plumbing & Water Systems",
+          serviceName: "Pipe repairs",
+          experienceYears: 4,
+        },
+      ],
+      qualifications: ["Trade certificate"],
+      deliveryModes: ["Travels to customers"],
+      serviceAreaDetails: [{ slug: "harare", name: "Harare", coverageType: "primary" }],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const replaceMySkills = vi
+      .spyOn(workersApi, "replaceMySkills")
+      .mockImplementation(async (skills) => ({
+        skills: skills.map((skill) => ({
+          categoryId: skill.categorySlug,
+          categoryName: "Plumbing & Water Systems",
+          subcategory: null,
+          serviceName: skill.skillName,
+          experienceYears: skill.experienceYears,
+        })),
+      }));
+    const updateMyProvider = vi
+      .spyOn(workersApi, "updateMyProvider")
+      .mockImplementation(async (payload) => ({
+        ...profile,
+        ...payload,
+        identity: { name: payload.publicName },
+        providerTypeCode: payload.providerType,
+        businessName: payload.businessName || "",
+      }));
+    const onSkillsSaved = vi.fn();
+    const onProviderProfileSaved = vi.fn();
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-profile-completeness" }}
+        locations={[{ id: 3, slug: "harare", name: "Harare", locationType: "city" }]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+        onSkillsSaved={onSkillsSaved}
+        onProviderProfileSaved={onProviderProfileSaved}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Qualification or training 1").value).toBe(
+        "Trade certificate",
+      );
+    });
+    await user.clear(screen.getByLabelText("Qualification or training 1"));
+    await user.type(
+      screen.getByLabelText("Qualification or training 1"),
+      "Electrical apprenticeship",
+    );
+    await user.type(
+      screen.getByLabelText("Add a qualification or training"),
+      "Safety training",
+    );
+    await user.click(screen.getByRole("button", { name: "Add qualification" }));
+    await user.click(screen.getByRole("checkbox", { name: "Works from own premises" }));
+    await user.clear(
+      screen.getByRole("spinbutton", { name: "Years of experience in Pipe repairs" }),
+    );
+    await user.type(
+      screen.getByRole("spinbutton", { name: "Years of experience in Pipe repairs" }),
+      "8",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save skills" }));
+    await screen.findByTestId("provider-save-feedback-skills");
+    expect(replaceMySkills).toHaveBeenCalledWith([
+      {
+        categorySlug: "plumbing-water-systems",
+        skillName: "Pipe repairs",
+        experienceYears: 8,
+      },
+    ]);
+    expect(onSkillsSaved).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByTestId("button-save-provider-profile"));
+    await screen.findByTestId("provider-save-feedback-profile");
+    expect(updateMyProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        qualifications: ["Electrical apprenticeship", "Safety training"],
+        deliveryModes: ["Travels to customers", "Works from own premises"],
+      }),
+    );
+    expect(onProviderProfileSaved).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Qualification or training 1").value).toBe(
+      "Electrical apprenticeship",
+    );
+    expect(screen.getByLabelText("Qualification or training 2").value).toBe(
+      "Safety training",
+    );
+    expect(screen.getByRole("checkbox", { name: "Works from own premises" }).checked).toBe(
+      true,
+    );
+  });
+
+  it("does not confirm profile completeness fields absent from the save response", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "profile-save-mismatch",
+      providerTypeCode: "individual",
+      identity: { name: "Saved Provider" },
+      introduction: "",
+      availability: "",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "",
+      privateEmail: "",
+      publicPhone: "",
+      publicWhatsApp: "",
+      publicContactOptIn: false,
+      status: "published",
+      skills: [],
+      qualifications: [],
+      deliveryModes: [],
+      serviceAreaDetails: [{ slug: "harare", name: "Harare", coverageType: "primary" }],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const updateMyProvider = vi
+      .spyOn(workersApi, "updateMyProvider")
+      .mockResolvedValue(profile);
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-profile-mismatch" }}
+        locations={[{ id: 3, slug: "harare", name: "Harare", locationType: "city" }]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Public display name/i).value).toBe("Saved Provider");
+    });
+    await user.type(
+      screen.getByLabelText("Add a qualification or training"),
+      "Trade certificate",
+    );
+    await user.click(screen.getByRole("button", { name: "Add qualification" }));
+    await user.click(screen.getByRole("checkbox", { name: "Travels to customers" }));
+    await user.click(screen.getByTestId("button-save-provider-profile"));
+
+    expect(
+      await screen.findByText(/server did not confirm your qualifications and service delivery details/i),
+    ).toBeTruthy();
+    expect(updateMyProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        qualifications: ["Trade certificate"],
+        deliveryModes: ["Travels to customers"],
+      }),
+    );
+    expect(screen.getByLabelText("Qualification or training 1").value).toBe(
+      "Trade certificate",
+    );
+    expect(screen.getByRole("checkbox", { name: "Travels to customers" }).checked).toBe(
+      true,
+    );
+    expect(screen.queryByTestId("provider-save-feedback-profile")).toBeNull();
+  });
+
   it("retains all form values and selections after each save fails", async () => {
     const user = userEvent.setup();
     const profile = {
@@ -709,6 +909,8 @@ describe("SekayiWorkers initial shell", () => {
       publicContactOptIn: false,
       status: "draft",
       skills: [],
+      qualifications: [],
+      deliveryModes: [],
       serviceAreaDetails: [{ slug: "harare", name: "Harare", coverageType: "primary" }],
     };
     vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
@@ -749,7 +951,7 @@ describe("SekayiWorkers initial shell", () => {
       screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
       "Solar installation",
     );
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("button", { name: "Add skill" }));
     await user.click(screen.getByRole("button", { name: "Save skills" }));
     expect(await screen.findByText("Skills could not be saved. Try again.")).toBeTruthy();
     expect(screen.getByText(/Solar installation/)).toBeTruthy();
@@ -779,6 +981,8 @@ describe("SekayiWorkers initial shell", () => {
       publicContactOptIn: false,
       status: "draft",
       skills: [],
+      qualifications: [],
+      deliveryModes: [],
       serviceAreaDetails: [{ slug: "harare", name: "Harare", coverageType: "primary" }],
     };
     let resolveProfile;
