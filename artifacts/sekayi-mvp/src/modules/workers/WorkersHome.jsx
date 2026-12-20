@@ -34,6 +34,7 @@ import WorkersDrawer from "./WorkersDrawer.jsx";
 import ProviderDashboard from "./ProviderDashboard.jsx";
 import SekayiJobs from "./SekayiJobs.jsx";
 import ServiceRequestModal from "./ServiceRequestModal.jsx";
+import WorkersBottomNav from "./WorkersBottomNav.jsx";
 import "./workers.css";
 
 const CATEGORY_ICONS = {
@@ -58,8 +59,12 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const marketHref = getMarketHref(basePath);
   const [activeTab, setActiveTab] = useState("discover");
   const [activeCustomerSection, setActiveCustomerSection] = useState("account");
+  const [customerDestination, setCustomerDestination] = useState("home");
+  const [customerNavRequest, setCustomerNavRequest] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerTriggerRef = useRef(null);
+  const heroRef = useRef(null);
+  const directoryRef = useRef(null);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -79,6 +84,20 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [selectedProviders, setSelectedProviders] = useState([]);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (activeTab !== "discover" || customerNavRequest === 0) return;
+    const target = customerDestination === "workers" ? directoryRef.current : heroRef.current;
+    if (typeof target?.scrollIntoView === "function") {
+      const reduceMotion = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      target.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    }
+  }, [activeTab, customerDestination, customerNavRequest]);
 
   function closeWorkersDrawer() {
     setDrawerOpen(false);
@@ -204,11 +223,37 @@ export default function WorkersHome({ theme, onThemeChange }) {
 
   function navigateToTab(tab, customerSection = "account") {
     setActiveTab(tab);
-    if (tab === "customer") setActiveCustomerSection(customerSection);
+    if (tab === "customer") {
+      setActiveCustomerSection(customerSection);
+      setCustomerDestination("account");
+    }
+    if (tab === "jobs") setCustomerDestination("jobs");
+    if (tab === "provider") setCustomerDestination("provider");
     if (tab === "discover") {
+      setCustomerDestination("home");
+      setCustomerNavRequest((current) => current + 1);
       setDirectoryRefreshKey((current) => current + 1);
     }
     closeProviderProfile();
+  }
+
+  function navigateCustomer(destination) {
+    if (destination === "home" || destination === "workers") {
+      setActiveTab("discover");
+      setCustomerDestination(destination);
+      setCustomerNavRequest((current) => current + 1);
+      if (destination === "workers") {
+        setDirectoryRefreshKey((current) => current + 1);
+      }
+      closeProviderProfile();
+      return;
+    }
+    if (destination === "jobs") {
+      navigateToTab("jobs");
+      setCustomerDestination("jobs");
+      return;
+    }
+    navigateToTab("customer", "account");
   }
 
   const selectedCategoryName = SERVICE_CATEGORIES.find(
@@ -254,7 +299,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const cityOptions = locations.filter((loc) => loc.locationType === "city");
 
   return (
-    <div className="workers-app">
+    <div className="workers-app" data-active-tab={activeTab}>
       <header className="workers-header">
         <span className="workers-header-balance" aria-hidden="true" />
         <a
@@ -386,6 +431,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
         ) : (
           <>
             <section
+              ref={heroRef}
               className="workers-service-hero"
               aria-labelledby="workers-title"
             >
@@ -541,6 +587,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
             </section>
 
             <section
+              ref={directoryRef}
               className="workers-section workers-directory"
               aria-labelledby="workers-directory-title"
             >
@@ -711,6 +758,12 @@ export default function WorkersHome({ theme, onThemeChange }) {
             navigateToTab("customer", "requests");
           }}
           onClose={() => setRequestModalOpen(false)}
+        />
+      )}
+      {activeTab !== "provider" && (
+        <WorkersBottomNav
+          activeDestination={customerDestination}
+          onNavigate={navigateCustomer}
         />
       )}
     </div>

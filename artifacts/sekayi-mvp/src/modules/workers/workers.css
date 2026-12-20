@@ -8,6 +8,23 @@
   font-family: var(--font-body);
 }
 
+/* Customer discovery uses Sekayi's forest-and-saffron palette; Studio retains orange. */
+.workers-app:not([data-active-tab="provider"]) {
+  --workers-primary: var(--primary);
+  --workers-soft: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  --workers-deep: var(--primary);
+}
+
+.workers-app:not([data-active-tab="provider"]) .workers-search-button {
+  color: var(--primary-ink);
+}
+
+.workers-app:not([data-active-tab="provider"]) .workers-search-button:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
 .workers-header {
   position: sticky;
   top: 0;
@@ -92,6 +109,11 @@
   max-width: 1100px;
   margin: 0 auto;
   padding: 22px 16px 42px;
+}
+
+.workers-service-hero,
+.workers-directory {
+  scroll-margin-top: 112px;
 }
 
 .workers-service-hero {
@@ -1231,6 +1253,71 @@
 
   .workers-category-card:hover {
     transform: none;
+  }
+}
+
+.workers-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .workers-main {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .workers-app .workers-workspace-nav {
+    display: none;
+  }
+
+  .workers-bottom-nav {
+    position: fixed;
+    z-index: 35;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
+    box-shadow: 0 -8px 24px rgb(47 54 37 / 8%);
+    backdrop-filter: blur(14px);
+  }
+
+  .workers-bottom-nav-item {
+    display: grid;
+    min-width: 0;
+    min-height: 52px;
+    place-items: center;
+    align-content: center;
+    gap: 4px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 13px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .workers-bottom-nav-item.is-active {
+    background: color-mix(in srgb, var(--workers-soft) 88%, var(--surface));
+    color: var(--workers-deep);
+  }
+
+  .workers-bottom-nav-item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workers-bottom-nav-item {
+    scroll-behavior: auto;
   }
 }
 

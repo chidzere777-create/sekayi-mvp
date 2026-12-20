@@ -342,6 +342,35 @@ describe("SekayiWorkers initial shell", () => {
     ).toBeTruthy();
   });
 
+  it("provides customer bottom navigation for existing destinations only", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
+
+    expect(screen.getByRole("navigation", { name: "SekayiWorkers customer navigation" })).toBeTruthy();
+    expect(screen.getByTestId("bottom-nav-home").getAttribute("aria-current")).toBe("page");
+    await user.click(screen.getByTestId("bottom-nav-workers"));
+    expect(screen.getByTestId("bottom-nav-workers").getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("heading", { name: "Service providers" })).toBeTruthy();
+
+    await user.click(screen.getByTestId("bottom-nav-jobs"));
+    expect(screen.getByTestId("status-jobs-unavailable")).toBeTruthy();
+    expect(screen.getByTestId("bottom-nav-jobs").getAttribute("aria-current")).toBe("page");
+
+    await user.click(screen.getByTestId("bottom-nav-account"));
+    expect(screen.getByRole("heading", { name: "Sekayi Account" })).toBeTruthy();
+    expect(screen.getByTestId("bottom-nav-account").getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByTestId("bottom-nav-messages")).toBeNull();
+
+    await user.click(screen.getByTestId("tab-workers-jobs"));
+    expect(screen.getByTestId("bottom-nav-jobs").getAttribute("aria-current")).toBe("page");
+    await user.click(screen.getByTestId("tab-workers-provider"));
+    expect(
+      screen.queryByRole("navigation", {
+        name: "SekayiWorkers customer navigation",
+      }),
+    ).toBeNull();
+  });
+
   it("renders skills, service areas, and submit-for-review immediately after guest provider creation", async () => {
     const user = userEvent.setup();
     const createdProfile = {
