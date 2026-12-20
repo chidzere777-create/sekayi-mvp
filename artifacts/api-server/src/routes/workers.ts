@@ -25,6 +25,7 @@ import {
   workersVerificationEvidence,
 } from "@workspace/db";
 import { requireBulkPhotoAdmin } from "../lib/bulkPhotoAdminAuth";
+import { requireWorkersTransactionsEnabled } from "../lib/workersFeatureGates";
 import {
   clearSessionCookie,
   createAccountSession,
@@ -121,14 +122,6 @@ router.use("/workers", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
-
-const requireWorkersTransactionsEnabled: RequestHandler = (_req, res, next) => {
-  if (process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED !== "true") {
-    res.status(503).json({ error: "SekayiWorkers transaction features are not enabled." });
-    return;
-  }
-  next();
-};
 
 // Stage 3D routes stay in place but remain unavailable until explicitly enabled.
 router.use("/workers/service-requests", requireWorkersTransactionsEnabled);

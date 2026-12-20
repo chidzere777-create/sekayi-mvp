@@ -13,6 +13,7 @@ import {
   workersServiceRequests,
 } from "@workspace/db";
 import { requireBulkPhotoAdmin } from "../lib/bulkPhotoAdminAuth";
+import { requireWorkersTransactionsEnabled } from "../lib/workersFeatureGates";
 import {
   requireSameOriginWorkersRequest,
   requireSekayiAccount,
@@ -209,6 +210,7 @@ const disputeMessageLimit = createWorkersRateLimiter({
 
 router.post(
   "/workers/me/bookings/:bookingId/disputes",
+  requireWorkersTransactionsEnabled,
   requireSameOriginWorkersRequest,
   requireSekayiAccount,
   disputeCreateLimit,

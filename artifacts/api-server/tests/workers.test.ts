@@ -37,6 +37,7 @@ import {
 } from "../src/lib/workersRateLimit";
 import {
   requireSameOriginWorkersRequest,
+  hashSessionToken,
   requireSekayiAccount,
 } from "../src/lib/sekayiAccountAuth";
 import { expressRequest } from "./support/express-request";
@@ -169,6 +170,7 @@ afterEach(() => {
   setWorkersRateLimitUnavailableForTests(false);
   (db as any).select = undefined;
   (db as any).update = undefined;
+  (db as any).insert = undefined;
   (db as any).transaction = undefined;
   resetWorkersRateLimits();
 });
@@ -524,6 +526,89 @@ describe("SekayiWorkers domain rules and privacy", () => {
 });
 
 describe("SekayiWorkers router auth & rollback gate", () => {
+  it("blocks dispute creation before database access while transactions are disabled", async () => {
+    const app = buildApp();
+    (db as any).select = vi.fn();
+    (db as any).insert = vi.fn();
+    (db as any).update = vi.fn();
+    (db as any).transaction = vi.fn();
+
+    const response = await expressRequest(
+      app,
+      "POST",
+      "/workers/me/bookings/36d94791-6cc1-4b7a-aa4b-620a7fb9a841/disputes",
+      {
+        reasonCode: "poor_workmanship",
+        description: "The repair failed during normal use the same day.",
+      },
+      { host: "localhost", origin: "http://localhost" },
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.body.error).toBe("SekayiWorkers transaction features are not enabled.");
+    expect((db as any).select).not.toHaveBeenCalled();
+    expect((db as any).insert).not.toHaveBeenCalled();
+    expect((db as any).update).not.toHaveBeenCalled();
+    expect((db as any).transaction).not.toHaveBeenCalled();
+  });
+
+  it("preserves booking ownership checks when dispute creation is enabled", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    const app = buildApp();
+    let selectCall = 0;
+    (db as any).select = vi.fn(() => queryResult(
+      selectCall++ === 0
+        ? [{ sessionId: 2, id: 1, publicId: "account-1" }]
+        : [{ role: "customer" }],
+    ));
+    (db as any).update = vi.fn(() => ({
+      set: () => ({ where: async () => [] }),
+    }));
+
+    const txQuery: any = {
+      from() { return txQuery; },
+      where() { return txQuery; },
+      for() { return txQuery; },
+      limit() { return txQuery; },
+      then(resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) {
+        return Promise.resolve([{
+          id: 9,
+          publicId: "36d94791-6cc1-4b7a-aa4b-620a7fb9a841",
+          customerAccountId: 99,
+          status: "confirmed",
+          completedAt: null,
+        }]).then(resolve, reject);
+      },
+    };
+    const tx = {
+      select: vi.fn(() => txQuery),
+      insert: vi.fn(),
+      update: vi.fn(),
+    };
+    (db as any).transaction = vi.fn(async (callback: (executor: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+    );
+
+    const response = await expressRequest(
+      app,
+      "POST",
+      "/workers/me/bookings/36d94791-6cc1-4b7a-aa4b-620a7fb9a841/disputes",
+      {
+        reasonCode: "poor_workmanship",
+        description: "The repair failed during normal use the same day.",
+      },
+      {
+        host: "localhost",
+        origin: "http://localhost",
+        cookie: `sekayi_account_session=${hashSessionToken("authorized-test-session")}`,
+      },
+    );
+
+    expect(response.status, JSON.stringify(response.body)).toBe(404);
+    expect(tx.insert).not.toHaveBeenCalled();
+    expect(tx.update).not.toHaveBeenCalled();
+  });
+
   it("requires a verified Sekayi account session for private Stage 3C endpoints", async () => {
     const app = buildApp();
     const privateRoutes: Array<[string, string]> = [
