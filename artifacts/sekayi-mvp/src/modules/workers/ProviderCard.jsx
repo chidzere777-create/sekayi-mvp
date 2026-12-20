@@ -10,6 +10,29 @@ export default function ProviderCard({
 }) {
   const skills = Array.isArray(provider.skills) ? provider.skills : [];
   const name = provider.identity?.name || "Not supplied";
+  const primarySkill = skills[0];
+  const skillName =
+    primarySkill?.serviceName ||
+    primarySkill?.categoryName ||
+    "Skills not supplied";
+  const experienceYears =
+    typeof primarySkill?.experienceYears === "number" &&
+    primarySkill.experienceYears > 0
+      ? primarySkill.experienceYears
+      : typeof provider.experience === "number" && provider.experience > 0
+        ? provider.experience
+        : null;
+  const serviceAreas = Array.isArray(provider.serviceAreas)
+    ? provider.serviceAreas.filter(
+        (area) => typeof area === "string" && area.trim(),
+      )
+    : [];
+  const location =
+    provider.generalLocation ||
+    provider.primaryLocation ||
+    serviceAreas[0] ||
+    "Location not supplied";
+  const additionalAreas = serviceAreas.filter((area) => area !== location);
 
   return (
     <article
@@ -26,42 +49,38 @@ export default function ProviderCard({
         </span>
         <div className="workers-provider-card-heading">
           <h3>{name}</h3>
-          <p>{provider.providerType || "Provider type not supplied"}</p>
+          {provider.providerType && (
+            <p className="workers-provider-type">{provider.providerType}</p>
+          )}
         </div>
       </div>
-      <p className="workers-provider-intro">
-        {provider.introduction || "Introduction not supplied."}
-      </p>
-      <div className="workers-provider-skills" aria-label="Skills and services">
-        {skills.map((skill, index) => (
-          <span
-            className="workers-skill-chip"
-            key={`${skill.categoryId || "skill"}-${skill.serviceName || index}`}
-          >
-            {skill.serviceName || skill.categoryName || "Service not supplied"}
-          </span>
-        ))}
-        {!skills.length && (
-          <span className="workers-profile-not-supplied">
-            Skills not supplied
-          </span>
-        )}
+      <div className="workers-provider-primary-skill">
+        <strong>{skillName}</strong>
+        {primarySkill?.serviceName &&
+          primarySkill.categoryName &&
+          primarySkill.serviceName !== primarySkill.categoryName && (
+            <span>{primarySkill.categoryName}</span>
+          )}
       </div>
       <p className="workers-provider-location">
         <MapPin size={15} aria-hidden="true" />
-        {provider.generalLocation ||
-          provider.primaryLocation ||
-          "Location not supplied"}
+        {location}
       </p>
-      <p className="workers-provider-coverage">
-        Service coverage:{" "}
-        {(provider.serviceAreas || []).length
-          ? provider.serviceAreas.join(", ")
-          : "Not supplied"}
-      </p>
-      {provider.verificationStatus && (
-        <VerificationBadge status={provider.verificationStatus} compact />
+      {additionalAreas.length > 0 && (
+        <p className="workers-provider-coverage">
+          Also covers {additionalAreas.join(", ")}
+        </p>
       )}
+      <div className="workers-provider-card-details">
+        {experienceYears && (
+          <span>{experienceYears} yrs experience</span>
+        )}
+        {provider.availability && <span>{provider.availability}</span>}
+        {skills.length > 1 && <span>{skills.length} services</span>}
+        {provider.verificationStatus && (
+          <VerificationBadge status={provider.verificationStatus} compact />
+        )}
+      </div>
       <div className="workers-card-actions">
         <button
           className="workers-profile-link"

@@ -334,17 +334,68 @@ describe("SekayiWorkers initial shell", () => {
           categoryId: SERVICE_CATEGORIES[0].id,
           categoryName: SERVICE_CATEGORIES[0].name,
           serviceName: "Masonry",
+          experienceYears: 4,
         },
       ],
       generalLocation: "Harare",
       serviceAreas: ["Norton"],
-      verificationStatus: null,
+      experience: 4,
+      availability: "Weekdays",
+      verificationStatus: "identity-verified",
     };
     render(<ProviderCard provider={record} />);
     expect(screen.getByText("Fixture listing")).toBeTruthy();
     expect(screen.getByText("Masonry")).toBeTruthy();
-    expect(screen.getByText("Service coverage: Norton")).toBeTruthy();
+    expect(screen.getByText("Building & Construction")).toBeTruthy();
+    expect(screen.getByText("Also covers Norton")).toBeTruthy();
+    expect(screen.getByText("4 yrs experience")).toBeTruthy();
+    expect(screen.getByText("Weekdays")).toBeTruthy();
+    expect(screen.getByText("Identity Verified")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View profile" })).toBeTruthy();
     expect(screen.queryByText(/rating|reviews|price|jobs/i)).toBeNull();
+  });
+
+  it("does not show availability or verification claims when a provider has not supplied them", () => {
+    render(
+      <ProviderCard
+        provider={{
+          id: "sparse-fixture",
+          identity: { name: "Sparse fixture", image: null },
+          skills: [],
+          serviceAreas: [],
+          verificationStatus: null,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Skills not supplied")).toBeTruthy();
+    expect(screen.getByText("Location not supplied")).toBeTruthy();
+    expect(screen.queryByText(/available|verified|experience/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "View profile" })).toBeTruthy();
+  });
+
+  it("keeps provider profile and optional selection actions connected", async () => {
+    const user = userEvent.setup();
+    const provider = {
+      id: "action-fixture",
+      identity: { name: "Action fixture", image: null },
+      skills: [],
+      serviceAreas: [],
+    };
+    const onViewProfile = vi.fn();
+    const onToggleSelect = vi.fn();
+    render(
+      <ProviderCard
+        provider={provider}
+        onViewProfile={onViewProfile}
+        onToggleSelect={onToggleSelect}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "View profile" }));
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    expect(onViewProfile).toHaveBeenCalledWith(provider);
+    expect(onToggleSelect).toHaveBeenCalledWith(provider);
   });
 
   it("provides Market shortcuts and preserves the shared theme preference", async () => {
