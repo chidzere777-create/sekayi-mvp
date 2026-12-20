@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { getMarketHref } from "../../appRouting.js";
 import { SERVICE_CATEGORIES } from "./serviceCategories.js";
-import { PROVIDERS, PROFILE_PREVIEW } from "./providerData.js";
+import { PROVIDERS } from "./providerData.js";
 import { workersApi } from "./workersApi.js";
 import ProviderCard from "./ProviderCard.jsx";
 import ProviderProfile from "./ProviderProfile.jsx";
@@ -290,7 +290,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
     try {
       const currentProfile = await workersApi.getProvider(selected.id);
       if (requestId === profileRequestId.current) {
-        setProfile({ provider: currentProfile, preview: false });
+        setProfile({ provider: currentProfile });
       }
     } catch (error) {
       if (requestId === profileRequestId.current) {
@@ -301,13 +301,6 @@ export default function WorkersHome({ theme, onThemeChange }) {
     } finally {
       if (requestId === profileRequestId.current) setProfileLoading(false);
     }
-  }
-
-  function openProfilePreview() {
-    profileRequestId.current += 1;
-    setProfileError("");
-    setProfileLoading(false);
-    setProfile({ provider: PROFILE_PREVIEW, preview: true });
   }
 
   function navigateToTab(tab, customerSection = "account") {
@@ -656,10 +649,9 @@ export default function WorkersHome({ theme, onThemeChange }) {
         ) : profile ? (
           <ProviderProfile
             provider={profile.provider}
-            preview={profile.preview}
             onBack={closeProviderProfile}
             onRequestService={
-              profile.preview || !transactionsEnabled
+              !transactionsEnabled
                 ? undefined
                 : (selected) => {
                     setSelectedProviders([selected]);
@@ -815,8 +807,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
               </div>
 
               <p className="workers-directory-description">
-                Browse local skills and service coverage. Listings will appear
-                as providers join SekayiWorkers.
+                Find published providers by skill and service area.
               </p>
               {activeSearch && (
                 <p className="workers-active-filter" aria-live="polite">
@@ -930,9 +921,11 @@ export default function WorkersHome({ theme, onThemeChange }) {
                     <p>
                       {activeSearch
                         ? "Try a broader name, skill, category, or location."
-                        : location
-                          ? "Try another supported location or choose Any supported location."
-                          : "Listings will appear here as providers publish their profiles."}
+                        : selectedCategory
+                          ? "Try another category or service area, or clear filters."
+                          : location
+                            ? "Try another supported location or choose Any supported location."
+                            : "Listings will appear here as providers publish their profiles."}
                     </p>
                     <p>
                       Only published provider listings are shown; no sample
@@ -982,24 +975,6 @@ export default function WorkersHome({ theme, onThemeChange }) {
                   </button>
                 </nav>
               )}
-              <div className="workers-profile-preview-prompt">
-                <div>
-                  <p className="workers-section-kicker">Profile design</p>
-                  <h3>See what a provider profile can hold</h3>
-                  <p>
-                    Inspect a generic layout. No provider account or profile is
-                    represented.
-                  </p>
-                </div>
-                <button
-                  className="workers-profile-link"
-                  data-testid="button-preview-provider-profile"
-                  type="button"
-                  onClick={openProfilePreview}
-                >
-                  Preview profile layout
-                </button>
-              </div>
             </section>
           </>
         )}

@@ -23,12 +23,12 @@ function initials(name) {
 
 export default function ProviderProfile({
   provider,
-  preview = false,
   onBack,
   onRequestService,
 }) {
   const skills = Array.isArray(provider.skills) ? provider.skills : [];
-  const primaryLocation = provider.primaryLocation || provider.generalLocation;
+  const primaryLocation =
+    provider.primaryLocation || provider.generalLocation || "";
   const areas = Array.isArray(provider.serviceAreas)
     ? provider.serviceAreas
         .filter((area) => typeof area === "string" && area.trim())
@@ -38,14 +38,40 @@ export default function ProviderProfile({
     ? provider.deliveryModes
     : [];
   const qualifications = Array.isArray(provider.qualifications)
-    ? provider.qualifications
+    ? provider.qualifications.filter(
+        (item) => typeof item === "string" && item.trim(),
+      )
     : [];
   const publicContact = provider.publicContact || null;
   const whatsappNumber = publicContact?.whatsapp?.replace(/\D/g, "") || "";
+  const introduction =
+    typeof provider.introduction === "string" ? provider.introduction.trim() : "";
+  const businessInformation =
+    typeof provider.businessInformation === "string"
+      ? provider.businessInformation.trim()
+      : "";
+  const availability =
+    typeof provider.availability === "string" ? provider.availability.trim() : "";
+  const hasExperience =
+    Number.isFinite(provider.experience) && provider.experience >= 0;
+  const hasCoverage = Boolean(primaryLocation || areas.length || modes.length);
+  const hasProfessionalInformation = Boolean(
+    hasExperience ||
+      businessInformation ||
+      availability ||
+      qualifications.length,
+  );
   const isBusiness =
     provider.providerTypeCode === "business" ||
     /business/i.test(provider.providerType || "");
   const providerName = supplied(provider.identity?.name);
+  const providerType =
+    provider.providerType ||
+    (provider.providerTypeCode === "business"
+      ? "Business provider"
+      : provider.providerTypeCode === "individual"
+        ? "Independent provider"
+        : "");
 
   return (
     <section
@@ -61,11 +87,6 @@ export default function ProviderProfile({
         >
           <ArrowLeft size={16} aria-hidden="true" /> Back to directory
         </button>
-        {preview && (
-          <span className="workers-preview-label">
-            Generic profile layout preview
-          </span>
-        )}
       </div>
       <div className="workers-profile-hero">
         <div className="workers-profile-identity">
@@ -79,16 +100,9 @@ export default function ProviderProfile({
             )}
           </span>
           <div>
-            <p className="workers-profile-kicker">
-              {supplied(
-                provider.providerType ||
-                  (provider.providerTypeCode === "business"
-                    ? "Business provider"
-                    : provider.providerTypeCode === "individual"
-                      ? "Independent provider"
-                      : ""),
-              )}
-            </p>
+            {providerType && (
+              <p className="workers-profile-kicker">{providerType}</p>
+            )}
             <h2 id="workers-profile-title">
               {providerName}
             </h2>
@@ -100,10 +114,12 @@ export default function ProviderProfile({
                   {provider.businessName}
                 </p>
               )}
-            <p className="workers-profile-location">
-              <MapPin size={16} aria-hidden="true" />
-              {supplied(primaryLocation)}
-            </p>
+            {primaryLocation && (
+              <p className="workers-profile-location">
+                <MapPin size={16} aria-hidden="true" />
+                {primaryLocation}
+              </p>
+            )}
           </div>
         </div>
         {provider.verificationStatus && (
@@ -113,15 +129,24 @@ export default function ProviderProfile({
 
       <div className="workers-profile-grid">
         <div className="workers-profile-main-column">
-          <section className="workers-profile-section">
-            <p className="workers-profile-kicker">Introduction</p>
-            <h3>About this provider</h3>
-            <p>{supplied(provider.introduction)}</p>
-          </section>
-          <section className="workers-profile-section">
-            <p className="workers-profile-kicker">What they do</p>
-            <h3>Skills & services</h3>
-            {skills.length ? (
+          {introduction && (
+            <section className="workers-profile-section">
+              <p className="workers-profile-kicker">Introduction</p>
+              <h3>About this provider</h3>
+              <p>{introduction}</p>
+            </section>
+          )}
+          {provider.verificationStatus ? (
+            <VerificationBadge status={provider.verificationStatus} />
+          ) : (
+            <p className="workers-verification-empty" role="status">
+              No verification status supplied. No level is shown as earned.
+            </p>
+          )}
+          {skills.length > 0 && (
+            <section className="workers-profile-section">
+              <p className="workers-profile-kicker">What they do</p>
+              <h3>Skills & services</h3>
               <ul className="workers-profile-skills">
                 {skills.map((skill, index) => (
                   <li
@@ -145,67 +170,72 @@ export default function ProviderProfile({
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="workers-profile-not-supplied">
-                Skills and services not supplied.
-              </p>
-            )}
-          </section>
-          <section className="workers-profile-section">
-            <p className="workers-profile-kicker">Coverage</p>
-            <h3>Service areas</h3>
-            <dl className="workers-profile-facts">
-              <div>
-                <dt>Primary location</dt>
-                <dd>{supplied(primaryLocation)}</dd>
-              </div>
-              <div>
-                <dt>Additional areas</dt>
-                <dd>{areas.length ? areas.join(", ") : "Not supplied"}</dd>
-              </div>
-              <div>
-                <dt>Service delivery</dt>
-                <dd>{modes.length ? modes.join(", ") : "Not supplied"}</dd>
-              </div>
-            </dl>
-          </section>
+            </section>
+          )}
+          {hasProfessionalInformation && (
+            <section className="workers-profile-section workers-profile-information">
+              <p className="workers-profile-kicker">Professional information</p>
+              <h3>Experience & details</h3>
+              {hasExperience && (
+                <p>
+                  <BriefcaseBusiness size={16} aria-hidden="true" />{" "}
+                  {`${provider.experience} years’ experience`}
+                </p>
+              )}
+              {businessInformation && (
+                <p>
+                  <Building2 size={16} aria-hidden="true" />{" "}
+                  {businessInformation}
+                </p>
+              )}
+              {availability && (
+                <p>
+                  <Clock3 size={16} aria-hidden="true" /> {availability}
+                </p>
+              )}
+              {qualifications.length > 0 && (
+                <div className="workers-qualification-list">
+                  <strong>Qualifications and training · provider-supplied</strong>
+                  <p className="workers-provider-supplied-note">
+                    Supplied by this provider; not verified by Sekayi.
+                  </p>
+                  <ul>
+                    {qualifications.map((item, index) => (
+                      <li key={`${item}-${index}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+          {hasCoverage && (
+            <section className="workers-profile-section">
+              <p className="workers-profile-kicker">Coverage</p>
+              <h3>Service areas</h3>
+              <dl className="workers-profile-facts">
+                {primaryLocation && (
+                  <div>
+                    <dt>Primary location</dt>
+                    <dd>{primaryLocation}</dd>
+                  </div>
+                )}
+                {areas.length > 0 && (
+                  <div>
+                    <dt>Additional areas</dt>
+                    <dd>{areas.join(", ")}</dd>
+                  </div>
+                )}
+                {modes.length > 0 && (
+                  <div>
+                    <dt>Service delivery</dt>
+                    <dd>{modes.join(", ")}</dd>
+                  </div>
+                )}
+              </dl>
+            </section>
+          )}
         </div>
         <aside className="workers-profile-side-column">
-          <section className="workers-profile-section workers-profile-information">
-            <p className="workers-profile-kicker">Professional information</p>
-            <h3>Experience & details</h3>
-            <p>
-              <BriefcaseBusiness size={16} aria-hidden="true" />{" "}
-              {Number.isFinite(provider.experience) &&
-              provider.experience >= 0
-                ? `${provider.experience} years’ experience`
-                : "Experience not supplied"}
-            </p>
-            <p>
-              <Building2 size={16} aria-hidden="true" />{" "}
-              {supplied(provider.businessInformation)}
-            </p>
-            <p>
-              <Clock3 size={16} aria-hidden="true" />{" "}
-              {supplied(provider.availability)}
-            </p>
-            <div className="workers-qualification-list">
-              <strong>Qualifications and training · provider-supplied</strong>
-              <p className="workers-provider-supplied-note">
-                Supplied by this provider; not verified by Sekayi.
-              </p>
-              {qualifications.length ? (
-                <ul>
-                  {qualifications.map((item, index) => (
-                    <li key={`${item}-${index}`}>{item}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p>Not supplied</p>
-              )}
-            </div>
-          </section>
-          <VerificationBadge status={provider.verificationStatus} />
           <section className="workers-profile-actions">
             <p className="workers-profile-kicker">Direct contact</p>
             <h3>Contact provider</h3>
@@ -239,7 +269,7 @@ export default function ProviderProfile({
             ) : (
               <p>No direct contact details are available for this provider.</p>
             )}
-            {onRequestService && !preview ? (
+            {onRequestService ? (
               <>
                 <p>
                   You can also send a service request through Sekayi. Your exact

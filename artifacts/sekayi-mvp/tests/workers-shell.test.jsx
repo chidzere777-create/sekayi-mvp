@@ -328,8 +328,8 @@ describe("SekayiWorkers initial shell", () => {
       ),
     ).toBe(true);
     expect(
-      screen.getByRole("button", { name: /Preview profile layout/ }),
-    ).toBeTruthy();
+      screen.queryByRole("button", { name: /Preview profile layout/ }),
+    ).toBeNull();
   });
 
   it("filters providers by the selected category while keeping the approved category list intact", async () => {
@@ -373,35 +373,15 @@ describe("SekayiWorkers initial shell", () => {
     );
   });
 
-  it("opens a generic profile layout without representing a provider account", async () => {
-    const user = userEvent.setup();
+  it("keeps discovery focused on the actual provider directory", () => {
     render(<WorkersApp />);
-    await user.click(
-      screen.getByRole("button", { name: "Preview profile layout" }),
-    );
-    expect(screen.getByText("Generic profile layout preview")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Not supplied" })).toBeTruthy();
-    expect(screen.getByText("Skills and services not supplied.")).toBeTruthy();
-    expect(screen.getByText(/No verification status supplied/)).toBeTruthy();
-    expect(
-      screen.getByText(
-        /No direct contact details are available for this provider/,
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: /Request a Service/ }).disabled,
-    ).toBe(true);
-    expect(
-      screen.getByRole("button", { name: /Request a Quotation/ }).disabled,
-    ).toBe(true);
-    expect(screen.queryByRole("link", { name: /Message on WhatsApp/ })).toBeNull();
-    expect(screen.getByText("Experience not supplied")).toBeTruthy();
-    expect(screen.getByText(/Qualifications and training · provider-supplied/)).toBeTruthy();
-    expect(screen.getAllByText("Not supplied").length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("button", { name: /Back to directory/ }));
     expect(
       screen.getByRole("heading", { name: "Service providers" }),
     ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Preview profile layout" }),
+    ).toBeNull();
+    expect(screen.queryByText("See what a provider profile can hold")).toBeNull();
   });
 
   it("matches multiple skills across categories and location areas", () => {
@@ -539,6 +519,7 @@ describe("SekayiWorkers initial shell", () => {
     const record = {
       ...PROFILE_PREVIEW,
       identity: { name: "Contact-free fixture", image: null },
+      providerType: "",
       generalLocation: "",
       primaryLocation: "",
       introduction: "",
@@ -555,10 +536,15 @@ describe("SekayiWorkers initial shell", () => {
     expect(
       screen.getByText("No direct contact details are available for this provider."),
     ).toBeTruthy();
-    expect(screen.getAllByText("Not supplied").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "About this provider" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Skills & services" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Service areas" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Experience & details" })).toBeNull();
+    expect(document.querySelector(".workers-qualification-list")).toBeNull();
+    expect(document.querySelector(".workers-verification-panel")).toBeNull();
     expect(
-      document.querySelector(".workers-qualification-list").textContent,
-    ).toContain("Not supplied");
+      screen.getByText("No verification status supplied. No level is shown as earned."),
+    ).toBeTruthy();
     expect(screen.queryByTestId("link-provider-phone")).toBeNull();
     expect(screen.queryByTestId("link-provider-whatsapp")).toBeNull();
     expect(
@@ -569,6 +555,7 @@ describe("SekayiWorkers initial shell", () => {
   it("uses a supplied photo and does not claim an absent verification level", () => {
     const record = {
       ...PROFILE_PREVIEW,
+      providerType: "",
       identity: { name: "Photo fixture", image: "/fixture-provider.jpg" },
       verificationStatus: null,
     };
@@ -658,6 +645,61 @@ describe("SekayiWorkers initial shell", () => {
     await user.click(screen.getByRole("button", { name: "Select" }));
     expect(onViewProfile).toHaveBeenCalledWith(provider);
     expect(onToggleSelect).toHaveBeenCalledWith(provider);
+  });
+
+  it("opens the current public provider profile without exposing private contact fields", async () => {
+    const user = userEvent.setup();
+    vi.mocked(workersApi.listProviders).mockResolvedValue({
+      total: 1,
+      items: [
+        {
+          id: "public-provider",
+          identity: { name: "Published plumber", image: null },
+          skills: [
+            {
+              categoryId: SERVICE_CATEGORIES[2].id,
+              categoryName: SERVICE_CATEGORIES[2].name,
+              serviceName: "Pipe installation",
+            },
+          ],
+          generalLocation: "Harare",
+          serviceAreas: ["Mbare"],
+          verificationStatus: "registered",
+        },
+      ],
+    });
+    const getProvider = vi.spyOn(workersApi, "getProvider").mockResolvedValue({
+      id: "public-provider",
+      identity: { name: "Published plumber", image: null },
+      providerType: "Individual professional",
+      introduction: "Water repairs and pipe installation.",
+      generalLocation: "Harare",
+      skills: [
+        {
+          categoryId: SERVICE_CATEGORIES[2].id,
+          categoryName: SERVICE_CATEGORIES[2].name,
+          serviceName: "Pipe installation",
+        },
+      ],
+      serviceAreas: ["Mbare"],
+      verificationStatus: "registered",
+      publicContact: null,
+      privatePhone: "+263771111111",
+    });
+    render(<WorkersApp />);
+
+    await user.click(await screen.findByRole("button", { name: "View profile" }));
+    expect(getProvider).toHaveBeenCalledOnce();
+    expect(getProvider).toHaveBeenCalledWith("public-provider");
+    expect(
+      await screen.findByRole("heading", { name: "Published plumber" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Pipe installation")).toBeTruthy();
+    expect(screen.getByText("Mbare")).toBeTruthy();
+    expect(screen.queryByText("+263771111111")).toBeNull();
+    expect(
+      screen.getByText("No direct contact details are available for this provider."),
+    ).toBeTruthy();
   });
 
   it("provides Market shortcuts and preserves the shared theme preference", async () => {
@@ -924,7 +966,17 @@ describe("SekayiWorkers initial shell", () => {
       }));
     const replaceMyServiceAreas = vi
       .spyOn(workersApi, "replaceMyServiceAreas")
-      .mockResolvedValue({ serviceAreas: [], serviceAreaDetails: [] });
+      .mockResolvedValue({
+        serviceAreas: ["Harare", "Chitungwiza"],
+        serviceAreaDetails: [
+          { slug: "harare", name: "Harare", coverageType: "primary" },
+          {
+            slug: "chitungwiza",
+            name: "Chitungwiza",
+            coverageType: "serves",
+          },
+        ],
+      });
 
     render(
       <ProviderDashboard
@@ -932,6 +984,7 @@ describe("SekayiWorkers initial shell", () => {
         locations={[
           { id: 3, slug: "harare", name: "Harare", locationType: "city" },
           { id: 4, slug: "chitungwiza", name: "Chitungwiza", locationType: "city" },
+          { id: 5, parentId: 3, slug: "mbare", name: "Mbare", locationType: "suburb" },
         ]}
         onAccountReady={vi.fn()}
         onGoToCustomerTab={vi.fn()}
@@ -949,6 +1002,8 @@ describe("SekayiWorkers initial shell", () => {
       screen.getByLabelText(/I agree to show the public phone and WhatsApp details/i)
         .checked,
     ).toBe(false);
+    expect(screen.getByRole("option", { name: "Mbare, Harare" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Mbare, Harare" })).toBeTruthy();
 
     const categorySelect = screen.getByLabelText("Skill category");
     await user.selectOptions(categorySelect, SERVICE_CATEGORIES[1].id);
@@ -1000,6 +1055,71 @@ describe("SekayiWorkers initial shell", () => {
     });
     expect(screen.queryByTestId("provider-save-feedback-skills")).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Chitungwiza" }).checked).toBe(true);
+  });
+
+  it("keeps coverage selections when the server response omits a selected area", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "coverage-response-provider",
+      providerTypeCode: "individual",
+      identity: { name: "Coverage Provider" },
+      introduction: "",
+      availability: "",
+      generalLocationId: 3,
+      generalLocationSlug: "harare",
+      privatePhone: "",
+      privateEmail: "",
+      publicPhone: "",
+      publicWhatsApp: "",
+      publicContactOptIn: false,
+      status: "draft",
+      skills: [],
+      qualifications: [],
+      deliveryModes: [],
+      serviceAreaDetails: [
+        { slug: "harare", name: "Harare", coverageType: "primary" },
+      ],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const saveAreas = vi
+      .spyOn(workersApi, "replaceMyServiceAreas")
+      .mockResolvedValue({
+        serviceAreas: ["Harare"],
+        serviceAreaDetails: [
+          { slug: "harare", name: "Harare", coverageType: "primary" },
+        ],
+      });
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-coverage-response" }}
+        locations={[
+          { id: 3, slug: "harare", name: "Harare", locationType: "city" },
+          { id: 5, parentId: 3, slug: "mbare", name: "Mbare", locationType: "suburb" },
+        ]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Public display name/i).value).toBe(
+        "Coverage Provider",
+      );
+    });
+    await user.click(screen.getByRole("checkbox", { name: "Mbare, Harare" }));
+    await user.click(screen.getByRole("button", { name: "Save coverage areas" }));
+
+    expect(
+      await screen.findByText(/server did not confirm the selected service areas/i),
+    ).toBeTruthy();
+    expect(saveAreas).toHaveBeenCalledWith([
+      { locationSlug: "harare", coverageType: "primary" },
+      { locationSlug: "mbare", coverageType: "serves" },
+    ]);
+    expect(screen.getByRole("checkbox", { name: "Mbare, Harare" }).checked).toBe(
+      true,
+    );
+    expect(screen.queryByTestId("provider-save-feedback-areas")).toBeNull();
   });
 
   it("does not report a skills save when the server omits submitted skills", async () => {
@@ -1434,7 +1554,17 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByRole("button", { name: "Saving service areas…" }).disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "Saving service areas…" }));
     expect(saveAreas).toHaveBeenCalledOnce();
-    resolveAreas({ serviceAreas: [] });
+    resolveAreas({
+      serviceAreas: ["Harare", "Chitungwiza"],
+      serviceAreaDetails: [
+        { slug: "harare", name: "Harare", coverageType: "primary" },
+        {
+          slug: "chitungwiza",
+          name: "Chitungwiza",
+          coverageType: "serves",
+        },
+      ],
+    });
     await screen.findByTestId("provider-save-feedback-areas");
   });
 

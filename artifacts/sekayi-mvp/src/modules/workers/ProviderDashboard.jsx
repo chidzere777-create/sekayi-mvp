@@ -83,6 +83,27 @@ function stringListMatches(expected, returned) {
   );
 }
 
+function serviceAreaListMatches(expected, returned) {
+  if (!Array.isArray(returned) || returned.length !== expected.length) {
+    return false;
+  }
+  const returnedBySlug = new Map(
+    returned.map((area) => [area?.slug, area?.coverageType]),
+  );
+  return expected.every(
+    (area) => returnedBySlug.get(area.locationSlug) === area.coverageType,
+  );
+}
+
+function locationLabel(location, locations) {
+  const parent = location.parentId
+    ? locations.find((item) => item.id === location.parentId)
+    : null;
+  return location.locationType === "suburb" && parent
+    ? `${location.name}, ${parent.name}`
+    : location.name;
+}
+
 export default function ProviderDashboard({
   account,
   locations,
@@ -405,12 +426,16 @@ export default function ProviderDashboard({
   async function handleSaveAreas() {
     if (!beginSave("areas")) return;
     try {
-      await workersApi.replaceMyServiceAreas(
-        selectedAreaSlugs.map((slug, idx) => ({
-          locationSlug: slug,
-          coverageType: idx === 0 ? "primary" : "serves",
-        })),
-      );
+      const expectedAreas = selectedAreaSlugs.map((slug, idx) => ({
+        locationSlug: slug,
+        coverageType: idx === 0 ? "primary" : "serves",
+      }));
+      const saved = await workersApi.replaceMyServiceAreas(expectedAreas);
+      if (!serviceAreaListMatches(expectedAreas, saved?.serviceAreaDetails)) {
+        throw new Error(
+          "The server did not confirm the selected service areas. Your selections are still here; refresh and try again.",
+        );
+      }
       showSaveConfirmation("areas", "Service coverage areas saved successfully.");
     } catch (err) {
       setSaveErrors((current) => ({
@@ -571,7 +596,7 @@ export default function ProviderDashboard({
                 {selectableLocations.length ? (
                   selectableLocations.map((loc) => (
                     <option key={loc.slug} value={loc.slug}>
-                      {loc.name}
+                      {locationLabel(loc, locations)}
                     </option>
                   ))
                 ) : (
@@ -773,6 +798,9 @@ export default function ProviderDashboard({
           <>
             <div className="workers-subpanel workers-form-stack">
               <h3>Skills & categories</h3>
+              <p className="workers-directory-description">
+                Add your services and experience so customers can understand your work.
+              </p>
               {saveErrors.skills && <p className="workers-error-banner" role="alert">{saveErrors.skills}</p>}
               {saveConfirmation?.section === "skills" && (
                 <p className="workers-success-banner" role="status" data-testid="provider-save-feedback-skills">
@@ -866,6 +894,9 @@ export default function ProviderDashboard({
 
             <div className="workers-subpanel workers-form-stack">
               <h3>Service coverage areas</h3>
+              <p className="workers-directory-description">
+                Your first selected location is primary; the others are additional service areas.
+              </p>
               {saveErrors.areas && <p className="workers-error-banner" role="alert">{saveErrors.areas}</p>}
               {saveConfirmation?.section === "areas" && (
                 <p className="workers-success-banner" role="status" data-testid="provider-save-feedback-areas">
@@ -886,7 +917,7 @@ export default function ProviderDashboard({
                           )
                         }
                       />
-                      <span>{loc.name}</span>
+                      <span>{locationLabel(loc, locations)}</span>
                     </label>
                   );
                 })}
