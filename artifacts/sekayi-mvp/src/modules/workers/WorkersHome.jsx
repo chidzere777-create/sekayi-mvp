@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Armchair,
@@ -6,6 +6,7 @@ import {
   Hammer,
   Laptop,
   MapPin,
+  Menu,
   Moon,
   Paintbrush,
   Scissors,
@@ -29,6 +30,7 @@ import ProviderCard from "./ProviderCard.jsx";
 import ProviderProfile from "./ProviderProfile.jsx";
 import WorkersAccountBar from "./WorkersAccountBar.jsx";
 import CustomerDashboard from "./CustomerDashboard.jsx";
+import WorkersDrawer from "./WorkersDrawer.jsx";
 import ProviderDashboard from "./ProviderDashboard.jsx";
 import SekayiJobs from "./SekayiJobs.jsx";
 import ServiceRequestModal from "./ServiceRequestModal.jsx";
@@ -55,6 +57,9 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
   const marketHref = getMarketHref(basePath);
   const [activeTab, setActiveTab] = useState("discover");
+  const [activeCustomerSection, setActiveCustomerSection] = useState("account");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerTriggerRef = useRef(null);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -70,6 +75,11 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [selectedProviders, setSelectedProviders] = useState([]);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
+
+  function closeWorkersDrawer() {
+    setDrawerOpen(false);
+    drawerTriggerRef.current?.focus();
+  }
 
   // Load initial account session and Zimbabwe location hierarchy if backend is available
   useEffect(() => {
@@ -112,6 +122,19 @@ export default function WorkersHome({ theme, onThemeChange }) {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    function handleDrawerKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeWorkersDrawer();
+      }
+    }
+    window.addEventListener("keydown", handleDrawerKeyDown);
+    return () => window.removeEventListener("keydown", handleDrawerKeyDown);
+  }, [drawerOpen]);
 
   // Query live published providers when filters change
   useEffect(() => {
@@ -201,6 +224,18 @@ export default function WorkersHome({ theme, onThemeChange }) {
         <div className="workers-header-actions">
           <button
             type="button"
+            ref={drawerTriggerRef}
+            className="workers-icon-button"
+            aria-label={drawerOpen ? "Close menu" : "Open menu"}
+            aria-expanded={drawerOpen}
+            aria-controls="workers-side-drawer"
+            data-testid="button-open-workers-drawer"
+            onClick={() => setDrawerOpen((open) => !open)}
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             className="workers-icon-button"
             aria-label={
               theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
@@ -234,6 +269,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
           activeTab={activeTab}
           onTabChange={(nextTab) => {
             setActiveTab(nextTab);
+            if (nextTab === "customer") setActiveCustomerSection("account");
             setProfile(null);
           }}
           account={account}
@@ -253,6 +289,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
             onAccountReady={handleAccountReady}
             onAccountCleared={handleAccountCleared}
             transactionsEnabled={transactionsEnabled}
+            activeSection={activeCustomerSection}
             onNotificationsChanged={(notes) =>
               setUnreadCount(notes.filter((n) => !n.readAt).length)
             }
@@ -265,7 +302,10 @@ export default function WorkersHome({ theme, onThemeChange }) {
             latestRecoveryCode={latestRecoveryCode}
             onRecoveryCode={handleRecoveryCode}
             onAccountReady={handleAccountReady}
-            onGoToCustomerTab={() => setActiveTab("customer")}
+            onGoToCustomerTab={() => {
+              setActiveTab("customer");
+              setActiveCustomerSection("account");
+            }}
           />
         ) : profile ? (
           <ProviderProfile
@@ -584,6 +624,24 @@ export default function WorkersHome({ theme, onThemeChange }) {
         )}
       </main>
 
+      <WorkersDrawer
+        open={drawerOpen}
+        onClose={closeWorkersDrawer}
+        activeTab={activeTab}
+        activeSection={activeTab === "customer" ? activeCustomerSection : activeTab}
+        account={account}
+        transactionsEnabled={transactionsEnabled}
+        theme={theme}
+        onThemeChange={onThemeChange}
+        onNavigate={(tab, section) => {
+          setActiveTab(tab);
+          setActiveCustomerSection(section);
+          setProfile(null);
+          setDrawerOpen(false);
+          drawerTriggerRef.current?.focus();
+        }}
+      />
+
       {transactionsEnabled && requestModalOpen && selectedProviders.length > 0 && (
         <ServiceRequestModal
           selectedProviders={selectedProviders}
@@ -595,6 +653,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
             setRequestModalOpen(false);
             setSelectedProviders([]);
             setActiveTab("customer");
+            setActiveCustomerSection("requests");
           }}
           onClose={() => setRequestModalOpen(false)}
         />

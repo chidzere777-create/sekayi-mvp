@@ -29,6 +29,7 @@ export default function CustomerDashboard({
   onAccountCleared,
   onNotificationsChanged,
   transactionsEnabled = false,
+  activeSection = "account",
 }) {
   const [recoveryInput, setRecoveryInput] = useState("");
   const [requests, setRequests] = useState([]);
@@ -75,6 +76,13 @@ export default function CustomerDashboard({
   useEffect(() => {
     loadCustomerData();
   }, [account?.publicId, transactionsEnabled]);
+
+  useEffect(() => {
+    if (!account || !["requests", "bookings", "notifications"].includes(activeSection)) return;
+    document
+      .querySelector(`[data-customer-section="${activeSection}"]`)
+      ?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [account?.publicId, activeSection, transactionsEnabled]);
 
   async function handleCreateAccount() {
     setError("");
@@ -300,7 +308,7 @@ export default function CustomerDashboard({
             </p>
           )}
           {transactionsEnabled && <>
-          <div className="workers-subpanel">
+          <div className={`workers-subpanel${activeSection === "requests" ? " is-drawer-destination" : ""}`} data-customer-section="requests">
             <h3>Service requests ({requests.length})</h3>
             {!requests.length ? (
               <p className="workers-directory-description">
@@ -352,7 +360,7 @@ export default function CustomerDashboard({
             )}
           </div>
 
-          <div className="workers-subpanel">
+          <div className={`workers-subpanel${activeSection === "bookings" ? " is-drawer-destination" : ""}`} data-customer-section="bookings">
             <h3>My bookings ({bookings.length})</h3>
             {!bookings.length ? (
               <p className="workers-directory-description">
@@ -584,33 +592,39 @@ export default function CustomerDashboard({
             )}
           </div>
 
-          <div className="workers-subpanel">
-            <h3>Notifications ({notifications.length})</h3>
-            {!notifications.length ? (
-              <p className="workers-directory-description">No notifications yet.</p>
-            ) : (
-              <ul className="workers-record-list">
-                {notifications.map((note) => (
-                  <li key={note.id} className="workers-record-card">
-                    <div className="workers-record-header">
-                      <strong>{note.title}</strong>
-                      {!note.readAt && (
-                        <button
-                          type="button"
-                          className="workers-reset-button"
-                          onClick={() => handleMarkRead(note.id)}
-                        >
-                          Mark read
-                        </button>
-                      )}
-                    </div>
-                    <p>{note.message}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
           </>}
+          {account && (
+            <div
+              className={`workers-subpanel${activeSection === "notifications" ? " is-drawer-destination" : ""}`}
+              data-customer-section="notifications"
+              data-testid="workers-notifications-section"
+            >
+              <h3>Notifications ({notifications.length})</h3>
+              {!notifications.length ? (
+                <p className="workers-directory-description">No notifications yet.</p>
+              ) : (
+                <ul className="workers-record-list">
+                  {notifications.map((note) => (
+                    <li key={note.id} className="workers-record-card">
+                      <div className="workers-record-header">
+                        <strong>{note.title}</strong>
+                        {!note.readAt && (
+                          <button
+                            type="button"
+                            className="workers-reset-button"
+                            onClick={() => handleMarkRead(note.id)}
+                          >
+                            Mark read
+                          </button>
+                        )}
+                      </div>
+                      <p>{note.message}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>

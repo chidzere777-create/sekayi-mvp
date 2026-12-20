@@ -1290,6 +1290,180 @@
   font-weight: 600;
 }
 
+.workers-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(35 27 20 / 48%);
+  animation: workers-drawer-backdrop-in 180ms ease both;
+}
+
+.workers-drawer-overlay[data-closing="true"] {
+  animation: workers-drawer-backdrop-out 180ms ease both;
+}
+
+.workers-drawer {
+  display: flex;
+  width: min(360px, 88vw);
+  height: 100%;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding: max(20px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+  border-left: 1px solid color-mix(in srgb, var(--workers-primary) 30%, var(--border));
+  background: var(--surface);
+  box-shadow: -18px 0 48px rgb(35 27 20 / 18%);
+  animation: workers-drawer-enter 240ms cubic-bezier(.22, .68, 0, 1) both;
+}
+
+.workers-drawer[data-closing="true"] {
+  animation: workers-drawer-exit 190ms cubic-bezier(.4, 0, .8, .3) both;
+}
+
+.workers-drawer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 4px 2px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.workers-drawer-kicker {
+  color: var(--workers-deep);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.workers-drawer-heading h2 {
+  margin-top: 3px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.workers-drawer-nav,
+.workers-drawer-footer {
+  display: grid;
+  gap: 5px;
+}
+
+.workers-drawer-footer {
+  margin-top: auto;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+}
+
+.workers-drawer-item {
+  position: relative;
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.workers-drawer-item > svg {
+  flex: none;
+  color: var(--workers-deep);
+}
+
+.workers-drawer-item:hover {
+  transform: translateX(-2px);
+  border-color: color-mix(in srgb, var(--workers-primary) 24%, var(--border));
+  background: color-mix(in srgb, var(--workers-soft) 54%, var(--surface));
+}
+
+.workers-drawer-item.is-active {
+  border-color: color-mix(in srgb, var(--workers-primary) 42%, var(--border));
+  background: var(--workers-soft);
+  color: var(--workers-deep);
+  font-weight: 800;
+}
+
+.workers-drawer-active-mark {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--workers-primary);
+}
+
+.workers-drawer-theme-state {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.workers-drawer a:focus-visible,
+.workers-drawer button:focus-visible {
+  outline: 2px solid var(--workers-primary);
+  outline-offset: 2px;
+}
+
+.workers-subpanel.is-drawer-destination {
+  border-color: color-mix(in srgb, var(--workers-primary) 55%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--workers-primary) 12%, transparent);
+}
+
+@keyframes workers-drawer-enter {
+  from { opacity: .6; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes workers-drawer-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes workers-drawer-exit {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: .65; transform: translateX(28px); }
+}
+
+@keyframes workers-drawer-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (max-width: 420px) {
+  .workers-drawer {
+    width: min(360px, 92vw);
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workers-drawer-overlay,
+  .workers-drawer,
+  .workers-drawer-item {
+    animation: none;
+    transition: none;
+  }
+
+  .workers-drawer-item:hover {
+    transform: none;
+  }
+}
+
 .workers-card-actions {
   display: flex;
   align-items: center;
