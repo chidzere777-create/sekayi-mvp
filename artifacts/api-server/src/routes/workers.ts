@@ -1794,8 +1794,6 @@ router.post(
           .select({
             recipientId: workersRequestRecipients.id,
             requestId: workersServiceRequests.id,
-            requestStatus: workersServiceRequests.status,
-            recipientStatus: workersRequestRecipients.status,
             requestTitle: workersServiceRequests.title,
             customerAccountId: workersServiceRequests.customerAccountId,
           })
@@ -1815,10 +1813,34 @@ router.post(
         if (!target) {
           throw new WorkersHttpError(404, "Service request not found.");
         }
-        if (target.requestStatus !== "open" && target.requestStatus !== "quoted") {
+
+        // Quote acceptance, provider decline, and quote submission serialize on this row.
+        const lockedResult = await tx.execute(
+          sql`SELECT status FROM workers_service_requests WHERE id = ${target.requestId} FOR UPDATE`,
+        );
+        const lockedRequest = lockedResult.rows[0] as { status: string } | undefined;
+        if (!lockedRequest) {
+          throw new WorkersHttpError(404, "Service request not found.");
+        }
+        if (lockedRequest.status !== "open" && lockedRequest.status !== "quoted") {
           throw new WorkersHttpError(409, "This service request is no longer accepting quotations.");
         }
-        if (target.recipientStatus === "declined" || target.recipientStatus === "withdrawn") {
+
+        const [recipient] = await tx
+          .select({ status: workersRequestRecipients.status })
+          .from(workersRequestRecipients)
+          .where(
+            and(
+              eq(workersRequestRecipients.id, target.recipientId),
+              eq(workersRequestRecipients.requestId, target.requestId),
+              eq(workersRequestRecipients.providerId, provider.id),
+            ),
+          )
+          .limit(1);
+        if (!recipient) {
+          throw new WorkersHttpError(404, "Service request not found.");
+        }
+        if (recipient.status === "declined" || recipient.status === "withdrawn") {
           throw new WorkersHttpError(409, "This provider is no longer eligible to quote on this request.");
         }
 
@@ -1870,7 +1892,7 @@ router.post(
           .set({ status: "quoted", respondedAt: new Date() })
           .where(eq(workersRequestRecipients.id, target.recipientId));
 
-        if (target.requestStatus === "open") {
+        if (lockedRequest.status === "open") {
           await tx
             .update(workersServiceRequests)
             .set({ status: "quoted", updatedAt: new Date() })
@@ -2228,8 +2250,19 @@ router.patch(
             completedAt: nextStatus === "completed" ? new Date() : undefined,
             updatedAt: new Date(),
           })
-          .where(eq(workersBookings.id, booking.id))
+          .where(
+            and(
+              eq(workersBookings.id, booking.id),
+              eq(workersBookings.status, booking.status),
+            ),
+          )
           .returning();
+        if (!row) {
+          throw new WorkersHttpError(
+            409,
+            "The booking status changed while this update was being processed. Refresh and try again.",
+          );
+        }
 
         await tx.insert(workersNotifications).values({
           accountId: booking.providerOwnerAccountId,
@@ -2305,8 +2338,19 @@ router.patch(
             completedAt: nextStatus === "completed" ? new Date() : undefined,
             updatedAt: new Date(),
           })
-          .where(eq(workersBookings.id, booking.id))
+          .where(
+            and(
+              eq(workersBookings.id, booking.id),
+              eq(workersBookings.status, booking.status),
+            ),
+          )
           .returning();
+        if (!row) {
+          throw new WorkersHttpError(
+            409,
+            "The booking status changed while this update was being processed. Refresh and try again.",
+          );
+        }
 
         await tx.insert(workersNotifications).values({
           accountId: booking.customerAccountId,

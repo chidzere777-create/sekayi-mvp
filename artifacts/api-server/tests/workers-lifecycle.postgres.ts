@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "@workspace/db/schema";
 import { pool } from "@workspace/db";
@@ -31,6 +31,7 @@ import workersDisputesRouter from "../src/routes/workersDisputes";
 
 const postgresEnabled = process.env.MARKETPLACE_POSTGRES_TESTS === "1";
 const originalTransactionsEnabled = process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED;
+const originalRateLimitSecret = process.env.WORKERS_RATE_LIMIT_HMAC_SECRET;
 const testDb = drizzle(pool, { schema });
 const fixtures: Array<{
   accountIds: number[];
@@ -235,6 +236,14 @@ function postJson(path: string, token: string, body: unknown) {
   });
 }
 
+function patchJson(path: string, token: string, body: unknown) {
+  return expressRequest(app, "PATCH", path, body, {
+    host: "localhost",
+    origin: "http://localhost",
+    cookie: `sekayi_account_session=${token}`,
+  });
+}
+
 function get(path: string, token: string) {
   return expressRequest(app, "GET", path, {}, {
     host: "localhost",
@@ -263,6 +272,7 @@ beforeAll(async () => {
   if (!postgresEnabled) return;
   database.db = testDb;
   process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+  process.env.WORKERS_RATE_LIMIT_HMAC_SECRET ||= "workers-rate-limit-test-secret-32-bytes-minimum";
   const server = (await pool.query(
     `SELECT current_database() AS database, inet_server_addr()::text AS host,
             inet_server_port() AS port`,
@@ -286,6 +296,11 @@ afterAll(async () => {
       delete process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED;
     } else {
       process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = originalTransactionsEnabled;
+    }
+    if (originalRateLimitSecret === undefined) {
+      delete process.env.WORKERS_RATE_LIMIT_HMAC_SECRET;
+    } else {
+      process.env.WORKERS_RATE_LIMIT_HMAC_SECRET = originalRateLimitSecret;
     }
     await pool.end();
   }
@@ -351,6 +366,215 @@ describe.skipIf(!postgresEnabled)("SekayiWorkers quote lifecycle on PostgreSQL",
       expect(quote.status).toBe("withdrawn");
       expect(recipient.status).toBe("declined");
     }
+  });
+
+  it("serializes a provider quote submission against acceptance", async () => {
+    const fixture = await createFixture(2);
+    const quoteLimitScope = "workers-quote-create";
+    const previousLimitRows = await testDb
+      .select({ keyHash: schema.workersRateLimitBuckets.keyHash })
+      .from(schema.workersRateLimitBuckets)
+      .where(eq(schema.workersRateLimitBuckets.scope, quoteLimitScope));
+    const previousLimitKeys = new Set(previousLimitRows.map((row) => row.keyHash));
+
+    try {
+      const [submission, acceptance] = await Promise.all([
+        postJson(
+          `/workers/me/provider/requests/${fixture.requestPublicId}/quotes`,
+          fixture.providers[1],
+          { summary: "Additional solar repair quote", amount: 120 },
+        ),
+        post(
+          `/workers/service-requests/${fixture.requestPublicId}/quotes/${fixture.quotePublicIds[0]}/accept`,
+          fixture.customerToken,
+        ),
+      ]);
+
+      expect(acceptance.status).toBe(201);
+      expect([201, 409]).toContain(submission.status);
+
+      const [request] = await testDb
+        .select({ status: schema.workersServiceRequests.status })
+        .from(schema.workersServiceRequests)
+        .where(eq(schema.workersServiceRequests.id, fixture.requestId));
+      const bookings = await testDb
+        .select()
+        .from(schema.workersBookings)
+        .where(eq(schema.workersBookings.requestId, fixture.requestId));
+      const quoteStatuses = await testDb
+        .select({ status: schema.workersQuotes.status })
+        .from(schema.workersQuotes)
+        .where(inArray(schema.workersQuotes.recipientId, fixture.recipientIds));
+
+      expect(request.status).toBe("booked");
+      expect(bookings).toHaveLength(1);
+      expect(quoteStatuses.map((quote) => quote.status)).not.toContain("sent");
+    } finally {
+      const currentLimitRows = await testDb
+        .select({ keyHash: schema.workersRateLimitBuckets.keyHash })
+        .from(schema.workersRateLimitBuckets)
+        .where(eq(schema.workersRateLimitBuckets.scope, quoteLimitScope));
+      const createdKeys = currentLimitRows
+        .map((row) => row.keyHash)
+        .filter((keyHash) => !previousLimitKeys.has(keyHash));
+      if (createdKeys.length) {
+        await testDb
+          .delete(schema.workersRateLimitBuckets)
+          .where(
+            and(
+              eq(schema.workersRateLimitBuckets.scope, quoteLimitScope),
+              inArray(schema.workersRateLimitBuckets.keyHash, createdKeys),
+            ),
+          );
+      }
+    }
+  });
+});
+
+describe.skipIf(!postgresEnabled)("SekayiWorkers booking status lifecycle on PostgreSQL", () => {
+  it("allows valid customer and provider transitions with atomic notifications", async () => {
+    const fixture = await createBookingFixture();
+    const providerStart = await patchJson(
+      `/workers/me/provider/bookings/${fixture.bookingPublicId}/status`,
+      fixture.providers[0],
+      { status: "in_progress" },
+    );
+    expect(providerStart.status).toBe(200);
+    expect(providerStart.body.status).toBe("in_progress");
+
+    const customerComplete = await patchJson(
+      `/workers/me/bookings/${fixture.bookingPublicId}/status`,
+      fixture.customerToken,
+      { status: "completed" },
+    );
+    expect(customerComplete.status).toBe(200);
+    expect(customerComplete.body.status).toBe("completed");
+
+    const [booking] = await testDb
+      .select({ status: schema.workersBookings.status, completedAt: schema.workersBookings.completedAt })
+      .from(schema.workersBookings)
+      .where(eq(schema.workersBookings.id, fixture.bookingId));
+    expect(booking.status).toBe("completed");
+    expect(booking.completedAt).toBeTruthy();
+
+    const notifications = await testDb
+      .select()
+      .from(schema.workersNotifications)
+      .where(
+        and(
+          inArray(schema.workersNotifications.accountId, fixture.accountIds),
+          eq(schema.workersNotifications.eventType, "booking.status_changed"),
+        ),
+      );
+    expect(notifications).toHaveLength(2);
+
+    const auditEvents = await testDb
+      .select()
+      .from(schema.workersAuditEvents)
+      .where(
+        and(
+          inArray(schema.workersAuditEvents.accountActorId, fixture.accountIds),
+          eq(schema.workersAuditEvents.action, "booking.status_changed"),
+          eq(schema.workersAuditEvents.subjectId, fixture.bookingPublicId),
+        ),
+      );
+    expect(auditEvents).toHaveLength(2);
+  });
+
+  it("rejects invalid transitions and booking actions by non-owners", async () => {
+    const fixture = await createBookingFixture(2);
+    const invalidCustomerTransition = await patchJson(
+      `/workers/me/bookings/${fixture.bookingPublicId}/status`,
+      fixture.customerToken,
+      { status: "in_progress" },
+    );
+    const invalidProviderTransition = await patchJson(
+      `/workers/me/provider/bookings/${fixture.bookingPublicId}/status`,
+      fixture.providers[0],
+      { status: "completed" },
+    );
+    const nonOwnerProviderAction = await patchJson(
+      `/workers/me/provider/bookings/${fixture.bookingPublicId}/status`,
+      fixture.providers[1],
+      { status: "in_progress" },
+    );
+    const nonCustomerAction = await patchJson(
+      `/workers/me/bookings/${fixture.bookingPublicId}/status`,
+      fixture.providers[0],
+      { status: "cancelled" },
+    );
+
+    expect(invalidCustomerTransition.status).toBe(400);
+    expect(invalidProviderTransition.status).toBe(400);
+    expect(nonOwnerProviderAction.status).toBe(404);
+    expect(nonCustomerAction.status).toBe(404);
+
+    const [booking] = await testDb
+      .select({ status: schema.workersBookings.status })
+      .from(schema.workersBookings)
+      .where(eq(schema.workersBookings.id, fixture.bookingId));
+    expect(booking.status).toBe("confirmed");
+
+    const notifications = await testDb
+      .select()
+      .from(schema.workersNotifications)
+      .where(
+        and(
+          inArray(schema.workersNotifications.accountId, fixture.accountIds),
+          eq(schema.workersNotifications.eventType, "booking.status_changed"),
+        ),
+      );
+    expect(notifications).toHaveLength(0);
+  });
+
+  it("returns one conflict when customer cancellation races provider progress", async () => {
+    const fixture = await createBookingFixture();
+    const [customerCancellation, providerStart] = await Promise.all([
+      patchJson(
+        `/workers/me/bookings/${fixture.bookingPublicId}/status`,
+        fixture.customerToken,
+        { status: "cancelled" },
+      ),
+      patchJson(
+        `/workers/me/provider/bookings/${fixture.bookingPublicId}/status`,
+        fixture.providers[0],
+        { status: "in_progress" },
+      ),
+    ]);
+
+    expect([customerCancellation.status, providerStart.status].sort()).toEqual([200, 409]);
+    const successfulUpdate = customerCancellation.status === 200
+      ? customerCancellation
+      : providerStart;
+
+    const [booking] = await testDb
+      .select({ status: schema.workersBookings.status })
+      .from(schema.workersBookings)
+      .where(eq(schema.workersBookings.id, fixture.bookingId));
+    expect(booking.status).toBe(successfulUpdate.body.status);
+
+    const notifications = await testDb
+      .select()
+      .from(schema.workersNotifications)
+      .where(
+        and(
+          inArray(schema.workersNotifications.accountId, fixture.accountIds),
+          eq(schema.workersNotifications.eventType, "booking.status_changed"),
+        ),
+      );
+    expect(notifications).toHaveLength(1);
+
+    const auditEvents = await testDb
+      .select()
+      .from(schema.workersAuditEvents)
+      .where(
+        and(
+          inArray(schema.workersAuditEvents.accountActorId, fixture.accountIds),
+          eq(schema.workersAuditEvents.action, "booking.status_changed"),
+          eq(schema.workersAuditEvents.subjectId, fixture.bookingPublicId),
+        ),
+      );
+    expect(auditEvents).toHaveLength(1);
   });
 });
 

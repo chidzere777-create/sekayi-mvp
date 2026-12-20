@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import {
   db,
+  workersAuditEvents,
   workersBookings,
+  workersNotifications,
   workersProviders,
   workersQuotes,
   workersRequestRecipients,
@@ -162,6 +164,37 @@ function mockWorkersAccountQueries() {
   (db as any).update = vi.fn(() => ({
     set: () => ({ where: async () => [] }),
   }));
+}
+
+function mockBookingStatusTransaction(
+  bookingStatus: string,
+  updatedRows: unknown[] = [],
+) {
+  const writes: Array<{ table: unknown; values: Record<string, unknown> }> = [];
+  const tx = {
+    select: vi.fn(() => queryResult([{
+      id: 12,
+      publicId: "44444444-4444-4444-8444-444444444444",
+      status: bookingStatus,
+      customerAccountId: 1,
+      providerId: 7,
+      providerOwnerAccountId: 9,
+      completedAt: null,
+    }])),
+    update: vi.fn(() => ({
+      set: () => ({
+        where: () => ({ returning: async () => updatedRows }),
+      }),
+    })),
+    insert: vi.fn((table: unknown) => ({
+      values: async (values: Record<string, unknown>) => {
+        writes.push({ table, values });
+        return [];
+      },
+    })),
+  };
+  (db as any).transaction = vi.fn(async (run: (transaction: typeof tx) => unknown) => run(tx));
+  return { tx, writes };
 }
 
 afterEach(() => {
@@ -1302,14 +1335,15 @@ describe("SekayiWorkers quote lifecycle", () => {
       mockWorkersAccountQueries();
       const insertedTables: unknown[] = [];
       const tx = {
-        select: () => queryResult([{
-          recipientId: 5,
-          requestId: 10,
-          requestStatus: "quoted",
-          recipientStatus,
-          requestTitle: "Solar repair",
-          customerAccountId: 2,
-        }]),
+        execute: async () => ({ rows: [{ status: "quoted" }] }),
+        select: vi.fn()
+          .mockReturnValueOnce(queryResult([{
+            recipientId: 5,
+            requestId: 10,
+            requestTitle: "Solar repair",
+            customerAccountId: 2,
+          }]))
+          .mockReturnValueOnce(queryResult([{ status: recipientStatus }])),
         insert: (table: unknown) => {
           insertedTables.push(table);
           return { values: () => ({ returning: async () => [] }) };
@@ -1345,15 +1379,15 @@ describe("SekayiWorkers quote lifecycle", () => {
       createdAt: new Date("2026-01-01T00:00:00.000Z"),
     };
     const tx = {
+      execute: async () => ({ rows: [{ status: "open" }] }),
       select: vi.fn()
         .mockReturnValueOnce(queryResult([{
           recipientId: 5,
           requestId: 10,
-          requestStatus: "open",
-          recipientStatus: "invited",
           requestTitle: "Solar repair",
           customerAccountId: 2,
         }]))
+        .mockReturnValueOnce(queryResult([{ status: "invited" }]))
         .mockReturnValueOnce(queryResult([])),
       update: () => ({ set: () => ({ where: async () => [] }) }),
       insert: () => ({
@@ -1372,6 +1406,40 @@ describe("SekayiWorkers quote lifecycle", () => {
 
     expect(response.status).toBe(201);
     expect(response.body.status).toBe("sent");
+  });
+
+  it("rejects quote submission when the locked request is already booked", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    mockWorkersAccountQueries();
+    const insertedTables: unknown[] = [];
+    const tx = {
+      select: () => queryResult([{
+        recipientId: 5,
+        requestId: 10,
+        requestTitle: "Solar repair",
+        customerAccountId: 2,
+      }]),
+      execute: async () => ({ rows: [{ status: "booked" }] }),
+      insert: (table: unknown) => {
+        insertedTables.push(table);
+        return { values: () => ({ returning: async () => [] }) };
+      },
+      update: vi.fn(),
+    };
+    (db as any).transaction = vi.fn(async (run: (transaction: any) => unknown) => run(tx));
+
+    const response = await expressRequest(
+      buildApp(),
+      "POST",
+      `/workers/me/provider/requests/${requestPublicId}/quotes`,
+      { summary: "Solar repair service", amount: 50 },
+      headers,
+    );
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/no longer accepting quotations/i);
+    expect(insertedTables).toEqual([]);
+    expect(tx.update).not.toHaveBeenCalled();
   });
 
   it("declines transactionally and withdraws the provider's sent quotes", async () => {
@@ -1474,5 +1542,121 @@ describe("SekayiWorkers quote lifecycle", () => {
 
     expect(response.status).toBe(409);
     expect(updates).toEqual([]);
+  });
+});
+
+describe("SekayiWorkers booking status lifecycle", () => {
+  const bookingPublicId = "44444444-4444-4444-8444-444444444444";
+  const headers = {
+    host: "localhost",
+    origin: "http://localhost",
+    cookie: "sekayi_account_session=opaque",
+  };
+
+  it("preserves valid customer and provider status transitions and their audit notifications", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    const actions = [
+      {
+        actor: "customer",
+        path: `/workers/me/bookings/${bookingPublicId}/status`,
+        nextStatus: "cancelled",
+        notificationAccountId: 9,
+      },
+      {
+        actor: "provider",
+        path: `/workers/me/provider/bookings/${bookingPublicId}/status`,
+        nextStatus: "in_progress",
+        notificationAccountId: 1,
+      },
+    ];
+
+    for (const action of actions) {
+      mockWorkersAccountQueries();
+      const updatedRow = {
+        publicId: bookingPublicId,
+        status: action.nextStatus,
+        completedAt: null,
+      };
+      const { tx, writes } = mockBookingStatusTransaction("confirmed", [updatedRow]);
+
+      const response = await expressRequest(
+        buildApp(),
+        "PATCH",
+        action.path,
+        { status: action.nextStatus },
+        headers,
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body.status).toBe(action.nextStatus);
+      expect(tx.update).toHaveBeenCalledOnce();
+      expect(writes).toHaveLength(2);
+      expect(writes).toContainEqual({
+        table: workersNotifications,
+        values: expect.objectContaining({
+          accountId: action.notificationAccountId,
+          eventType: "booking.status_changed",
+        }),
+      });
+      expect(writes).toContainEqual({
+        table: workersAuditEvents,
+        values: expect.objectContaining({
+          action: "booking.status_changed",
+          metadata: expect.objectContaining({
+            from: "confirmed",
+            to: action.nextStatus,
+          }),
+        }),
+      });
+    }
+  });
+
+  it("rejects invalid transitions and does not write notifications or audits", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    const actions = [
+      {
+        path: `/workers/me/bookings/${bookingPublicId}/status`,
+        nextStatus: "completed",
+      },
+      {
+        path: `/workers/me/provider/bookings/${bookingPublicId}/status`,
+        nextStatus: "completed",
+      },
+    ];
+
+    for (const action of actions) {
+      mockWorkersAccountQueries();
+      const { tx, writes } = mockBookingStatusTransaction("confirmed");
+      const response = await expressRequest(
+        buildApp(),
+        "PATCH",
+        action.path,
+        { status: action.nextStatus },
+        headers,
+      );
+
+      expect(response.status).toBe(400);
+      expect(tx.update).not.toHaveBeenCalled();
+      expect(writes).toEqual([]);
+    }
+  });
+
+  it("returns a conflict and rolls back notifications when a conditional status update loses a race", async () => {
+    process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED = "true";
+    mockWorkersAccountQueries();
+    const { tx, writes } = mockBookingStatusTransaction("confirmed", []);
+
+    const response = await expressRequest(
+      buildApp(),
+      "PATCH",
+      `/workers/me/bookings/${bookingPublicId}/status`,
+      { status: "cancelled" },
+      headers,
+    );
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/status changed/i);
+    expect(tx.update).toHaveBeenCalledOnce();
+    expect(writes).toEqual([]);
   });
 });
