@@ -439,14 +439,23 @@ export default function WorkersHome({ theme, onThemeChange }) {
                 <p className="workers-eyebrow">
                   SekayiWorkers · Services marketplace
                 </p>
-                <h1 id="workers-title">Find local services in Harare</h1>
+                <h1 id="workers-title">Sekayi Workers</h1>
                 <p className="workers-positioning">
                   Work • Skills • Opportunities
                 </p>
                 <p className="workers-intro">
-                  Explore skilled trades and everyday services from one familiar
-                  Sekayi home.
+                  Find service providers, explore categories, and view their
+                  public profiles.
                 </p>
+                <button
+                  className="workers-find-workers"
+                  data-testid="button-find-workers"
+                  type="button"
+                  onClick={() => navigateCustomer("workers")}
+                >
+                  <UsersRound size={18} aria-hidden="true" />
+                  Find Workers
+                </button>
                 <a className="workers-market-return" href={marketHref}>
                   <ArrowLeft size={15} aria-hidden="true" />
                   Return to SekayiMarket
@@ -463,7 +472,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
                     className="workers-field-label"
                     htmlFor="workers-provider-search"
                   >
-                    Search providers or services
+                    Search workers or services
                   </label>
                   <div className="workers-search-control">
                     <Search size={19} aria-hidden="true" />
@@ -473,7 +482,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
                       type="search"
                       value={searchInput}
                       onChange={(event) => setSearchInput(event.target.value)}
-                      placeholder="Try a provider or service"
+                      placeholder="Search workers or services near you"
                       autoComplete="off"
                     />
                     {searchInput && (
@@ -540,7 +549,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
                 <div>
                   <p className="workers-section-kicker">Narrow your search</p>
                   <h2 id="workers-categories-title">
-                    Choose a service category
+                    Explore service categories
                   </h2>
                 </div>
                 <span className="workers-category-count">
@@ -582,7 +591,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
                 })}
               </div>
               <p className="workers-scroll-hint">
-                Scroll to explore all 12 approved categories.
+                Choose a category to filter the provider directory.
               </p>
             </section>
 

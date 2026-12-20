@@ -39,8 +39,12 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByText("Simple • Local • Trusted")).toBeTruthy();
     expect(screen.getByText("Work • Skills • Opportunities")).toBeTruthy();
     expect(
-      screen.getByRole("heading", { name: "Find local services in Harare" }),
+      screen.getByRole("heading", { name: "Sekayi Workers" }),
     ).toBeTruthy();
+    expect(screen.getByTestId("button-find-workers")).toBeTruthy();
+    expect(screen.getByTestId("button-find-workers").textContent).toContain(
+      "Find Workers",
+    );
     expect(screen.getByRole("combobox", { name: "Service area" }).value).toBe(
       "Harare",
     );
@@ -100,7 +104,7 @@ describe("SekayiWorkers initial shell", () => {
     render(<WorkersApp />);
 
     await user.type(
-      screen.getByRole("searchbox", { name: "Search providers or services" }),
+      screen.getByRole("searchbox", { name: "Search workers or services" }),
       "unlisted skill",
     );
     await user.click(
@@ -338,7 +342,7 @@ describe("SekayiWorkers initial shell", () => {
 
     await user.click(screen.getByTestId("tab-workers-discover"));
     expect(
-      screen.getByRole("heading", { name: "Find local services in Harare" }),
+      screen.getByRole("heading", { name: "Sekayi Workers" }),
     ).toBeTruthy();
   });
 
@@ -347,6 +351,12 @@ describe("SekayiWorkers initial shell", () => {
     render(<WorkersApp />);
 
     expect(screen.getByRole("navigation", { name: "SekayiWorkers customer navigation" })).toBeTruthy();
+    expect(screen.getByTestId("bottom-nav-home").getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("button", { name: "Post a Job" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Messages" })).toBeNull();
+    await user.click(screen.getByTestId("button-find-workers"));
+    expect(screen.getByTestId("bottom-nav-workers").getAttribute("aria-current")).toBe("page");
+    await user.click(screen.getByTestId("bottom-nav-home"));
     expect(screen.getByTestId("bottom-nav-home").getAttribute("aria-current")).toBe("page");
     await user.click(screen.getByTestId("bottom-nav-workers"));
     expect(screen.getByTestId("bottom-nav-workers").getAttribute("aria-current")).toBe("page");
