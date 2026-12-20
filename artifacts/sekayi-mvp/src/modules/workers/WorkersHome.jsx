@@ -980,6 +980,74 @@ export default function WorkersHome({ theme, onThemeChange }) {
         )}
       </main>
 
+      <footer
+        className="workers-about-footer"
+        aria-labelledby="workers-about-title"
+      >
+        <div className="workers-about-footer-inner">
+          <section className="workers-about-footer-intro">
+            <div className="workers-about-footer-brand">
+              <strong>SekayiWorkers</strong>
+              <span>Work • Skills • Opportunities</span>
+            </div>
+            <h2 id="workers-about-title">About SekayiWorkers</h2>
+            <p>
+              SekayiWorkers is a Zimbabwean services and work-opportunities
+              platform connecting customers with skilled service providers and
+              helping professionals showcase their skills.
+            </p>
+            <p>
+              Our mission is to make it easier for Zimbabweans to find services,
+              discover skilled workers and access work opportunities.
+            </p>
+          </section>
+
+          <div className="workers-about-footer-groups">
+            <section>
+              <h3>For Customers</h3>
+              <p>Discover and contact skilled service providers.</p>
+            </section>
+            <section>
+              <h3>For Service Providers</h3>
+              <p>
+                Showcase your skills, experience and services to potential
+                customers.
+              </p>
+            </section>
+            <section>
+              <h3>For Job Seekers</h3>
+              <p>
+                Discover employment opportunities as the Jobs platform becomes
+                available.
+              </p>
+            </section>
+          </div>
+
+          <section
+            className="workers-about-footer-support"
+            aria-labelledby="workers-customer-support-title"
+          >
+            <h3 id="workers-customer-support-title">Customer Support</h3>
+            <a href="tel:+263779701742">+263 779 701 742</a>
+            <a
+              href="https://wa.me/263779701742"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              WhatsApp
+            </a>
+            <a href="mailto:chidzere777@gmail.com">
+              chidzere777@gmail.com
+            </a>
+          </section>
+
+          <div className="workers-about-footer-bottom">
+            <span>© 2026 Sekayi</span>
+            <span>A Sekayi platform</span>
+          </div>
+        </div>
+      </footer>
+
       <WorkersDrawer
         open={drawerOpen}
         onClose={closeWorkersDrawer}

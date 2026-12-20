@@ -115,6 +115,129 @@
   padding: 22px 16px 42px;
 }
 
+.workers-about-footer {
+  margin-top: 8px;
+  padding: 28px 16px 18px;
+  border-top: 1px solid
+    color-mix(in srgb, var(--workers-primary) 22%, var(--border));
+  background: color-mix(in srgb, var(--workers-soft) 28%, var(--surface-2));
+}
+
+.workers-about-footer-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  width: min(100%, 1100px);
+  margin: 0 auto;
+}
+
+.workers-about-footer h2 {
+  margin: 9px 0 7px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.workers-about-footer h3 {
+  margin: 0 0 5px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.workers-about-footer p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.workers-about-footer-intro,
+.workers-about-footer-support {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.workers-about-footer-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.workers-about-footer-brand strong {
+  color: var(--workers-deep);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.workers-about-footer-brand span {
+  color: var(--workers-deep);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.workers-about-footer-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+
+.workers-about-footer-support {
+  gap: 8px;
+}
+
+.workers-about-footer-support a {
+  color: var(--workers-deep);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  text-underline-offset: 3px;
+}
+
+.workers-about-footer-support a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.workers-about-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  grid-column: 1 / -1;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (min-width: 900px) {
+  .workers-about-footer {
+    padding: 34px 40px 22px;
+  }
+
+  .workers-about-footer-inner {
+    grid-template-columns:
+      minmax(0, 1fr)
+      minmax(0, 1.4fr)
+      minmax(180px, 0.8fr);
+    align-items: start;
+    gap: 28px;
+  }
+
+  .workers-about-footer-groups {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 699px) {
+  .workers-app:not([data-active-tab="provider"]) .workers-about-footer {
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+}
+
 .workers-header-search-shell {
   position: relative;
   z-index: 19;

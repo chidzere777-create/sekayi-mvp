@@ -42,6 +42,44 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers initial shell", () => {
+  it("shows the approved About footer and verified Market support contacts", () => {
+    render(<WorkersApp />);
+
+    const footer = screen.getByRole("contentinfo", {
+      name: "About SekayiWorkers",
+    });
+    expect(footer.textContent).toContain("Work • Skills • Opportunities");
+    expect(footer.textContent).toContain(
+      "SekayiWorkers is a Zimbabwean services and work-opportunities platform connecting customers with skilled service providers and helping professionals showcase their skills.",
+    );
+    expect(footer.textContent).toContain(
+      "Our mission is to make it easier for Zimbabweans to find services, discover skilled workers and access work opportunities.",
+    );
+    expect(
+      screen.getByRole("heading", { name: "For Customers" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "For Service Providers" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "For Job Seekers" }),
+    ).toBeTruthy();
+    expect(footer.textContent).toContain(
+      "Discover employment opportunities as the Jobs platform becomes available.",
+    );
+    expect(
+      screen.getByRole("link", { name: "+263 779 701 742" }).getAttribute("href"),
+    ).toBe("tel:+263779701742");
+    expect(
+      screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href"),
+    ).toBe("https://wa.me/263779701742");
+    expect(
+      screen.getByRole("link", { name: "chidzere777@gmail.com" }).getAttribute("href"),
+    ).toBe("mailto:chidzere777@gmail.com");
+    expect(footer.textContent).toContain("© 2026 Sekayi");
+    expect(footer.textContent).toContain("A Sekayi platform");
+  });
+
   it("shows the updated SekayiWorkers home and opens the existing search from the header", async () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
