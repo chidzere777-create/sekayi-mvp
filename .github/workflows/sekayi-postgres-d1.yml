@@ -67,6 +67,8 @@ jobs:
 
       - name: Run database-free marketplace and safety-guard tests
         run: pnpm run test:marketplace
+        env:
+          DATABASE_URL: postgresql://sekayi_test@127.0.0.1:55432/sekayi_test
 
       - name: Run Stage 80 metadata tests
         run: pnpm exec vitest run --config lib/db/vitest.config.mjs
