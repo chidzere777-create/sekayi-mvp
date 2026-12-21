@@ -10,3 +10,9 @@ Do not implement Workers Admin Review UI or App Storage uploads, and do not coll
 **Why:** The project owner approved provider data and identity foundations first and explicitly deferred transaction workflows, document storage, administrator UI, and Market account claims.
 
 **How to apply:** Check these constraints before extending SekayiWorkers APIs or UI; retain existing Stage 3D code behind its off-by-default gate.
+
+For upcoming SekayiWorkers and partner-readiness work, conserve Replit credits and avoid unnecessary development stages.
+
+**Why:** The project owner explicitly requested credit-conscious, minimal-stage continuation after Stage D1D.
+
+**How to apply:** Choose the smallest useful next step and avoid broad audits or optional stages unless they are needed to answer the current request.
