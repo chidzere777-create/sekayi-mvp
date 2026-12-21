@@ -791,6 +791,28 @@ describe("SekayiWorkers initial shell", () => {
     ).toBeTruthy();
   });
 
+  it("offers the existing individual and business provider registration flow from the discovery hero", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
+
+    expect(screen.getByTestId("button-find-workers")).toBeTruthy();
+    expect(screen.getByTestId("tab-workers-jobs")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Skilled professionals and businesses can join SekayiWorkers and list their services.",
+      ),
+    ).toBeTruthy();
+
+    await user.click(screen.getByTestId("button-register-provider"));
+
+    expect(
+      screen.getByRole("heading", { name: "Register as a service provider" }),
+    ).toBeTruthy();
+    const providerType = screen.getByLabelText("Provider type");
+    expect(providerType.options[0].textContent).toBe("Individual professional");
+    expect(providerType.options[1].textContent).toBe("Business");
+  });
+
   it("provides customer bottom navigation for existing destinations only", async () => {
     const user = userEvent.setup();
     render(<WorkersApp />);

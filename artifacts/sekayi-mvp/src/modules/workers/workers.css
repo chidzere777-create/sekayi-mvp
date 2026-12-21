@@ -309,6 +309,42 @@
   text-wrap: balance;
 }
 
+.workers-register-provider {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--workers-deep);
+  border-radius: 11px;
+  background: var(--workers-deep);
+  color: var(--workers-hover-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.workers-register-provider:hover {
+  border-color: var(--workers-primary);
+  background: var(--workers-primary);
+  color: #1c2a1f;
+}
+
+.workers-register-provider:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--workers-primary) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.workers-provider-invitation {
+  max-width: 560px;
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .workers-intro {
   max-width: 610px;
   margin: 12px auto 0;

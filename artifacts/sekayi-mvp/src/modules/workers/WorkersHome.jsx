@@ -668,6 +668,18 @@ export default function WorkersHome({ theme, onThemeChange }) {
             >
               <div className="workers-service-hero-copy">
                 <h1 id="workers-title">SekayiWorkers</h1>
+                <button
+                  className="workers-register-provider"
+                  data-testid="button-register-provider"
+                  type="button"
+                  onClick={() => navigateToTab("provider")}
+                >
+                  Register as a Provider
+                </button>
+                <p className="workers-provider-invitation">
+                  Skilled professionals and businesses can join SekayiWorkers
+                  and list their services.
+                </p>
                 <p className="workers-positioning">
                   Hire trusted workers across Zimbabwe • Harare, Bulawayo &amp;
                   more
