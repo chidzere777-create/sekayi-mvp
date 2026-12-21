@@ -22,6 +22,9 @@ beforeEach(() => {
     items: [],
     total: 0,
   });
+  vi.spyOn(workersApi, "checkAdminAccess").mockRejectedValue(
+    Object.assign(new Error("Administrator sign-in is required."), { status: 401 }),
+  );
   vi.spyOn(workersApi, "listLocations").mockResolvedValue([
     { id: 1, parentId: null, slug: "harare", name: "Harare", locationType: "city" },
     { id: 2, parentId: 1, slug: "mbare", name: "Mbare", locationType: "suburb" },
@@ -42,6 +45,25 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers initial shell", () => {
+  it("does not show the Admin footer link unless the server confirms administrator access", async () => {
+    render(<WorkersApp />);
+
+    await waitFor(() => {
+      expect(workersApi.checkAdminAccess).toHaveBeenCalled();
+    });
+    expect(screen.queryByTestId("link-workers-admin")).toBeNull();
+  });
+
+  it("shows the Admin footer link only after server-side administrator verification", async () => {
+    vi.spyOn(workersApi, "checkAdminAccess").mockResolvedValue({
+      authorized: true,
+    });
+    render(<WorkersApp />);
+
+    const link = await screen.findByTestId("link-workers-admin");
+    expect(link.getAttribute("href")).toBe("/admin/workers-applications");
+  });
+
   it("shows the approved About footer and verified Market support contacts", () => {
     render(<WorkersApp />);
 

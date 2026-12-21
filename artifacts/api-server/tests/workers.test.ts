@@ -1099,6 +1099,8 @@ describe("SekayiWorkers router auth & rollback gate", () => {
       status: "hidden",
     });
     expect(response.status).toBe(401);
+    const adminAccess = await expressRequest(app, "GET", "/workers/admin/access");
+    expect(adminAccess.status).toBe(401);
     const providerQueue = await expressRequest(app, "GET", "/workers/admin/providers");
     expect(providerQueue.status).toBe(401);
     const disputeQueue = await expressRequest(app, "GET", "/workers/admin/disputes");

@@ -213,6 +213,12 @@
   font-size: 11px;
 }
 
+.workers-about-footer-admin {
+  color: var(--workers-deep);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
 @media (min-width: 900px) {
   .workers-about-footer {
     padding: 34px 40px 22px;

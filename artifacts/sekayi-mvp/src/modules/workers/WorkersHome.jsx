@@ -92,6 +92,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
   const [account, setAccount] = useState(null);
   const [latestRecoveryCode, setLatestRecoveryCode] = useState("");
   const [transactionsEnabled, setTransactionsEnabled] = useState(false);
+  const [workersAdminVisible, setWorkersAdminVisible] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [selectedProviders, setSelectedProviders] = useState([]);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
@@ -158,6 +159,26 @@ export default function WorkersHome({ theme, onThemeChange }) {
   // Load initial account session and Zimbabwe location hierarchy if backend is available
   useEffect(() => {
     let active = true;
+    let checkId = 0;
+    const verifyWorkersAdmin = () => {
+      const currentCheckId = ++checkId;
+      workersApi
+        .checkAdminAccess()
+        .then((result) => {
+          if (active && currentCheckId === checkId) {
+            setWorkersAdminVisible(result?.authorized === true);
+          }
+        })
+        .catch(() => {
+          if (active && currentCheckId === checkId) {
+            setWorkersAdminVisible(false);
+          }
+        });
+    };
+
+    verifyWorkersAdmin();
+    window.addEventListener("focus", verifyWorkersAdmin);
+
     workersApi
       .getConfig()
       .then((config) => {
@@ -194,6 +215,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
 
     return () => {
       active = false;
+      window.removeEventListener("focus", verifyWorkersAdmin);
     };
   }, []);
 
@@ -1056,6 +1078,15 @@ export default function WorkersHome({ theme, onThemeChange }) {
           <div className="workers-about-footer-bottom">
             <span>© 2026 Sekayi</span>
             <span>A Sekayi platform</span>
+            {workersAdminVisible && (
+              <a
+                className="workers-about-footer-admin"
+                href={`${basePath}/admin/workers-applications`}
+                data-testid="link-workers-admin"
+              >
+                Admin
+              </a>
+            )}
           </div>
         </div>
       </footer>

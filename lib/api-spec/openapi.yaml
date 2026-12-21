@@ -775,6 +775,31 @@ paths:
           $ref: "#/components/responses/RiderError"
         "401":
           $ref: "#/components/responses/RiderError"
+  /workers/admin/access:
+    get:
+      operationId: checkWorkersAdminAccess
+      tags: [workers]
+      summary: Verify whether the current Clerk session is an authorized administrator
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: The current session passed the configured administrator email allowlist
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorized]
+                properties:
+                  authorized:
+                    type: boolean
+                    const: true
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "403":
+          $ref: "#/components/responses/RiderError"
+        "503":
+          $ref: "#/components/responses/RiderError"
   /workers/admin/providers:
     get:
       operationId: listWorkersProviderApplications

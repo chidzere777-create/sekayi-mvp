@@ -2519,6 +2519,10 @@ router.patch(
 // 7. Administrator Verification & Moderation (Clerk Admin only)
 // ---------------------------------------------------------------------------
 
+router.get("/workers/admin/access", requireBulkPhotoAdmin, (_req, res) => {
+  res.json({ authorized: true });
+});
+
 router.get(
   "/workers/admin/providers",
   requireBulkPhotoAdmin,

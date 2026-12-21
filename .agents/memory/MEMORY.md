@@ -14,3 +14,4 @@
 - [SekayiWorkers guest-first pilot](sekayi-workers-guest-first-pilot.md) — Build supply before OTP; public discovery, no-OTP applications, manual review, and explicit direct-contact consent.
 - [Sekayi department colors](sekayi-department-colors.md) — Market uses green; SekayiWorkers uses orange, with gold and cream support.
 - [Sekayi migration authority](sekayi-migration-authority.md) — Ordered SQL migrations and ledger are authoritative; adoption and production verification need separate approval.
+- [OpenAPI codegen dependency mismatch](openapi-codegen-dependency-mismatch.md) — Codegen currently stops because execa expects a default export missing from installed cross-spawn 8.
