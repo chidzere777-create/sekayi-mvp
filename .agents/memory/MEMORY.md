@@ -13,3 +13,4 @@
 - [SekayiWorkers release gates](sekayi-workers-release-gates.md) — Keep Stage 3D off by default; do not collect evidence or link Market accounts without separate approval.
 - [SekayiWorkers guest-first pilot](sekayi-workers-guest-first-pilot.md) — Build supply before OTP; public discovery, no-OTP applications, manual review, and explicit direct-contact consent.
 - [Sekayi department colors](sekayi-department-colors.md) — Market uses green; SekayiWorkers uses orange, with gold and cream support.
+- [Sekayi migration authority](sekayi-migration-authority.md) — Ordered SQL migrations and ledger are authoritative; adoption and production verification need separate approval.
