@@ -105,14 +105,14 @@ export default function WorkersHome({ theme, onThemeChange }) {
   useEffect(() => {
     function updateMarketFabVisibility() {
       const fab = marketFabRef.current;
-      if (!fab || window.innerWidth > 700) {
+      if (!fab) {
         setMarketFabOccluded(false);
         return;
       }
 
       const fabRect = fab.getBoundingClientRect();
       const blockers = document.querySelectorAll(
-        ".workers-main button, .workers-main a, .workers-main input, .workers-main select, .workers-main textarea, .workers-main form, .workers-main [role='button']",
+        ".workers-main button, .workers-main a, .workers-main input, .workers-main select, .workers-main textarea, .workers-main form, .workers-main [role='button'], .workers-about-footer a",
       );
       const overlapsControl = Array.from(blockers).some((element) => {
         const rect = element.getBoundingClientRect();
@@ -135,7 +135,15 @@ export default function WorkersHome({ theme, onThemeChange }) {
       window.removeEventListener("scroll", updateMarketFabVisibility, true);
       window.removeEventListener("resize", updateMarketFabVisibility);
     };
-  }, [activeTab, profile, activeSearch, selectedCategory, location, liveProviders.length]);
+  }, [
+    activeTab,
+    profile,
+    activeSearch,
+    selectedCategory,
+    location,
+    liveProviders.length,
+    workersAdminVisible,
+  ]);
 
   useEffect(() => {
     if (activeTab !== "discover" || customerNavRequest === 0) return;
@@ -1139,8 +1147,8 @@ export default function WorkersHome({ theme, onThemeChange }) {
         data-occluded={marketFabOccluded ? "true" : undefined}
         data-testid="link-sekayi-market-shortcut"
       >
-        <ShoppingBag size={17} strokeWidth={2.1} aria-hidden="true" />
-        <span>Sekayi Market</span>
+        <ShoppingBag size={15} strokeWidth={2.1} aria-hidden="true" />
+        <span>Market</span>
       </a>
     </div>
   );

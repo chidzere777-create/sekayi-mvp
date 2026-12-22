@@ -390,26 +390,25 @@
   z-index: 34;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 9px 14px;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 10px;
   border: 1px solid rgb(255 252 245 / 48%);
   border-radius: 999px;
   background: #1f5d3a;
-  box-shadow: 0 6px 18px rgb(31 93 58 / 30%);
+  box-shadow: 0 3px 10px rgb(31 93 58 / 24%);
   color: #fffcf5;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 750;
   letter-spacing: .01em;
   text-decoration: none;
-  animation: workersMarketFabPulse 3s ease-in-out infinite;
   transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
 
 .workers-market-fab:hover {
   transform: translateY(-1px);
   background: #173d32;
-  box-shadow: 0 8px 22px rgb(23 61 50 / 38%);
+  box-shadow: 0 5px 14px rgb(23 61 50 / 32%);
 }
 
 .workers-market-fab:active {
@@ -419,11 +418,6 @@
 .workers-market-fab[data-occluded="true"] {
   visibility: hidden;
   pointer-events: none;
-}
-
-@keyframes workersMarketFabPulse {
-  0%, 100% { box-shadow: 0 6px 18px rgb(31 93 58 / 30%), 0 0 0 0 rgb(31 93 58 / 24%); }
-  50% { box-shadow: 0 8px 20px rgb(31 93 58 / 34%), 0 0 0 6px rgb(31 93 58 / 0%); }
 }
 
 @media (max-width: 700px) {
@@ -436,14 +430,13 @@
   .workers-market-fab {
     right: 22px;
     bottom: 24px;
-    padding: 10px 16px;
-    font-size: 13.5px;
+    padding: 7px 11px;
+    font-size: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .workers-market-fab {
-    animation: none;
     transition: none;
   }
 }

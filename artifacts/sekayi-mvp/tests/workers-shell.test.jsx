@@ -85,6 +85,28 @@ describe("SekayiWorkers initial shell", () => {
     expect(accessCheck).toHaveBeenCalledTimes(2);
   });
 
+  it("hides the floating Market link when it overlaps the Admin footer link", async () => {
+    vi.spyOn(workersApi, "checkAdminAccess").mockResolvedValue({
+      authorized: true,
+    });
+    render(<WorkersApp />);
+
+    const fab = screen.getByTestId("link-sekayi-market-shortcut");
+    const adminLink = await screen.findByTestId("link-workers-admin");
+    fab.getBoundingClientRect = () => ({
+      left: 220, right: 310, top: 600, bottom: 640, width: 90, height: 40,
+    });
+    adminLink.getBoundingClientRect = () => ({
+      left: 230, right: 270, top: 610, bottom: 630, width: 40, height: 20,
+    });
+
+    window.dispatchEvent(new Event("scroll"));
+
+    await waitFor(() => {
+      expect(fab.getAttribute("data-occluded")).toBe("true");
+    });
+  });
+
   it("shows the approved About footer and verified Market support contacts", () => {
     render(<WorkersApp />);
 
@@ -164,7 +186,7 @@ describe("SekayiWorkers initial shell", () => {
       name: "Go to Sekayi Market",
     });
     expect(marketShortcut.getAttribute("href")).toBe("/");
-    expect(marketShortcut.textContent).toContain("Sekayi Market");
+    expect(marketShortcut.textContent).toBe("Market");
     expect(document.querySelector(".workers-market-return")).toBeNull();
     expect(await screen.findByText("No providers in Harare")).toBeTruthy();
     expect(
