@@ -94,7 +94,10 @@ Run `pnpm --filter @workspace/db run migrations:plan` and
 named `*_test`, requires the existing disposable-development markers, verifies
 the connected server is PostgreSQL 16, and refuses a non-empty database with
 no recognized baseline ledger. It does not implement existing-database
-adoption or production execution.
+adoption or production execution. The client-based executor is private to the
+runner module; callers must use the guarded CLI. Its optional
+`--migrations-dir` argument remains subject to the same target guard and is
+intended for isolated migration fixtures.
 
 The runner acquires a session advisory lock, validates manifest checksums and
 ledger consistency, applies runner-owned transactional SQL, and writes its
