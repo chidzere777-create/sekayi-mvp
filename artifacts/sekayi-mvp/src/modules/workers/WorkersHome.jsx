@@ -178,6 +178,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
 
     verifyWorkersAdmin();
     window.addEventListener("focus", verifyWorkersAdmin);
+    window.addEventListener("pageshow", verifyWorkersAdmin);
 
     workersApi
       .getConfig()
@@ -216,6 +217,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
     return () => {
       active = false;
       window.removeEventListener("focus", verifyWorkersAdmin);
+      window.removeEventListener("pageshow", verifyWorkersAdmin);
     };
   }, []);
 

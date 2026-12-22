@@ -64,7 +64,7 @@ export const workersApi = {
   getProvider: (providerId) => request(`/providers/${encodeURIComponent(providerId)}`),
 
   // Administrator moderation
-  checkAdminAccess: () => request("/admin/access"),
+  checkAdminAccess: () => request("/admin/access", { cache: "no-store" }),
   listAdminProviderApplications: (scope = "pending") =>
     request(
       scope && scope !== "pending"

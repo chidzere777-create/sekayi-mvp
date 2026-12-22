@@ -64,6 +64,27 @@ describe("SekayiWorkers initial shell", () => {
     expect(link.getAttribute("href")).toBe("/admin/workers-applications");
   });
 
+  it("rechecks administrator access when returning to the Workers page", async () => {
+    const accessCheck = vi
+      .spyOn(workersApi, "checkAdminAccess")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("Administrator sign-in is required."), {
+          status: 401,
+        }),
+      )
+      .mockResolvedValue({ authorized: true });
+    render(<WorkersApp />);
+
+    await waitFor(() => expect(accessCheck).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("link-workers-admin")).toBeNull();
+
+    window.dispatchEvent(new Event("pageshow"));
+
+    const link = await screen.findByTestId("link-workers-admin");
+    expect(link.getAttribute("href")).toBe("/admin/workers-applications");
+    expect(accessCheck).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the approved About footer and verified Market support contacts", () => {
     render(<WorkersApp />);
 
