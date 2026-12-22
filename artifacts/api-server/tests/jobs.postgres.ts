@@ -1,0 +1,505 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import express from "express";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  db,
+  jobsApplications,
+  jobsApplicationStatusHistory,
+  jobsCandidateProfiles,
+  jobsEmployerProfiles,
+  pool,
+  sekayiAccountSessions,
+  sekayiAccounts,
+} from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { hashSessionToken } from "../src/lib/sekayiAccountAuth";
+import { expressRequest } from "./support/express-request";
+
+const clerk = vi.hoisted(() => ({
+  userId: null as string | null,
+  emails: [] as Array<{
+    emailAddress: string;
+    verification: { status: string } | null;
+  }>,
+}));
+
+vi.mock("@clerk/express", () => ({
+  getAuth: () => ({ userId: clerk.userId }),
+  clerkClient: {
+    users: {
+      getUser: async () => ({ emailAddresses: clerk.emails }),
+    },
+  },
+}));
+
+import jobsRouter from "../src/routes/jobs";
+
+const app = express();
+app.use(express.json());
+app.use((req: any, _res, next) => {
+  req.log = { error: vi.fn() };
+  next();
+});
+app.use(jobsRouter);
+
+const tag = `jobs-ci-${randomUUID()}`;
+const adminEmail = "jobs-ci-admin@example.invalid";
+const employerBody = {
+  employerType: "company",
+  displayName: `${tag} Employer`,
+  description: "Synthetic employer used only by the disposable API test.",
+  contactEmail: `${tag}@example.invalid`,
+  contactPhone: "+10000000000",
+};
+const vacancyBody = {
+  title: `${tag} vacancy`,
+  description: "A synthetic vacancy description for the PostgreSQL API test.",
+  location: "Fixture location",
+  employmentType: "full_time",
+  workplaceType: "onsite",
+  submit: true,
+};
+
+type TestAccount = { id: number; token: string };
+let employer: TestAccount;
+let otherEmployer: TestAccount;
+let candidate: TestAccount;
+let consentCandidate: TestAccount;
+let rollbackCandidate: TestAccount;
+let vacancyId: string;
+let consentCandidateProfileId: number;
+let previousAdminEmails: string | undefined;
+
+async function createTestAccount(): Promise<TestAccount> {
+  const [account] = await db.insert(sekayiAccounts).values({}).returning({
+    id: sekayiAccounts.id,
+  });
+  const token = randomBytes(32).toString("base64url");
+  await db.insert(sekayiAccountSessions).values({
+    accountId: account.id,
+    tokenHash: hashSessionToken(token),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  });
+  return { id: account.id, token };
+}
+
+function accountRequest(
+  account: TestAccount,
+  method: string,
+  path: string,
+  body?: unknown,
+) {
+  return expressRequest(app, method, path, body, {
+    cookie: `sekayi_account_session=${account.token}`,
+    origin: "http://localhost",
+    host: "localhost",
+  });
+}
+
+function adminRequest(
+  method: string,
+  path: string,
+  body?: unknown,
+) {
+  return expressRequest(app, method, path, body, {
+    origin: "http://localhost",
+    host: "localhost",
+  });
+}
+
+function setClerkIdentity(
+  userId: string,
+  emailAddress = adminEmail,
+  verificationStatus: string | null = "verified",
+) {
+  clerk.userId = userId;
+  clerk.emails = [{
+    emailAddress,
+    verification: verificationStatus ? { status: verificationStatus } : null,
+  }];
+}
+
+async function createCandidateProfile(account: TestAccount, suffix: string) {
+  return accountRequest(account, "PUT", "/jobs/me/candidate", {
+    displayName: `${tag} Candidate ${suffix}`,
+    summary: "Synthetic private candidate profile.",
+    skills: ["fixture skill"],
+    privateEmail: `${tag}-${suffix}@example.invalid`,
+    privatePhone: "+10000000001",
+  });
+}
+
+async function count(query: string, values: unknown[] = []) {
+  const result = await pool.query<{ count: string }>(query, values);
+  return Number(result.rows[0]?.count ?? 0);
+}
+
+describe("SekayiJobs API against disposable PostgreSQL 16", () => {
+  beforeAll(async () => {
+    pool.options.connectionTimeoutMillis = 5_000;
+    previousAdminEmails = process.env.SEKAYI_ADMIN_EMAILS;
+    process.env.SEKAYI_ADMIN_EMAILS = adminEmail;
+    [employer, otherEmployer, candidate, consentCandidate, rollbackCandidate] =
+      await Promise.all([
+        createTestAccount(),
+        createTestAccount(),
+        createTestAccount(),
+        createTestAccount(),
+        createTestAccount(),
+      ]);
+  }, 30_000);
+
+  afterAll(async () => {
+    if (previousAdminEmails === undefined) {
+      delete process.env.SEKAYI_ADMIN_EMAILS;
+    } else {
+      process.env.SEKAYI_ADMIN_EMAILS = previousAdminEmails;
+    }
+    clerk.userId = null;
+    clerk.emails = [];
+  });
+
+  it("creates employer profiles and a pending vacancy only for their owner", async () => {
+    const savedEmployer = await accountRequest(
+      employer,
+      "PUT",
+      "/jobs/me/employer",
+      employerBody,
+    );
+    expect(savedEmployer.status).toBe(200);
+    expect(savedEmployer.body.displayName).toBe(employerBody.displayName);
+
+    const savedOtherEmployer = await accountRequest(
+      otherEmployer,
+      "PUT",
+      "/jobs/me/employer",
+      { ...employerBody, displayName: `${tag} Other employer` },
+    );
+    expect(savedOtherEmployer.status).toBe(200);
+    const otherProfile = await accountRequest(
+      otherEmployer,
+      "GET",
+      "/jobs/me/employer",
+    );
+    expect(otherProfile.body.displayName).toBe(`${tag} Other employer`);
+
+    const created = await accountRequest(
+      employer,
+      "POST",
+      "/jobs/me/vacancies",
+      vacancyBody,
+    );
+    expect(created.status).toBe(201);
+    expect(created.body.status).toBe("pending_review");
+    vacancyId = created.body.id;
+
+    const otherEmployerVacancies = await accountRequest(
+      otherEmployer,
+      "GET",
+      "/jobs/me/vacancies",
+    );
+    expect(otherEmployerVacancies.body).toEqual([]);
+    const crossOwnerEdit = await accountRequest(
+      otherEmployer,
+      "PATCH",
+      `/jobs/me/vacancies/${vacancyId}`,
+      { ...vacancyBody, title: `${tag} unauthorized edit` },
+    );
+    expect(crossOwnerEdit.status).toBe(404);
+
+    const pendingList = await expressRequest(app, "GET", "/jobs/vacancies");
+    expect(pendingList.status).toBe(200);
+    expect(pendingList.body.some((row: { id: string }) => row.id === vacancyId))
+      .toBe(false);
+    const pendingDetail = await expressRequest(
+      app,
+      "GET",
+      `/jobs/vacancies/${vacancyId}`,
+    );
+    expect(pendingDetail.status).toBe(404);
+  });
+
+  it("denies unauthorized moderation and publishes only after allowlisted approval", async () => {
+    setClerkIdentity("");
+    expect((await adminRequest("GET", "/jobs/admin/access")).status).toBe(401);
+
+    setClerkIdentity(randomUUID(), "ordinary-user@example.invalid");
+    expect((await adminRequest("GET", "/jobs/admin/access")).status).toBe(403);
+
+    setClerkIdentity(randomUUID(), adminEmail, "unverified");
+    expect((await adminRequest("GET", "/jobs/admin/vacancies")).status).toBe(403);
+
+    setClerkIdentity(randomUUID(), adminEmail);
+    const access = await adminRequest("GET", "/jobs/admin/access");
+    expect(access.status).toBe(200);
+    const queue = await adminRequest("GET", "/jobs/admin/vacancies");
+    expect(queue.status).toBe(200);
+    expect(queue.body.some((row: { id: string }) => row.id === vacancyId))
+      .toBe(true);
+
+    const approved = await adminRequest(
+      "PATCH",
+      `/jobs/admin/vacancies/${vacancyId}/decision`,
+      { decision: "published", reason: "Synthetic CI approval." },
+    );
+    expect(approved.status).toBe(200);
+    expect(approved.body.status).toBe("published");
+
+    const publicList = await expressRequest(app, "GET", "/jobs/vacancies");
+    expect(publicList.body.some((row: { id: string }) => row.id === vacancyId))
+      .toBe(true);
+    expect(JSON.stringify(publicList.body)).not.toContain("privateEmail");
+    expect(JSON.stringify(publicList.body)).not.toContain("privatePhone");
+    expect((await expressRequest(
+      app,
+      "GET",
+      `/jobs/vacancies/${vacancyId}`,
+    )).status).toBe(200);
+  });
+
+  it("keeps candidate details private and enforces explicit application consent and uniqueness", async () => {
+    const candidateSaved = await createCandidateProfile(candidate, "one");
+    expect(candidateSaved.status).toBe(200);
+    expect(candidateSaved.body.visibility).toBe("private");
+
+    const consentCandidateSaved = await createCandidateProfile(
+      consentCandidate,
+      "two",
+    );
+    expect(consentCandidateSaved.status).toBe(200);
+    consentCandidateProfileId = Number((await db.select({
+      id: jobsCandidateProfiles.id,
+    }).from(jobsCandidateProfiles)
+      .where(eq(jobsCandidateProfiles.accountId, consentCandidate.id))
+      .limit(1))[0]?.id);
+
+    const anotherAccountProfile = await accountRequest(
+      otherEmployer,
+      "GET",
+      "/jobs/me/candidate",
+    );
+    expect(anotherAccountProfile.body).toBeNull();
+
+    const missingConsent = await accountRequest(
+      candidate,
+      "POST",
+      `/jobs/vacancies/${vacancyId}/applications`,
+      { coverNote: "Synthetic application." },
+    );
+    expect(missingConsent.status).toBe(400);
+
+    const privateApplication = await accountRequest(
+      candidate,
+      "POST",
+      `/jobs/vacancies/${vacancyId}/applications`,
+      { coverNote: "Synthetic application.", shareContactDetails: false },
+    );
+    expect(privateApplication.status).toBe(201);
+    const duplicate = await accountRequest(
+      candidate,
+      "POST",
+      `/jobs/vacancies/${vacancyId}/applications`,
+      { coverNote: "Duplicate synthetic application.", shareContactDetails: true },
+    );
+    expect(duplicate.status).toBe(409);
+
+    const sharedApplication = await accountRequest(
+      consentCandidate,
+      "POST",
+      `/jobs/vacancies/${vacancyId}/applications`,
+      { coverNote: "Synthetic opted-in application.", shareContactDetails: true },
+    );
+    expect(sharedApplication.status).toBe(201);
+
+    const employerApplications = await accountRequest(
+      employer,
+      "GET",
+      "/jobs/me/employer/applications",
+    );
+    const privateEntry = employerApplications.body.find(
+      (row: { id: string }) => row.id === privateApplication.body.id,
+    );
+    const sharedEntry = employerApplications.body.find(
+      (row: { id: string }) => row.id === sharedApplication.body.id,
+    );
+    expect(privateEntry.contact).toBeNull();
+    expect(privateEntry).not.toHaveProperty("email");
+    expect(privateEntry).not.toHaveProperty("phone");
+    expect(sharedEntry.contact).toEqual({
+      email: `${tag}-two@example.invalid`,
+      phone: "+10000000001",
+    });
+
+    const consentRows = await db.select({
+      contactShared: jobsApplications.contactShared,
+      contactSharedAt: jobsApplications.contactSharedAt,
+    }).from(jobsApplications)
+      .where(eq(jobsApplications.candidateId, consentCandidateProfileId));
+    expect(consentRows).toHaveLength(1);
+    expect(consentRows[0].contactShared).toBe(true);
+    expect(consentRows[0].contactSharedAt).toBeInstanceOf(Date);
+  });
+
+  it("limits employer application management and records allowed status changes", async () => {
+    const application = await accountRequest(
+      candidate,
+      "GET",
+      "/jobs/me/applications",
+    );
+    const applicationId = application.body[0]?.id as string;
+    expect(applicationId).toBeTruthy();
+
+    const otherEmployerStatus = await accountRequest(
+      otherEmployer,
+      "PATCH",
+      `/jobs/me/employer/applications/${applicationId}/status`,
+      { status: "under_review" },
+    );
+    expect(otherEmployerStatus.status).toBe(404);
+
+    const underReview = await accountRequest(
+      employer,
+      "PATCH",
+      `/jobs/me/employer/applications/${applicationId}/status`,
+      { status: "under_review", note: "Synthetic review." },
+    );
+    expect(underReview.status).toBe(200);
+    const invalidTransition = await accountRequest(
+      employer,
+      "PATCH",
+      `/jobs/me/employer/applications/${applicationId}/status`,
+      { status: "hired" },
+    );
+    expect(invalidTransition.status).toBe(409);
+
+    const applications = await accountRequest(
+      employer,
+      "GET",
+      "/jobs/me/employer/applications",
+    );
+    const managed = applications.body.find(
+      (row: { id: string }) => row.id === applicationId,
+    );
+    expect(managed.status).toBe("under_review");
+    expect(managed.statusHistory.map(
+      (entry: { toStatus: string }) => entry.toStatus,
+    )).toEqual(["submitted", "under_review"]);
+
+    const history = await db.select().from(jobsApplicationStatusHistory)
+      .where(eq(jobsApplicationStatusHistory.applicationId,
+        Number((await db.select({ id: jobsApplications.id })
+          .from(jobsApplications)
+          .where(eq(jobsApplications.publicId, applicationId))
+          .limit(1))[0]?.id)));
+    expect(history).toHaveLength(2);
+
+    const appAuditCount = await count(
+      `SELECT count(*) FROM jobs_audit_events
+       WHERE actor_account_id = $1 AND action = 'application_submitted'`,
+      [candidate.id],
+    );
+    const employerNotificationCount = await count(
+      `SELECT count(*) FROM jobs_notifications
+       WHERE account_id = $1 AND kind = 'application_received'`,
+      [employer.id],
+    );
+    expect(appAuditCount).toBe(1);
+    expect(employerNotificationCount).toBe(2);
+    expect(await count(
+      `SELECT count(*) FROM jobs_audit_events
+       WHERE actor_account_id = $1 AND action = 'application_status_changed'`,
+      [employer.id],
+    )).toBe(1);
+    expect(await count(
+      `SELECT count(*) FROM jobs_notifications
+       WHERE account_id = $1 AND kind = 'application_status'`,
+      [candidate.id],
+    )).toBe(1);
+  });
+
+  it("rolls back application history and audit when its notification write fails", async () => {
+    const rollbackProfile = await createCandidateProfile(
+      rollbackCandidate,
+      "rollback",
+    );
+    expect(rollbackProfile.status).toBe(200);
+    const beforeApplications = await count(
+      `SELECT count(*) FROM jobs_applications
+       WHERE candidate_id = (
+         SELECT id FROM jobs_candidate_profiles WHERE account_id = $1
+       ) AND vacancy_id = (
+         SELECT id FROM jobs_vacancies WHERE public_id = $2
+       )`,
+      [rollbackCandidate.id, vacancyId],
+    );
+    const beforeAudits = await count(
+      `SELECT count(*) FROM jobs_audit_events
+       WHERE actor_account_id = $1 AND action = 'application_submitted'`,
+      [rollbackCandidate.id],
+    );
+    const beforeNotifications = await count(
+      `SELECT count(*) FROM jobs_notifications
+       WHERE account_id = $1 AND kind = 'application_received'`,
+      [employer.id],
+    );
+
+    await pool.query(`
+      CREATE FUNCTION jobs_ci_fail_notification() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'synthetic notification failure'
+          USING ERRCODE = 'P0001';
+      END;
+      $$
+    `);
+    await pool.query(`
+      CREATE TRIGGER jobs_ci_fail_notification
+      BEFORE INSERT ON jobs_notifications
+      FOR EACH ROW EXECUTE FUNCTION jobs_ci_fail_notification()
+    `);
+
+    try {
+      const failed = await accountRequest(
+        rollbackCandidate,
+        "POST",
+        `/jobs/vacancies/${vacancyId}/applications`,
+        { coverNote: "Synthetic rollback case.", shareContactDetails: false },
+      );
+      expect(failed.status).toBe(503);
+    } finally {
+      await pool.query(
+        "DROP TRIGGER IF EXISTS jobs_ci_fail_notification ON jobs_notifications",
+      );
+      await pool.query("DROP FUNCTION IF EXISTS jobs_ci_fail_notification()");
+    }
+
+    expect(await count(
+      `SELECT count(*) FROM jobs_applications
+       WHERE candidate_id = (
+         SELECT id FROM jobs_candidate_profiles WHERE account_id = $1
+       ) AND vacancy_id = (
+         SELECT id FROM jobs_vacancies WHERE public_id = $2
+       )`,
+      [rollbackCandidate.id, vacancyId],
+    )).toBe(beforeApplications);
+    expect(await count(
+      `SELECT count(*) FROM jobs_application_status_history h
+       JOIN jobs_applications a ON a.id = h.application_id
+       JOIN jobs_candidate_profiles c ON c.id = a.candidate_id
+       WHERE c.account_id = $1 AND a.vacancy_id = (
+         SELECT id FROM jobs_vacancies WHERE public_id = $2
+       )`,
+      [rollbackCandidate.id, vacancyId],
+    )).toBe(0);
+    expect(await count(
+      `SELECT count(*) FROM jobs_audit_events
+       WHERE actor_account_id = $1 AND action = 'application_submitted'`,
+      [rollbackCandidate.id],
+    )).toBe(beforeAudits);
+    expect(await count(
+      `SELECT count(*) FROM jobs_notifications
+       WHERE account_id = $1 AND kind = 'application_received'`,
+      [employer.id],
+    )).toBe(beforeNotifications);
+  });
+});

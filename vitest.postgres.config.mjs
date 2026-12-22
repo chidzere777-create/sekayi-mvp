@@ -11,6 +11,7 @@ export default defineConfig({
       'artifacts/api-server/tests/marketplace.postgres.ts',
       'artifacts/api-server/tests/bulk-listings.postgres.ts',
       'artifacts/api-server/tests/checkout.postgres.ts',
+      'artifacts/api-server/tests/jobs.postgres.ts',
       'artifacts/api-server/tests/workers-lifecycle.postgres.ts',
     ],
     fileParallelism: false,
