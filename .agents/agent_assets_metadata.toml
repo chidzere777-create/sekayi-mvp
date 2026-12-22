@@ -84,3 +84,17 @@ mtime_ms = 1797600923281
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/2da5ebb6-f41f-4904-8ea7-9e57eeb55f87/c77abf8b-2cf5-4f86-b99e-f4b579dd4bc1"
 storage_version_token = "1797600924069781"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "PNmjhrnDCe_g2P63Ko-aI"
+uri = "file://.local/review-artifacts/sekayijobs-j2-candidate/deliverable/sekayijobs-j2-candidate-review.tar.gz"
+type = "unspecified"
+title = "SekayiJobs J2 review candidate"
+description = "Partial isolated candidate with reproducible Jobs generation, manifest, checksums, and verification results. Strict UI type correction remains unresolved."
+logical_id = "77015d08-ff7e-4ba2-a707-38502988af3c"
+content_hash = "sha256:e8cfd44e442b9d374df27789306b999e4095cb613c3d248baf213b5cb64e2752"
+size = 45588
+mtime_ms = 1797975706548
+storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/77015d08-ff7e-4ba2-a707-38502988af3c/072ea372-32a7-4478-95ee-e66d18a0c720"
+storage_version_token = "1797975721880603"
+content_type = "application/octet-stream"
