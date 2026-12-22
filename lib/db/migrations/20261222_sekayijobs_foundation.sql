@@ -1,5 +1,3 @@
-BEGIN;
-
 CREATE TABLE jobs_employer_profiles (
   id serial PRIMARY KEY, public_id uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE,
   account_id integer NOT NULL UNIQUE REFERENCES sekayi_accounts(id) ON DELETE CASCADE,
@@ -69,4 +67,3 @@ CREATE TABLE jobs_audit_events (
 );
 CREATE INDEX jobs_audit_subject_idx ON jobs_audit_events(subject_type,subject_id,created_at);
 
-COMMIT;

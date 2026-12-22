@@ -5,6 +5,267 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type JobsEmployerInputEmployerType = typeof JobsEmployerInputEmployerType[keyof typeof JobsEmployerInputEmployerType];
+
+
+export const JobsEmployerInputEmployerType = {
+  company: 'company',
+  individual: 'individual',
+} as const;
+
+export interface JobsEmployerInput {
+  employerType: JobsEmployerInputEmployerType;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  displayName: string;
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  description?: string | null;
+  /** @nullable */
+  contactEmail?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  contactPhone?: string | null;
+}
+
+export type JobsEmployer = JobsEmployerInput & {
+  id: string;
+  publicId?: string;
+};
+
+export type JobsVacancyInputEmploymentType = typeof JobsVacancyInputEmploymentType[keyof typeof JobsVacancyInputEmploymentType];
+
+
+export const JobsVacancyInputEmploymentType = {
+  full_time: 'full_time',
+  part_time: 'part_time',
+  contract: 'contract',
+  temporary: 'temporary',
+  internship: 'internship',
+} as const;
+
+export type JobsVacancyInputWorkplaceType = typeof JobsVacancyInputWorkplaceType[keyof typeof JobsVacancyInputWorkplaceType];
+
+
+export const JobsVacancyInputWorkplaceType = {
+  onsite: 'onsite',
+  hybrid: 'hybrid',
+  remote: 'remote',
+} as const;
+
+export type JobsVacancyInputSalaryType = typeof JobsVacancyInputSalaryType[keyof typeof JobsVacancyInputSalaryType];
+
+
+export const JobsVacancyInputSalaryType = {
+  fixed: 'fixed',
+  range: 'range',
+  negotiable: 'negotiable',
+  not_disclosed: 'not_disclosed',
+} as const;
+
+export interface JobsVacancyInput {
+  /**
+     * @minLength 3
+     * @maxLength 160
+     */
+  title: string;
+  /**
+     * @minLength 20
+     * @maxLength 12000
+     */
+  description: string;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  location?: string | null;
+  employmentType: JobsVacancyInputEmploymentType;
+  workplaceType: JobsVacancyInputWorkplaceType;
+  salaryType?: JobsVacancyInputSalaryType;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  salaryMin?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  salaryMax?: number | null;
+  submit?: boolean;
+}
+
+export type JobsVacancyEmployerType = typeof JobsVacancyEmployerType[keyof typeof JobsVacancyEmployerType];
+
+
+export const JobsVacancyEmployerType = {
+  company: 'company',
+  individual: 'individual',
+} as const;
+
+export type JobsVacancyStatus = typeof JobsVacancyStatus[keyof typeof JobsVacancyStatus];
+
+
+export const JobsVacancyStatus = {
+  draft: 'draft',
+  pending_review: 'pending_review',
+  published: 'published',
+  rejected: 'rejected',
+  paused: 'paused',
+  closed: 'closed',
+} as const;
+
+export type JobsVacancy = JobsVacancyInput & ({
+  id: string;
+  employer?: string;
+  employerType?: JobsVacancyEmployerType;
+  status?: JobsVacancyStatus;
+  /** @nullable */
+  publishedAt?: string | null;
+  /** @nullable */
+  submittedAt?: string | null;
+});
+
+export interface JobsCandidateInput {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  displayName: string;
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  summary?: string | null;
+  /**
+     * @maxItems 30
+     * @items.maxLength 80
+     */
+  skills?: string[];
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  experience?: string | null;
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  education?: string | null;
+  /** @nullable */
+  privateEmail?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  privatePhone?: string | null;
+}
+
+export type JobsCandidate = JobsCandidateInput & {
+  id: string;
+  visibility: 'private';
+};
+
+export interface JobsApplicationInput {
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  coverNote?: string | null;
+  /** Contact details are shared with this employer only when true. */
+  shareContactDetails: boolean;
+}
+
+export type JobsApplicationStatusHistoryItem = {
+  /** @nullable */
+  fromStatus?: string | null;
+  toStatus: string;
+  /** @nullable */
+  note?: string | null;
+  createdAt: string;
+};
+
+/**
+ * @nullable
+ */
+export type JobsApplicationContact = {
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+} | null;
+
+export interface JobsApplication {
+  id: string;
+  status: string;
+  /** @nullable */
+  coverNote?: string | null;
+  candidateName?: string;
+  /** @nullable */
+  summary?: string | null;
+  skills?: string[];
+  contactShared?: boolean;
+  createdAt?: string;
+  vacancyId?: string;
+  vacancyTitle?: string;
+  statusHistory?: JobsApplicationStatusHistoryItem[];
+  /** @nullable */
+  contact?: JobsApplicationContact;
+}
+
+export type JobsApplicationStatusInputStatus = typeof JobsApplicationStatusInputStatus[keyof typeof JobsApplicationStatusInputStatus];
+
+
+export const JobsApplicationStatusInputStatus = {
+  under_review: 'under_review',
+  shortlisted: 'shortlisted',
+  interview: 'interview',
+  offered: 'offered',
+  hired: 'hired',
+  rejected: 'rejected',
+} as const;
+
+export interface JobsApplicationStatusInput {
+  status: JobsApplicationStatusInputStatus;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  note?: string | null;
+}
+
+export type JobsModerationInputDecision = typeof JobsModerationInputDecision[keyof typeof JobsModerationInputDecision];
+
+
+export const JobsModerationInputDecision = {
+  published: 'published',
+  rejected: 'rejected',
+} as const;
+
+export interface JobsModerationInput {
+  decision: JobsModerationInputDecision;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  reason: string;
+}
+
+export interface JobsNotification {
+  id: number;
+  kind: string;
+  message: string;
+  /** @nullable */
+  readAt?: string | null;
+  createdAt: string;
+}
+
 export type WorkersDisputeStatus = typeof WorkersDisputeStatus[keyof typeof WorkersDisputeStatus];
 
 

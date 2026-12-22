@@ -40,7 +40,7 @@
     {
       "id": "20261222_sekayijobs_foundation",
       "file": "20261222_sekayijobs_foundation.sql",
-      "sha256": "458473e8bffeb0c6bf2340e4926c839208b257cc00d4237e2a3458a4e9f567e3",
+      "sha256": "3eacf39e22d1a7ce24db3e3673c5c49710badeecde83f3247ccc5a12d81cbe07",
       "transactional": true,
       "transactionOwner": "runner",
       "kind": "migration",

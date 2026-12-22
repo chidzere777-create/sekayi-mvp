@@ -22,6 +22,8 @@ tags:
     description: Marketplace order operations
   - name: workers
     description: SekayiWorkers public discovery and provider application operations
+  - name: jobs
+    description: SekayiJobs vacancies, applications and moderation
 paths:
   /riders:
     get:
@@ -1285,6 +1287,306 @@ paths:
           description: Existing case reopened without deleting history
         "409":
           $ref: "#/components/responses/RiderError"
+  /jobs/vacancies:
+    get:
+      operationId: listJobVacancies
+      tags: [jobs]
+      summary: List published Jobs vacancies
+      responses:
+        "200":
+          description: Published vacancies only
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsVacancy"
+  /jobs/vacancies/{vacancyId}:
+    get:
+      operationId: getPublicJobsVacancy
+      tags: [jobs]
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      responses:
+        "200":
+          description: Published vacancy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsVacancy"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /jobs/me/employer:
+    get:
+      operationId: getMyJobsEmployer
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Current account employer profile
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/JobsEmployer"
+                  - type: "null"
+    put:
+      operationId: saveMyJobsEmployer
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsEmployerInput"
+      responses:
+        "200":
+          description: Saved employer profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsEmployer"
+  /jobs/me/vacancies:
+    get:
+      operationId: listMyJobsVacancies
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Current employer's vacancies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsVacancy"
+    post:
+      operationId: createJobsVacancy
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsVacancyInput"
+      responses:
+        "201":
+          description: Created draft or submitted vacancy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsVacancy"
+  /jobs/me/vacancies/{vacancyId}:
+    patch:
+      operationId: updateMyJobsVacancy
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsVacancyInput"
+      responses:
+        "200":
+          description: Updated draft, or submitted for moderation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsVacancy"
+  /jobs/me/candidate:
+    get:
+      operationId: getMyJobsCandidate
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Candidate profile for the current account
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/JobsCandidate"
+                  - type: "null"
+    put:
+      operationId: saveMyJobsCandidate
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsCandidateInput"
+      responses:
+        "200":
+          description: Saved private candidate profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsCandidate"
+  /jobs/vacancies/{vacancyId}/applications:
+    post:
+      operationId: applyToJobsVacancy
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsApplicationInput"
+      responses:
+        "201":
+          description: Application submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsApplication"
+  /jobs/me/applications:
+    get:
+      operationId: listMyJobsApplications
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Applications belonging to the current candidate
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsApplication"
+  /jobs/me/applications/{applicationId}/withdraw:
+    post:
+      operationId: withdrawJobsApplication
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsApplicationId"
+      responses:
+        "200":
+          description: Application withdrawn
+  /jobs/me/employer/applications:
+    get:
+      operationId: listJobsEmployerApplications
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Applications to vacancies owned by the current employer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsApplication"
+  /jobs/me/employer/applications/{applicationId}/status:
+    patch:
+      operationId: updateJobsApplicationStatus
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsApplicationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsApplicationStatusInput"
+      responses:
+        "200":
+          description: Updated application status and history
+  /jobs/admin/access:
+    get:
+      operationId: checkJobsAdminAccess
+      tags: [jobs]
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Current Clerk user passed the verified-email allowlist
+  /jobs/admin/vacancies:
+    get:
+      operationId: listJobsModerationQueue
+      tags: [jobs]
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Vacancies awaiting moderation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsVacancy"
+  /jobs/admin/vacancies/{vacancyId}/decision:
+    patch:
+      operationId: decideJobsVacancy
+      tags: [jobs]
+      security:
+        - ClerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsModerationInput"
+      responses:
+        "200":
+          description: Moderation decision recorded
+  /jobs/me/notifications:
+    get:
+      operationId: listJobsNotifications
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Current account notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsNotification"
+  /jobs/me/notifications/{notificationId}/read:
+    patch:
+      operationId: markJobsNotificationRead
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Notification marked as read
 components:
   securitySchemes:
     ClerkSession:
@@ -1338,6 +1640,20 @@ components:
       schema:
         type: string
         format: uuid
+    JobsVacancyId:
+      in: path
+      name: vacancyId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    JobsApplicationId:
+      in: path
+      name: applicationId
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     RiderError:
       description: Rider request rejected or rider service unavailable
@@ -1352,6 +1668,119 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    JobsEmployerInput:
+      type: object
+      required: [employerType, displayName]
+      properties:
+        employerType: { type: string, enum: [company, individual] }
+        displayName: { type: string, minLength: 1, maxLength: 160 }
+        description: { type: ["string", "null"], maxLength: 4000 }
+        contactEmail: { type: ["string", "null"], format: email }
+        contactPhone: { type: ["string", "null"], maxLength: 40 }
+    JobsEmployer:
+      allOf:
+        - $ref: "#/components/schemas/JobsEmployerInput"
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+            publicId: { type: string, format: uuid }
+    JobsVacancyInput:
+      type: object
+      required: [title, description, employmentType, workplaceType]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 160 }
+        description: { type: string, minLength: 20, maxLength: 12000 }
+        location: { type: ["string", "null"], maxLength: 160 }
+        employmentType: { type: string, enum: [full_time, part_time, contract, temporary, internship] }
+        workplaceType: { type: string, enum: [onsite, hybrid, remote] }
+        salaryType: { type: string, enum: [fixed, range, negotiable, not_disclosed], default: not_disclosed }
+        salaryMin: { type: ["number", "null"], minimum: 0 }
+        salaryMax: { type: ["number", "null"], minimum: 0 }
+        submit: { type: boolean, default: false }
+    JobsVacancy:
+      allOf:
+        - $ref: "#/components/schemas/JobsVacancyInput"
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+            employer: { type: string }
+            employerType: { type: string, enum: [company, individual] }
+            status: { type: string, enum: [draft, pending_review, published, rejected, paused, closed] }
+            publishedAt: { type: ["string", "null"], format: date-time }
+            submittedAt: { type: ["string", "null"], format: date-time }
+    JobsCandidateInput:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 160 }
+        summary: { type: ["string", "null"], maxLength: 4000 }
+        skills: { type: array, maxItems: 30, items: { type: string, maxLength: 80 } }
+        experience: { type: ["string", "null"], maxLength: 4000 }
+        education: { type: ["string", "null"], maxLength: 4000 }
+        privateEmail: { type: ["string", "null"], format: email }
+        privatePhone: { type: ["string", "null"], maxLength: 40 }
+    JobsCandidate:
+      allOf:
+        - $ref: "#/components/schemas/JobsCandidateInput"
+        - type: object
+          required: [id, visibility]
+          properties:
+            id: { type: string, format: uuid }
+            visibility: { type: string, const: private }
+    JobsApplicationInput:
+      type: object
+      required: [shareContactDetails]
+      properties:
+        coverNote: { type: ["string", "null"], maxLength: 4000 }
+        shareContactDetails: { type: boolean, description: Contact details are shared with this employer only when true. }
+    JobsApplication:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string }
+        coverNote: { type: ["string", "null"] }
+        candidateName: { type: string }
+        summary: { type: ["string", "null"] }
+        skills: { type: array, items: { type: string } }
+        contactShared: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        vacancyId: { type: string, format: uuid }
+        vacancyTitle: { type: string }
+        statusHistory:
+          type: array
+          items:
+            type: object
+            required: [toStatus, createdAt]
+            properties:
+              fromStatus: { type: ["string", "null"] }
+              toStatus: { type: string }
+              note: { type: ["string", "null"] }
+              createdAt: { type: string, format: date-time }
+        contact: { type: ["object", "null"], properties: { email: { type: ["string", "null"] }, phone: { type: ["string", "null"] } } }
+    JobsApplicationStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [under_review, shortlisted, interview, offered, hired, rejected] }
+        note: { type: ["string", "null"], maxLength: 1000 }
+    JobsModerationInput:
+      type: object
+      required: [decision, reason]
+      properties:
+        decision: { type: string, enum: [published, rejected] }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    JobsNotification:
+      type: object
+      required: [id, kind, message, createdAt]
+      properties:
+        id: { type: integer }
+        kind: { type: string }
+        message: { type: string }
+        readAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
     WorkersDisputeStatus:
       type: string
       enum: [awaiting_provider, awaiting_customer, under_review, resolved, dismissed]
