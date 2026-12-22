@@ -36,6 +36,15 @@
       "transactional": true,
       "transactionOwner": "migration_file",
       "kind": "migration"
+    },
+    {
+      "id": "20261222_sekayijobs_foundation",
+      "file": "20261222_sekayijobs_foundation.sql",
+      "sha256": "458473e8bffeb0c6bf2340e4926c839208b257cc00d4237e2a3458a4e9f567e3",
+      "transactional": true,
+      "transactionOwner": "runner",
+      "kind": "migration",
+      "requires": ["00000000_sekayi_baseline_v1"]
     }
   ]
 }

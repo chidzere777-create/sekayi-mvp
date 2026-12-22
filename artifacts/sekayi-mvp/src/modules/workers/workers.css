@@ -2661,6 +2661,12 @@
   margin-bottom: 18px;
 }
 
+.workers-jobs-module {
+  --workers-primary: #0F6B68;
+  --workers-soft: #E7F3F1;
+  --workers-deep: #0B5654;
+}
+
 .workers-jobs-subnav {
   display: flex;
   flex-wrap: wrap;

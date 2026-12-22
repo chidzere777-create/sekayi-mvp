@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   BriefcaseBusiness,
@@ -17,6 +17,18 @@ const normalize = (value) =>
     .toLocaleLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+
+const JOBS_API = `${(import.meta.env.BASE_URL || "/").replace(/\/$/, "")}/api/jobs`;
+async function jobsRequest(path, options = {}) {
+  const response = await fetch(`${JOBS_API}${path}`, {
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    ...options,
+  });
+  const body = response.status === 204 ? null : await response.json();
+  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`);
+  return body;
+}
 
 function vacancyType(vacancy) {
   return vacancy.employmentType || vacancy.type || "";
@@ -257,13 +269,27 @@ export default function SekayiJobs({
   onRetry,
 }) {
   const [section, setSection] = useState("vacancies");
+  const [liveVacancies, setLiveVacancies] = useState(null);
+  const [liveLoading, setLiveLoading] = useState(true);
+  const [liveError, setLiveError] = useState("");
+  const refreshVacancies = async () => {
+    setLiveLoading(true);
+    setLiveError("");
+    try { setLiveVacancies(await jobsRequest("/vacancies")); }
+    catch (err) { setLiveError(err.message || "Unable to load vacancies."); }
+    finally { setLiveLoading(false); }
+  };
+  useEffect(() => { refreshVacancies(); }, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLocation, setSelectedLocation] = useState("Harare");
   const [employmentType, setEmploymentType] = useState("all");
   const [selectedVacancyId, setSelectedVacancyId] = useState(null);
   const cityOptions = locations.filter((loc) => loc.locationType === "city");
-  const hasVacancySource = Array.isArray(vacancies);
-  const publishedVacancies = hasVacancySource ? vacancies : [];
+  const hasVacancySource = Array.isArray(vacancies) || Array.isArray(liveVacancies);
+  const publishedVacancies = Array.isArray(vacancies) ? vacancies : (liveVacancies || []);
+  loading = loading || (vacancies === null && liveLoading);
+  error = error || (vacancies === null && liveError);
+  onRetry = onRetry || refreshVacancies;
   const visibleVacancies = useMemo(
     () =>
       filterJobVacancies(publishedVacancies, {
@@ -296,13 +322,11 @@ export default function SekayiJobs({
     >
       <div className="workers-jobs-hero">
         <div className="workers-service-hero-copy">
-          <p className="workers-eyebrow">SekayiWorkers · Sekayi Jobs</p>
+          <p className="workers-eyebrow">Sekayi Jobs</p>
           <h1 id="workers-jobs-title">Local jobs and vacancies in Zimbabwe</h1>
           <p className="workers-positioning">Work • Skills • Opportunities</p>
           <p className="workers-intro">
-            Browse published opportunities and review role details. Applications
-            and employer tools will remain unavailable until their supported
-            workflows are ready.
+            Find real vacancies or create an employer profile. Candidate details stay private unless you consent to share them with an application.
           </p>
         </div>
 
