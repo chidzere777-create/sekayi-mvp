@@ -15,5 +15,5 @@
 - [Sekayi department colors](sekayi-department-colors.md) — Market uses green; SekayiWorkers uses orange, with gold and cream support.
 - [Sekayi migration authority](sekayi-migration-authority.md) — Ordered SQL migrations and ledger are authoritative; adoption and production verification need separate approval.
 - [Sekayi source lineage](sekayi-source-lineage.md) — Use the full Sekayi application release lineage; reconcile separate Marketplace backend changes before migration integration.
-- [OpenAPI codegen dependency mismatch](openapi-codegen-dependency-mismatch.md) — Codegen currently stops because execa expects a default export missing from installed cross-spawn 8.
+- [OpenAPI codegen dependency mismatch](openapi-codegen-dependency-mismatch.md) — Keep the `execa>cross-spawn: 7.1.1` workspace override and named requestBody schemas so Orval codegen and api-zod typecheck pass.
 - [SekayiJobs boundary](sekayi-jobs-boundary.md) — Jobs is an employment module, separate from Workers service-provider listings.

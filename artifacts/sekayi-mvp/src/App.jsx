@@ -228,7 +228,13 @@ function App() {
   const [sellerBusy, setSellerBusy] = useState(false)
   const [editingSeller, setEditingSeller] = useState(false)
   const [sellerEditForm, setSellerEditForm] = useState({ ...EMPTY_PERSON, product: '' })
+  const [sellerRecoveryCode, setSellerRecoveryCode] = useState('')
+  const [sellerRecoveryInput, setSellerRecoveryInput] = useState('')
+  const [sellerRecoveryBusy, setSellerRecoveryBusy] = useState(false)
   const [buyerBusy, setBuyerBusy] = useState(false)
+  const [buyerRecoveryCode, setBuyerRecoveryCode] = useState('')
+  const [buyerRecoveryInput, setBuyerRecoveryInput] = useState('')
+  const [buyerRecoveryBusy, setBuyerRecoveryBusy] = useState(false)
   const [orderBusy, setOrderBusy] = useState(false)
 
   const searchRef = useRef('')
@@ -401,7 +407,7 @@ function App() {
     setShopError('')
     setShopLoading(true)
     marketplaceApi
-      .getSeller(id)
+      .getPublicShop(id)
       .then((result) => { if (active) setShop(result) })
       .catch((error) => {
         if (!active) return
@@ -458,7 +464,7 @@ function App() {
         setCartId(nextCart.id)
       })
       .catch((error) => {
-        if (error.status === 404) {
+        if (error.status === 401 || error.status === 403 || error.status === 404) {
           localStorage.removeItem('sekayiBuyer')
           setBuyer(null)
           setCart([])
@@ -469,38 +475,30 @@ function App() {
       })
   }, [buyer?.id])
 
-  // saved buyer session
+  // saved buyer session (restored from HttpOnly ownership cookie via /buyers/me)
   useEffect(() => {
     let active = true
-    const storedBuyer = readStoredJson('sekayiBuyer', null)
-    const buyerId = Number(storedBuyer?.id)
-    if (!isValidBuyerId(buyerId)) {
-      localStorage.removeItem('sekayiBuyer')
-      setBuyer(null)
-      setBuyerSessionError(false)
-      setBuyerSessionLoading(false)
-      return () => {
-        active = false
-      }
-    }
+    const hadStoredBuyer = Boolean(readStoredJson('sekayiBuyer', null)?.id)
     marketplaceApi
-      .getBuyer(buyerId)
+      .getMyBuyer()
       .then((savedBuyer) => {
         if (!active) return
-        if (!isValidBuyerId(savedBuyer?.id) || Number(savedBuyer.id) !== buyerId) {
+        if (!isValidBuyerId(savedBuyer?.id)) {
           localStorage.removeItem('sekayiBuyer')
           setBuyer(null)
           return
         }
         setBuyer(savedBuyer)
+        setBuyerSessionError(false)
         localStorage.setItem('sekayiBuyer', JSON.stringify(savedBuyer))
       })
       .catch((error) => {
         if (!active) return
-        if (error.status === 404) {
+        if (error.status === 401 || error.status === 403 || error.status === 404) {
           localStorage.removeItem('sekayiBuyer')
           setBuyer(null)
-        } else {
+          setBuyerSessionError(false)
+        } else if (hadStoredBuyer) {
           setApiError(error.message)
           setBuyerSessionError(true)
         }
@@ -517,19 +515,14 @@ function App() {
   const [sellerCheckKey, setSellerCheckKey] = useState(0)
   useEffect(() => {
     let active = true
-    const stored = readStoredJson('sekayiSeller', null)
-    const id = Number(stored?.id)
-    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
-      if (stored) localStorage.removeItem('sekayiSeller')
-      setSeller(null)
-      return undefined
-    }
+    const hadStoredSeller = Boolean(readStoredJson('sekayiSeller', null)?.id)
     setSellerSessionError('')
     marketplaceApi
-      .getSeller(id)
+      .getMySeller()
       .then((saved) => {
         if (!active) return
-        if (Number(saved?.id) !== id) {
+        const id = Number(saved?.id)
+        if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
           localStorage.removeItem('sekayiSeller')
           setSeller(null)
           return
@@ -539,10 +532,10 @@ function App() {
       })
       .catch((error) => {
         if (!active) return
-        if (error.status === 404 || error.status === 400) {
+        if (error.status === 401 || error.status === 403 || error.status === 404 || error.status === 400) {
           localStorage.removeItem('sekayiSeller')
           setSeller(null)
-        } else {
+        } else if (hadStoredSeller) {
           setSellerSessionError('Could not verify your seller account. Check your connection and retry.')
         }
       })
@@ -1775,12 +1768,14 @@ function App() {
               setSellerBusy(true)
               try {
                 const created = await marketplaceApi.createSeller(body)
+                const createdSeller = created?.seller ?? created
                 trackEvent('seller_registered')
-                localStorage.setItem('sekayiSeller', JSON.stringify(created))
-                setSeller(created)
-                alert('Seller registration successful!')
+                localStorage.setItem('sekayiSeller', JSON.stringify(createdSeller))
+                setSeller(createdSeller)
+                setSellerRecoveryCode(created?.recoveryCode || '')
                 setSellerForm(EMPTY_PERSON)
                 setShowSellerForm(false)
+                setShowSellerDashboard(true)
               } catch (error) {
                 alert(error.message)
               } finally {
@@ -1789,6 +1784,43 @@ function App() {
             }}
           >
             {sellerBusy ? 'Registering…' : 'Register as Seller'}
+          </button>
+          <hr />
+          <p className="muted">Already have a seller shop on another device? Paste your one-time recovery code below.</p>
+          <Field label="Seller recovery code">
+            <input
+              type="text"
+              value={sellerRecoveryInput}
+              onChange={(event) => setSellerRecoveryInput(event.target.value)}
+              placeholder="Paste recovery code"
+              autoComplete="off"
+            />
+          </Field>
+          <button
+            type="button"
+            className="btn block"
+            disabled={sellerRecoveryBusy}
+            onClick={async () => {
+              const code = sellerRecoveryInput.trim()
+              if (!code) return alert('Please enter your seller recovery code.')
+              setSellerRecoveryBusy(true)
+              try {
+                const recovered = await marketplaceApi.recoverSeller(code)
+                const recoveredSeller = recovered?.seller ?? recovered
+                localStorage.setItem('sekayiSeller', JSON.stringify(recoveredSeller))
+                setSeller(recoveredSeller)
+                setSellerRecoveryCode(recovered?.recoveryCode || '')
+                setSellerRecoveryInput('')
+                setShowSellerForm(false)
+                setShowSellerDashboard(true)
+              } catch (error) {
+                alert(error.message)
+              } finally {
+                setSellerRecoveryBusy(false)
+              }
+            }}
+          >
+            {sellerRecoveryBusy ? 'Recovering…' : 'Recover Seller Account'}
           </button>
         </Modal>
       )}
@@ -1845,6 +1877,22 @@ function App() {
                   <button type="button" className="btn" onClick={() => { setShowSellerDashboard(false); setEditingSeller(false); openShop(seller.id) }}><Store size={16} /> View public shop</button>
                   <button
                     type="button"
+                    className="btn"
+                    disabled={sellerRecoveryBusy}
+                    onClick={async () => {
+                      setSellerRecoveryBusy(true)
+                      try {
+                        const result = await marketplaceApi.issueSellerRecoveryCode()
+                        setSellerRecoveryCode(result?.recoveryCode || '')
+                      } catch (error) {
+                        alert(error.message)
+                      } finally {
+                        setSellerRecoveryBusy(false)
+                      }
+                    }}
+                  >{sellerRecoveryBusy ? 'Generating…' : 'New recovery code'}</button>
+                  <button
+                    type="button"
                     className="btn danger"
                     onClick={async () => {
                       const confirmed = window.confirm(
@@ -1855,6 +1903,7 @@ function App() {
                         await marketplaceApi.deleteSeller(seller.id)
                         localStorage.removeItem('sekayiSeller')
                         setSeller(null)
+                        setSellerRecoveryCode('')
                         setSellerOrderCount(0)
                         setSellerProducts([])
                         setPopular((items) => items.filter((item) => Number(item.sellerId) !== Number(seller.id)))
@@ -1867,6 +1916,17 @@ function App() {
                     }}
                   ><Trash2 size={16} /> Delete account</button>
                 </div>
+                {sellerRecoveryCode && (
+                  <div className="panel-card" role="status" style={{ marginTop: 12 }}>
+                    <p><strong>Save your one-time seller recovery code</strong></p>
+                    <p className="muted">Keep this code somewhere safe. You will need it to restore your shop on a new browser or device. It is only shown once.</p>
+                    <input type="text" readOnly value={sellerRecoveryCode} onFocus={(event) => event.currentTarget.select()} aria-label="Seller recovery code" />
+                    <div className="btn-row" style={{ marginTop: 8 }}>
+                      <button type="button" className="btn primary" onClick={() => navigator.clipboard?.writeText(sellerRecoveryCode)}>Copy code</button>
+                      <button type="button" className="btn" onClick={() => setSellerRecoveryCode('')}>I saved it</button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -2081,14 +2141,15 @@ function App() {
                   if (!body.name || !body.whatsapp || !body.location) return alert('Please complete all fields.')
                   setBuyerBusy(true)
                   try {
-                    const newBuyer = await marketplaceApi.createBuyer(body)
+                    const created = await marketplaceApi.createBuyer(body)
+                    const newBuyer = created?.buyer ?? created
                     trackEvent('buyer_registered')
                     if (!isValidBuyerId(newBuyer?.id)) throw new Error('Buyer registration returned an invalid account ID.')
                     setBuyer(newBuyer)
+                    setBuyerRecoveryCode(created?.recoveryCode || '')
                     setBuyerSessionError(false)
                     setBuyerForm(EMPTY_PERSON)
                     localStorage.setItem('sekayiBuyer', JSON.stringify(newBuyer))
-                    alert('Account created successfully!')
                   } catch (error) {
                     alert(error.message)
                   } finally {
@@ -2096,6 +2157,41 @@ function App() {
                   }
                 }}
               >{buyerBusy ? 'Creating…' : 'Create Account'}</button>
+              <hr />
+              <p className="muted">Already have a buyer account on another device? Paste your one-time recovery code below.</p>
+              <Field label="Buyer recovery code">
+                <input
+                  type="text"
+                  value={buyerRecoveryInput}
+                  onChange={(event) => setBuyerRecoveryInput(event.target.value)}
+                  placeholder="Paste recovery code"
+                  autoComplete="off"
+                />
+              </Field>
+              <button
+                type="button"
+                className="btn block"
+                disabled={buyerRecoveryBusy}
+                onClick={async () => {
+                  const code = buyerRecoveryInput.trim()
+                  if (!code) return alert('Please enter your buyer recovery code.')
+                  setBuyerRecoveryBusy(true)
+                  try {
+                    const recovered = await marketplaceApi.recoverBuyer(code)
+                    const recoveredBuyer = recovered?.buyer ?? recovered
+                    if (!isValidBuyerId(recoveredBuyer?.id)) throw new Error('Buyer recovery returned an invalid account ID.')
+                    setBuyer(recoveredBuyer)
+                    setBuyerRecoveryCode(recovered?.recoveryCode || '')
+                    setBuyerRecoveryInput('')
+                    setBuyerSessionError(false)
+                    localStorage.setItem('sekayiBuyer', JSON.stringify(recoveredBuyer))
+                  } catch (error) {
+                    alert(error.message)
+                  } finally {
+                    setBuyerRecoveryBusy(false)
+                  }
+                }}
+              >{buyerRecoveryBusy ? 'Recovering…' : 'Recover Buyer Account'}</button>
             </>
           ) : editingBuyer ? (
             <>
@@ -2137,6 +2233,22 @@ function App() {
                 <button type="button" className="btn" onClick={() => { setBuyerForm({ name: buyer.name, whatsapp: buyer.whatsapp, location: buyer.location }); setEditingBuyer(true) }}><Pencil size={16} /> Edit Account</button>
                 <button
                   type="button"
+                  className="btn"
+                  disabled={buyerRecoveryBusy}
+                  onClick={async () => {
+                    setBuyerRecoveryBusy(true)
+                    try {
+                      const result = await marketplaceApi.issueBuyerRecoveryCode()
+                      setBuyerRecoveryCode(result?.recoveryCode || '')
+                    } catch (error) {
+                      alert(error.message)
+                    } finally {
+                      setBuyerRecoveryBusy(false)
+                    }
+                  }}
+                >{buyerRecoveryBusy ? 'Generating…' : 'New recovery code'}</button>
+                <button
+                  type="button"
                   className="btn danger"
                   onClick={async () => {
                     const confirmed = window.confirm('Delete this buyer account? Its cart and order history will also be permanently deleted. Seller accounts and products will not be affected.')
@@ -2145,6 +2257,7 @@ function App() {
                       await marketplaceApi.deleteBuyer(buyer.id)
                       localStorage.removeItem('sekayiBuyer')
                       setBuyer(null)
+                      setBuyerRecoveryCode('')
                       setCart([])
                       setCartId(null)
                       setBuyerForm(EMPTY_PERSON)
@@ -2157,6 +2270,17 @@ function App() {
                   }}
                 ><Trash2 size={16} /> Delete Account</button>
               </div>
+              {buyerRecoveryCode && (
+                <div className="panel-card" role="status" style={{ marginTop: 12 }}>
+                  <p><strong>Save your one-time buyer recovery code</strong></p>
+                  <p className="muted">Keep this code somewhere safe. You will need it to restore your account on a new browser or device. It is only shown once.</p>
+                  <input type="text" readOnly value={buyerRecoveryCode} onFocus={(event) => event.currentTarget.select()} aria-label="Buyer recovery code" />
+                  <div className="btn-row" style={{ marginTop: 8 }}>
+                    <button type="button" className="btn primary" onClick={() => navigator.clipboard?.writeText(buyerRecoveryCode)}>Copy code</button>
+                    <button type="button" className="btn" onClick={() => setBuyerRecoveryCode('')}>I saved it</button>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </Modal>

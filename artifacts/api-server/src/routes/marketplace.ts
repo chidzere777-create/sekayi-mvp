@@ -376,6 +376,34 @@ router.post("/sellers/me/recovery-code", requireSellerOwner, async (req, res): P
   }
 });
 
+router.get("/sellers/:sellerId/shop", async (req, res) => {
+  try {
+    const { sellerId } = GetSellerParams.parse(req.params);
+    const [seller] = await db
+      .select({
+        id: sellers.id,
+        name: sellers.name,
+        location: sellers.location,
+        product: sellers.product,
+        whatsapp: sellers.whatsapp,
+      })
+      .from(sellers)
+      .where(eq(sellers.id, sellerId))
+      .limit(1);
+    if (!seller) notFound("Seller not found");
+    const [productCountRow] = await db
+      .select({ count: count() })
+      .from(products)
+      .where(eq(products.sellerId, sellerId));
+    res.json({
+      ...seller,
+      productCount: Number(productCountRow?.count ?? 0),
+    });
+  } catch (error) {
+    sendError(req, res, error, "Unable to retrieve seller shop");
+  }
+});
+
 router.get("/sellers/:sellerId", requireSellerRouteOwner, async (req, res) => {
   try {
     const { sellerId } = GetSellerParams.parse(req.params);

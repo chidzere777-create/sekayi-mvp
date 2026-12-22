@@ -23,35 +23,55 @@ import type {
   BulkPhotoPublishInput,
   BulkPhotoPublishResult,
   Buyer,
+  BuyerCreateResult,
   BuyerInput,
   BuyerUpdate,
   Cart,
   CartItemInput,
   CartItemUpdate,
+  CheckWorkersAdminAccess200,
   Error,
   HealthStatus,
+  LegacyOwnershipClaimInput,
+  LegacyOwnershipClaimResult,
   ListBulkListingSellersParams,
+  ListMyWorkersDisputes200,
   ListProductsParams,
   ListPublicWorkersProvidersParams,
   ListSellersParams,
+  ListWorkersAdminDisputes200,
+  ListWorkersAdminDisputesParams,
   ListWorkersProviderApplications200,
   NotFoundResponse,
   Order,
   OrderCount,
   OrderInput,
   OrderStatusInput,
+  OwnerRecoveryInput,
+  PostWorkersDisputeMessage201,
   Product,
   ProductInput,
   ProductUpdate,
   PublicSellerShop,
+  PublicSellerStorefront,
+  RecoveryCodeResult,
   ReviewWorkersProviderApplication200,
   Rider,
   RiderAccess,
   RiderErrorResponse,
   RiderInput,
   Seller,
+  SellerCreateResult,
   SellerInput,
   SellerUpdate,
+  WorkersDisputeAdminDetail,
+  WorkersDisputeCreateInput,
+  WorkersDisputeDecisionInput,
+  WorkersDisputeDetail,
+  WorkersDisputeInformationRequestInput,
+  WorkersDisputeMessageInput,
+  WorkersDisputeOpened,
+  WorkersDisputeReopenInput,
   WorkersProviderInput,
   WorkersProviderOwnerResponse,
   WorkersProviderReviewInput,
@@ -589,7 +609,7 @@ export const getCreateSellerUrl = () => {
 /**
  * @summary Register a seller
  */
-export const createSeller = async (sellerInput: SellerInput, options?: Parameters<typeof customFetch>[1]): Promise<Seller> => {
+export const createSeller = async (sellerInput: SellerInput, options?: Parameters<typeof customFetch>[1]): Promise<SellerCreateResult> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -605,7 +625,7 @@ export const createSeller = async (sellerInput: SellerInput, options?: Parameter
     }
     return headers;
   };
-return customFetch<Seller>(getCreateSellerUrl(),
+return customFetch<SellerCreateResult>(getCreateSellerUrl(),
   {
     ...options,
     method: 'POST',
@@ -665,6 +685,322 @@ export const useCreateSeller = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getCreateSellerMutationOptions(options));
     }
+
+export const getRecoverSellerUrl = () => {
+
+
+
+
+  return `/api/sellers/recover`
+}
+
+/**
+ * @summary Recover a seller session with a single-use recovery code
+ */
+export const recoverSeller = async (ownerRecoveryInput: OwnerRecoveryInput, options?: Parameters<typeof customFetch>[1]): Promise<SellerCreateResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SellerCreateResult>(getRecoverSellerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(ownerRecoveryInput)
+  }
+);}
+
+
+
+
+
+export const getRecoverSellerMutationKey = () => ['recoverSeller'] as const;
+
+export const getRecoverSellerMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverSeller>>, TError,RecoverSellerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recoverSeller>>, TError,RecoverSellerMutationVariables, TContext> => {
+
+const mutationKey = getRecoverSellerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recoverSeller>>, RecoverSellerMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recoverSeller(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecoverSellerMutationResult = NonNullable<Awaited<ReturnType<typeof recoverSeller>>>
+    export type RecoverSellerMutationBody = BodyType<OwnerRecoveryInput>
+    export type RecoverSellerMutationError = ErrorType<RiderErrorResponse>
+    export type RecoverSellerMutationVariables = {data: BodyType<OwnerRecoveryInput>}
+
+    /**
+ * @summary Recover a seller session with a single-use recovery code
+ */
+export const useRecoverSeller = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverSeller>>, TError,RecoverSellerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recoverSeller>>,
+        TError,
+        RecoverSellerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecoverSellerMutationOptions(options));
+    }
+
+export const getGetCurrentSellerUrl = () => {
+
+
+
+
+  return `/api/sellers/me`
+}
+
+/**
+ * @summary Get the seller associated with the ownership cookie
+ */
+export const getCurrentSeller = async ( options?: Parameters<typeof customFetch>[1]): Promise<Seller> => {
+
+  return customFetch<Seller>(getGetCurrentSellerUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCurrentSellerQueryKey = () => {
+    return [
+    `/api/sellers/me`
+    ] as const;
+    }
+
+
+export const getGetCurrentSellerQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentSeller>>, TError = ErrorType<RiderErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentSeller>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCurrentSellerQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentSeller>>> = ({ signal }) => getCurrentSeller({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentSeller>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCurrentSellerQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentSeller>>>
+export type GetCurrentSellerQueryError = ErrorType<RiderErrorResponse>
+
+
+/**
+ * @summary Get the seller associated with the ownership cookie
+ */
+
+export function useGetCurrentSeller<TData = Awaited<ReturnType<typeof getCurrentSeller>>, TError = ErrorType<RiderErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentSeller>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCurrentSellerQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getIssueSellerRecoveryCodeUrl = () => {
+
+
+
+
+  return `/api/sellers/me/recovery-code`
+}
+
+/**
+ * @summary Rotate the signed-in seller's recovery code
+ */
+export const issueSellerRecoveryCode = async ( options?: Parameters<typeof customFetch>[1]): Promise<RecoveryCodeResult> => {
+
+  return customFetch<RecoveryCodeResult>(getIssueSellerRecoveryCodeUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getIssueSellerRecoveryCodeMutationKey = () => ['issueSellerRecoveryCode'] as const;
+
+export const getIssueSellerRecoveryCodeMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueSellerRecoveryCode>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof issueSellerRecoveryCode>>, TError,void, TContext> => {
+
+const mutationKey = getIssueSellerRecoveryCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof issueSellerRecoveryCode>>, void> = () => {
+
+
+          return  issueSellerRecoveryCode(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IssueSellerRecoveryCodeMutationResult = NonNullable<Awaited<ReturnType<typeof issueSellerRecoveryCode>>>
+
+    export type IssueSellerRecoveryCodeMutationError = ErrorType<RiderErrorResponse>
+
+
+    /**
+ * @summary Rotate the signed-in seller's recovery code
+ */
+export const useIssueSellerRecoveryCode = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueSellerRecoveryCode>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof issueSellerRecoveryCode>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getIssueSellerRecoveryCodeMutationOptions(options));
+    }
+
+export const getGetPublicSellerShopUrl = (sellerId: number,) => {
+
+
+
+
+  return `/api/sellers/${sellerId}/shop`
+}
+
+/**
+ * @summary Get public storefront details for a seller shop
+ */
+export const getPublicSellerShop = async (sellerId: number, options?: Parameters<typeof customFetch>[1]): Promise<PublicSellerStorefront> => {
+
+  return customFetch<PublicSellerStorefront>(getGetPublicSellerShopUrl(sellerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicSellerShopQueryKey = (sellerId: number,) => {
+    return [
+    `/api/sellers/${sellerId}/shop`
+    ] as const;
+    }
+
+
+export const getGetPublicSellerShopQueryOptions = <TData = Awaited<ReturnType<typeof getPublicSellerShop>>, TError = ErrorType<NotFoundResponse>>(sellerId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicSellerShop>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicSellerShopQueryKey(sellerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicSellerShop>>> = ({ signal }) => getPublicSellerShop(sellerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: sellerId !== null && sellerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicSellerShop>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicSellerShopQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicSellerShop>>>
+export type GetPublicSellerShopQueryError = ErrorType<NotFoundResponse>
+
+
+/**
+ * @summary Get public storefront details for a seller shop
+ */
+
+export function useGetPublicSellerShop<TData = Awaited<ReturnType<typeof getPublicSellerShop>>, TError = ErrorType<NotFoundResponse>>(
+ sellerId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicSellerShop>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicSellerShopQueryOptions(sellerId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetSellerUrl = (sellerId: number,) => {
 
@@ -1071,7 +1407,7 @@ export const getCreateBuyerUrl = () => {
 /**
  * @summary Register a buyer
  */
-export const createBuyer = async (buyerInput: BuyerInput, options?: Parameters<typeof customFetch>[1]): Promise<Buyer> => {
+export const createBuyer = async (buyerInput: BuyerInput, options?: Parameters<typeof customFetch>[1]): Promise<BuyerCreateResult> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -1087,7 +1423,7 @@ export const createBuyer = async (buyerInput: BuyerInput, options?: Parameters<t
     }
     return headers;
   };
-return customFetch<Buyer>(getCreateBuyerUrl(),
+return customFetch<BuyerCreateResult>(getCreateBuyerUrl(),
   {
     ...options,
     method: 'POST',
@@ -1146,6 +1482,245 @@ export const useCreateBuyer = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateBuyerMutationOptions(options));
+    }
+
+export const getRecoverBuyerUrl = () => {
+
+
+
+
+  return `/api/buyers/recover`
+}
+
+/**
+ * @summary Recover a buyer session with a single-use recovery code
+ */
+export const recoverBuyer = async (ownerRecoveryInput: OwnerRecoveryInput, options?: Parameters<typeof customFetch>[1]): Promise<BuyerCreateResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<BuyerCreateResult>(getRecoverBuyerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(ownerRecoveryInput)
+  }
+);}
+
+
+
+
+
+export const getRecoverBuyerMutationKey = () => ['recoverBuyer'] as const;
+
+export const getRecoverBuyerMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverBuyer>>, TError,RecoverBuyerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recoverBuyer>>, TError,RecoverBuyerMutationVariables, TContext> => {
+
+const mutationKey = getRecoverBuyerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recoverBuyer>>, RecoverBuyerMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recoverBuyer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecoverBuyerMutationResult = NonNullable<Awaited<ReturnType<typeof recoverBuyer>>>
+    export type RecoverBuyerMutationBody = BodyType<OwnerRecoveryInput>
+    export type RecoverBuyerMutationError = ErrorType<RiderErrorResponse>
+    export type RecoverBuyerMutationVariables = {data: BodyType<OwnerRecoveryInput>}
+
+    /**
+ * @summary Recover a buyer session with a single-use recovery code
+ */
+export const useRecoverBuyer = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverBuyer>>, TError,RecoverBuyerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recoverBuyer>>,
+        TError,
+        RecoverBuyerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecoverBuyerMutationOptions(options));
+    }
+
+export const getGetCurrentBuyerUrl = () => {
+
+
+
+
+  return `/api/buyers/me`
+}
+
+/**
+ * @summary Get the buyer associated with the ownership cookie
+ */
+export const getCurrentBuyer = async ( options?: Parameters<typeof customFetch>[1]): Promise<Buyer> => {
+
+  return customFetch<Buyer>(getGetCurrentBuyerUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCurrentBuyerQueryKey = () => {
+    return [
+    `/api/buyers/me`
+    ] as const;
+    }
+
+
+export const getGetCurrentBuyerQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentBuyer>>, TError = ErrorType<RiderErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentBuyer>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCurrentBuyerQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentBuyer>>> = ({ signal }) => getCurrentBuyer({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentBuyer>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCurrentBuyerQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentBuyer>>>
+export type GetCurrentBuyerQueryError = ErrorType<RiderErrorResponse>
+
+
+/**
+ * @summary Get the buyer associated with the ownership cookie
+ */
+
+export function useGetCurrentBuyer<TData = Awaited<ReturnType<typeof getCurrentBuyer>>, TError = ErrorType<RiderErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentBuyer>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCurrentBuyerQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getIssueBuyerRecoveryCodeUrl = () => {
+
+
+
+
+  return `/api/buyers/me/recovery-code`
+}
+
+/**
+ * @summary Rotate the signed-in buyer's recovery code
+ */
+export const issueBuyerRecoveryCode = async ( options?: Parameters<typeof customFetch>[1]): Promise<RecoveryCodeResult> => {
+
+  return customFetch<RecoveryCodeResult>(getIssueBuyerRecoveryCodeUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getIssueBuyerRecoveryCodeMutationKey = () => ['issueBuyerRecoveryCode'] as const;
+
+export const getIssueBuyerRecoveryCodeMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueBuyerRecoveryCode>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof issueBuyerRecoveryCode>>, TError,void, TContext> => {
+
+const mutationKey = getIssueBuyerRecoveryCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof issueBuyerRecoveryCode>>, void> = () => {
+
+
+          return  issueBuyerRecoveryCode(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IssueBuyerRecoveryCodeMutationResult = NonNullable<Awaited<ReturnType<typeof issueBuyerRecoveryCode>>>
+
+    export type IssueBuyerRecoveryCodeMutationError = ErrorType<RiderErrorResponse>
+
+
+    /**
+ * @summary Rotate the signed-in buyer's recovery code
+ */
+export const useIssueBuyerRecoveryCode = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueBuyerRecoveryCode>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof issueBuyerRecoveryCode>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getIssueBuyerRecoveryCodeMutationOptions(options));
     }
 
 export const getGetBuyerUrl = (buyerId: number,) => {
@@ -1689,7 +2264,7 @@ export const getListBulkListingSellersQueryKey = (params?: ListBulkListingSeller
     }
 
 
-export const getListBulkListingSellersQueryOptions = <TData = Awaited<ReturnType<typeof listBulkListingSellers>>, TError = ErrorType<Error | NotFoundResponse>>(params?: ListBulkListingSellersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBulkListingSellers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListBulkListingSellersQueryOptions = <TData = Awaited<ReturnType<typeof listBulkListingSellers>>, TError = ErrorType<Error>>(params?: ListBulkListingSellersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBulkListingSellers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1708,14 +2283,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListBulkListingSellersQueryResult = NonNullable<Awaited<ReturnType<typeof listBulkListingSellers>>>
-export type ListBulkListingSellersQueryError = ErrorType<Error | NotFoundResponse>
+export type ListBulkListingSellersQueryError = ErrorType<Error>
 
 
 /**
  * @summary List sellers for authorized bulk photo management
  */
 
-export function useListBulkListingSellers<TData = Awaited<ReturnType<typeof listBulkListingSellers>>, TError = ErrorType<Error | NotFoundResponse>>(
+export function useListBulkListingSellers<TData = Awaited<ReturnType<typeof listBulkListingSellers>>, TError = ErrorType<Error>>(
  params?: ListBulkListingSellersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBulkListingSellers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -1732,6 +2307,94 @@ export function useListBulkListingSellers<TData = Awaited<ReturnType<typeof list
 
 
 
+
+export const getCreateLegacyOwnershipClaimUrl = () => {
+
+
+
+
+  return `/api/bulk-listings/ownership-claims`
+}
+
+/**
+ * @summary Issue a recovery code after an administrator verifies a legacy owner
+ */
+export const createLegacyOwnershipClaim = async (legacyOwnershipClaimInput: LegacyOwnershipClaimInput, options?: Parameters<typeof customFetch>[1]): Promise<LegacyOwnershipClaimResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LegacyOwnershipClaimResult>(getCreateLegacyOwnershipClaimUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(legacyOwnershipClaimInput)
+  }
+);}
+
+
+
+
+
+export const getCreateLegacyOwnershipClaimMutationKey = () => ['createLegacyOwnershipClaim'] as const;
+
+export const getCreateLegacyOwnershipClaimMutationOptions = <TError = ErrorType<RiderErrorResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLegacyOwnershipClaim>>, TError,CreateLegacyOwnershipClaimMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createLegacyOwnershipClaim>>, TError,CreateLegacyOwnershipClaimMutationVariables, TContext> => {
+
+const mutationKey = getCreateLegacyOwnershipClaimMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLegacyOwnershipClaim>>, CreateLegacyOwnershipClaimMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createLegacyOwnershipClaim(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateLegacyOwnershipClaimMutationResult = NonNullable<Awaited<ReturnType<typeof createLegacyOwnershipClaim>>>
+    export type CreateLegacyOwnershipClaimMutationBody = BodyType<LegacyOwnershipClaimInput>
+    export type CreateLegacyOwnershipClaimMutationError = ErrorType<RiderErrorResponse | NotFoundResponse>
+    export type CreateLegacyOwnershipClaimMutationVariables = {data: BodyType<LegacyOwnershipClaimInput>}
+
+    /**
+ * @summary Issue a recovery code after an administrator verifies a legacy owner
+ */
+export const useCreateLegacyOwnershipClaim = <TError = ErrorType<RiderErrorResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLegacyOwnershipClaim>>, TError,CreateLegacyOwnershipClaimMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createLegacyOwnershipClaim>>,
+        TError,
+        CreateLegacyOwnershipClaimMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateLegacyOwnershipClaimMutationOptions(options));
+    }
 
 export const getGetProductImageUrl = (productId: number,) => {
 
@@ -2962,6 +3625,83 @@ export const useCreateWorkersProviderApplication = <TError = ErrorType<RiderErro
       return useMutation(getCreateWorkersProviderApplicationMutationOptions(options));
     }
 
+export const getCheckWorkersAdminAccessUrl = () => {
+
+
+
+
+  return `/api/workers/admin/access`
+}
+
+/**
+ * @summary Verify whether the current Clerk session is an authorized administrator
+ */
+export const checkWorkersAdminAccess = async ( options?: Parameters<typeof customFetch>[1]): Promise<CheckWorkersAdminAccess200> => {
+
+  return customFetch<CheckWorkersAdminAccess200>(getCheckWorkersAdminAccessUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckWorkersAdminAccessQueryKey = () => {
+    return [
+    `/api/workers/admin/access`
+    ] as const;
+    }
+
+
+export const getCheckWorkersAdminAccessQueryOptions = <TData = Awaited<ReturnType<typeof checkWorkersAdminAccess>>, TError = ErrorType<RiderErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof checkWorkersAdminAccess>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCheckWorkersAdminAccessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof checkWorkersAdminAccess>>> = ({ signal }) => checkWorkersAdminAccess({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof checkWorkersAdminAccess>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type CheckWorkersAdminAccessQueryResult = NonNullable<Awaited<ReturnType<typeof checkWorkersAdminAccess>>>
+export type CheckWorkersAdminAccessQueryError = ErrorType<RiderErrorResponse>
+
+
+/**
+ * @summary Verify whether the current Clerk session is an authorized administrator
+ */
+
+export function useCheckWorkersAdminAccess<TData = Awaited<ReturnType<typeof checkWorkersAdminAccess>>, TError = ErrorType<RiderErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof checkWorkersAdminAccess>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getCheckWorkersAdminAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListWorkersProviderApplicationsUrl = () => {
 
 
@@ -3126,5 +3866,929 @@ export const useReviewWorkersProviderApplication = <TError = ErrorType<RiderErro
         TContext
       > => {
       return useMutation(getReviewWorkersProviderApplicationMutationOptions(options));
+    }
+
+export const getOpenWorkersBookingDisputeUrl = (bookingId: string,) => {
+
+
+
+
+  return `/api/workers/me/bookings/${bookingId}/disputes`
+}
+
+/**
+ * Customer only. Booking must be confirmed, in progress, or completed within 30 days. Uploads are not supported.
+ * @summary Open a dispute for an eligible booking
+ */
+export const openWorkersBookingDispute = async (bookingId: string,
+    workersDisputeCreateInput: WorkersDisputeCreateInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkersDisputeOpened> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<WorkersDisputeOpened>(getOpenWorkersBookingDisputeUrl(bookingId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workersDisputeCreateInput)
+  }
+);}
+
+
+
+
+
+export const getOpenWorkersBookingDisputeMutationKey = () => ['openWorkersBookingDispute'] as const;
+
+export const getOpenWorkersBookingDisputeMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openWorkersBookingDispute>>, TError,OpenWorkersBookingDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openWorkersBookingDispute>>, TError,OpenWorkersBookingDisputeMutationVariables, TContext> => {
+
+const mutationKey = getOpenWorkersBookingDisputeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openWorkersBookingDispute>>, OpenWorkersBookingDisputeMutationVariables> = (props) => {
+          const {bookingId,data} = props ?? {};
+
+          return  openWorkersBookingDispute(bookingId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenWorkersBookingDisputeMutationResult = NonNullable<Awaited<ReturnType<typeof openWorkersBookingDispute>>>
+    export type OpenWorkersBookingDisputeMutationBody = BodyType<WorkersDisputeCreateInput>
+    export type OpenWorkersBookingDisputeMutationError = ErrorType<RiderErrorResponse>
+    export type OpenWorkersBookingDisputeMutationVariables = {bookingId: string;data: BodyType<WorkersDisputeCreateInput>}
+
+    /**
+ * @summary Open a dispute for an eligible booking
+ */
+export const useOpenWorkersBookingDispute = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openWorkersBookingDispute>>, TError,OpenWorkersBookingDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof openWorkersBookingDispute>>,
+        TError,
+        OpenWorkersBookingDisputeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getOpenWorkersBookingDisputeMutationOptions(options));
+    }
+
+export const getListMyWorkersDisputesUrl = () => {
+
+
+
+
+  return `/api/workers/me/disputes`
+}
+
+/**
+ * @summary List dispute cases involving the signed-in Sekayi account
+ */
+export const listMyWorkersDisputes = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListMyWorkersDisputes200> => {
+
+  return customFetch<ListMyWorkersDisputes200>(getListMyWorkersDisputesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyWorkersDisputesQueryKey = () => {
+    return [
+    `/api/workers/me/disputes`
+    ] as const;
+    }
+
+
+export const getListMyWorkersDisputesQueryOptions = <TData = Awaited<ReturnType<typeof listMyWorkersDisputes>>, TError = ErrorType<RiderErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyWorkersDisputes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyWorkersDisputesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyWorkersDisputes>>> = ({ signal }) => listMyWorkersDisputes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyWorkersDisputes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMyWorkersDisputesQueryResult = NonNullable<Awaited<ReturnType<typeof listMyWorkersDisputes>>>
+export type ListMyWorkersDisputesQueryError = ErrorType<RiderErrorResponse>
+
+
+/**
+ * @summary List dispute cases involving the signed-in Sekayi account
+ */
+
+export function useListMyWorkersDisputes<TData = Awaited<ReturnType<typeof listMyWorkersDisputes>>, TError = ErrorType<RiderErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyWorkersDisputes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMyWorkersDisputesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMyWorkersDisputeUrl = (disputeId: string,) => {
+
+
+
+
+  return `/api/workers/me/disputes/${disputeId}`
+}
+
+/**
+ * @summary Read a participant-visible dispute and history
+ */
+export const getMyWorkersDispute = async (disputeId: string, options?: Parameters<typeof customFetch>[1]): Promise<WorkersDisputeDetail> => {
+
+  return customFetch<WorkersDisputeDetail>(getGetMyWorkersDisputeUrl(disputeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyWorkersDisputeQueryKey = (disputeId: string,) => {
+    return [
+    `/api/workers/me/disputes/${disputeId}`
+    ] as const;
+    }
+
+
+export const getGetMyWorkersDisputeQueryOptions = <TData = Awaited<ReturnType<typeof getMyWorkersDispute>>, TError = ErrorType<NotFoundResponse>>(disputeId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyWorkersDispute>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyWorkersDisputeQueryKey(disputeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyWorkersDispute>>> = ({ signal }) => getMyWorkersDispute(disputeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: disputeId !== null && disputeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyWorkersDispute>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyWorkersDisputeQueryResult = NonNullable<Awaited<ReturnType<typeof getMyWorkersDispute>>>
+export type GetMyWorkersDisputeQueryError = ErrorType<NotFoundResponse>
+
+
+/**
+ * @summary Read a participant-visible dispute and history
+ */
+
+export function useGetMyWorkersDispute<TData = Awaited<ReturnType<typeof getMyWorkersDispute>>, TError = ErrorType<NotFoundResponse>>(
+ disputeId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyWorkersDispute>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyWorkersDisputeQueryOptions(disputeId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPostWorkersDisputeMessageUrl = (disputeId: string,) => {
+
+
+
+
+  return `/api/workers/me/disputes/${disputeId}/messages`
+}
+
+/**
+ * @summary Add a response to an open dispute
+ */
+export const postWorkersDisputeMessage = async (disputeId: string,
+    workersDisputeMessageInput: WorkersDisputeMessageInput, options?: Parameters<typeof customFetch>[1]): Promise<PostWorkersDisputeMessage201> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PostWorkersDisputeMessage201>(getPostWorkersDisputeMessageUrl(disputeId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workersDisputeMessageInput)
+  }
+);}
+
+
+
+
+
+export const getPostWorkersDisputeMessageMutationKey = () => ['postWorkersDisputeMessage'] as const;
+
+export const getPostWorkersDisputeMessageMutationOptions = <TError = ErrorType<NotFoundResponse | RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postWorkersDisputeMessage>>, TError,PostWorkersDisputeMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postWorkersDisputeMessage>>, TError,PostWorkersDisputeMessageMutationVariables, TContext> => {
+
+const mutationKey = getPostWorkersDisputeMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postWorkersDisputeMessage>>, PostWorkersDisputeMessageMutationVariables> = (props) => {
+          const {disputeId,data} = props ?? {};
+
+          return  postWorkersDisputeMessage(disputeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostWorkersDisputeMessageMutationResult = NonNullable<Awaited<ReturnType<typeof postWorkersDisputeMessage>>>
+    export type PostWorkersDisputeMessageMutationBody = BodyType<WorkersDisputeMessageInput>
+    export type PostWorkersDisputeMessageMutationError = ErrorType<NotFoundResponse | RiderErrorResponse>
+    export type PostWorkersDisputeMessageMutationVariables = {disputeId: string;data: BodyType<WorkersDisputeMessageInput>}
+
+    /**
+ * @summary Add a response to an open dispute
+ */
+export const usePostWorkersDisputeMessage = <TError = ErrorType<NotFoundResponse | RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postWorkersDisputeMessage>>, TError,PostWorkersDisputeMessageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof postWorkersDisputeMessage>>,
+        TError,
+        PostWorkersDisputeMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostWorkersDisputeMessageMutationOptions(options));
+    }
+
+export const getListWorkersAdminDisputesUrl = (params?: ListWorkersAdminDisputesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/workers/admin/disputes?${stringifiedParams}` : `/api/workers/admin/disputes`
+}
+
+/**
+ * @summary List disputes for administrator review
+ */
+export const listWorkersAdminDisputes = async (params?: ListWorkersAdminDisputesParams, options?: Parameters<typeof customFetch>[1]): Promise<ListWorkersAdminDisputes200> => {
+
+  return customFetch<ListWorkersAdminDisputes200>(getListWorkersAdminDisputesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWorkersAdminDisputesQueryKey = (params?: ListWorkersAdminDisputesParams,) => {
+    return [
+    `/api/workers/admin/disputes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListWorkersAdminDisputesQueryOptions = <TData = Awaited<ReturnType<typeof listWorkersAdminDisputes>>, TError = ErrorType<RiderErrorResponse>>(params?: ListWorkersAdminDisputesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWorkersAdminDisputes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWorkersAdminDisputesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWorkersAdminDisputes>>> = ({ signal }) => listWorkersAdminDisputes(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWorkersAdminDisputes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWorkersAdminDisputesQueryResult = NonNullable<Awaited<ReturnType<typeof listWorkersAdminDisputes>>>
+export type ListWorkersAdminDisputesQueryError = ErrorType<RiderErrorResponse>
+
+
+/**
+ * @summary List disputes for administrator review
+ */
+
+export function useListWorkersAdminDisputes<TData = Awaited<ReturnType<typeof listWorkersAdminDisputes>>, TError = ErrorType<RiderErrorResponse>>(
+ params?: ListWorkersAdminDisputesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWorkersAdminDisputes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWorkersAdminDisputesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWorkersAdminDisputeUrl = (disputeId: string,) => {
+
+
+
+
+  return `/api/workers/admin/disputes/${disputeId}`
+}
+
+/**
+ * @summary Read a dispute case and its full administrator history
+ */
+export const getWorkersAdminDispute = async (disputeId: string, options?: Parameters<typeof customFetch>[1]): Promise<WorkersDisputeAdminDetail> => {
+
+  return customFetch<WorkersDisputeAdminDetail>(getGetWorkersAdminDisputeUrl(disputeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkersAdminDisputeQueryKey = (disputeId: string,) => {
+    return [
+    `/api/workers/admin/disputes/${disputeId}`
+    ] as const;
+    }
+
+
+export const getGetWorkersAdminDisputeQueryOptions = <TData = Awaited<ReturnType<typeof getWorkersAdminDispute>>, TError = ErrorType<RiderErrorResponse | NotFoundResponse>>(disputeId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkersAdminDispute>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkersAdminDisputeQueryKey(disputeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkersAdminDispute>>> = ({ signal }) => getWorkersAdminDispute(disputeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: disputeId !== null && disputeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkersAdminDispute>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWorkersAdminDisputeQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkersAdminDispute>>>
+export type GetWorkersAdminDisputeQueryError = ErrorType<RiderErrorResponse | NotFoundResponse>
+
+
+/**
+ * @summary Read a dispute case and its full administrator history
+ */
+
+export function useGetWorkersAdminDispute<TData = Awaited<ReturnType<typeof getWorkersAdminDispute>>, TError = ErrorType<RiderErrorResponse | NotFoundResponse>>(
+ disputeId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkersAdminDispute>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWorkersAdminDisputeQueryOptions(disputeId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAssignWorkersDisputeToSelfUrl = (disputeId: string,) => {
+
+
+
+
+  return `/api/workers/admin/disputes/${disputeId}/assign`
+}
+
+/**
+ * @summary Assign a dispute to the current administrator
+ */
+export const assignWorkersDisputeToSelf = async (disputeId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getAssignWorkersDisputeToSelfUrl(disputeId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAssignWorkersDisputeToSelfMutationKey = () => ['assignWorkersDisputeToSelf'] as const;
+
+export const getAssignWorkersDisputeToSelfMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignWorkersDisputeToSelf>>, TError,AssignWorkersDisputeToSelfMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignWorkersDisputeToSelf>>, TError,AssignWorkersDisputeToSelfMutationVariables, TContext> => {
+
+const mutationKey = getAssignWorkersDisputeToSelfMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignWorkersDisputeToSelf>>, AssignWorkersDisputeToSelfMutationVariables> = (props) => {
+          const {disputeId} = props ?? {};
+
+          return  assignWorkersDisputeToSelf(disputeId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignWorkersDisputeToSelfMutationResult = NonNullable<Awaited<ReturnType<typeof assignWorkersDisputeToSelf>>>
+
+    export type AssignWorkersDisputeToSelfMutationError = ErrorType<RiderErrorResponse>
+    export type AssignWorkersDisputeToSelfMutationVariables = {disputeId: string}
+
+    /**
+ * @summary Assign a dispute to the current administrator
+ */
+export const useAssignWorkersDisputeToSelf = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignWorkersDisputeToSelf>>, TError,AssignWorkersDisputeToSelfMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof assignWorkersDisputeToSelf>>,
+        TError,
+        AssignWorkersDisputeToSelfMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAssignWorkersDisputeToSelfMutationOptions(options));
+    }
+
+export const getAddWorkersDisputeAdminNoteUrl = (disputeId: string,) => {
+
+
+
+
+  return `/api/workers/admin/disputes/${disputeId}/notes`
+}
+
+/**
+ * @summary Add an administrator-only case note
+ */
+export const addWorkersDisputeAdminNote = async (disputeId: string,
+    workersDisputeMessageInput: WorkersDisputeMessageInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getAddWorkersDisputeAdminNoteUrl(disputeId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workersDisputeMessageInput)
+  }
+);}
+
+
+
+
+
+export const getAddWorkersDisputeAdminNoteMutationKey = () => ['addWorkersDisputeAdminNote'] as const;
+
+export const getAddWorkersDisputeAdminNoteMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addWorkersDisputeAdminNote>>, TError,AddWorkersDisputeAdminNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addWorkersDisputeAdminNote>>, TError,AddWorkersDisputeAdminNoteMutationVariables, TContext> => {
+
+const mutationKey = getAddWorkersDisputeAdminNoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addWorkersDisputeAdminNote>>, AddWorkersDisputeAdminNoteMutationVariables> = (props) => {
+          const {disputeId,data} = props ?? {};
+
+          return  addWorkersDisputeAdminNote(disputeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddWorkersDisputeAdminNoteMutationResult = NonNullable<Awaited<ReturnType<typeof addWorkersDisputeAdminNote>>>
+    export type AddWorkersDisputeAdminNoteMutationBody = BodyType<WorkersDisputeMessageInput>
+    export type AddWorkersDisputeAdminNoteMutationError = ErrorType<RiderErrorResponse>
+    export type AddWorkersDisputeAdminNoteMutationVariables = {disputeId: string;data: BodyType<WorkersDisputeMessageInput>}
+
+    /**
+ * @summary Add an administrator-only case note
+ */
+export const useAddWorkersDisputeAdminNote = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addWorkersDisputeAdminNote>>, TError,AddWorkersDisputeAdminNoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addWorkersDisputeAdminNote>>,
+        TError,
+        AddWorkersDisputeAdminNoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddWorkersDisputeAdminNoteMutationOptions(options));
+    }
+
+export const getRequestWorkersDisputeInformationUrl = (disputeId: string,) => {
+
+
+
+
+  return `/api/workers/admin/disputes/${disputeId}/request-information`
+}
+
+/**
+ * @summary Request information from the customer or provider
+ */
+export const requestWorkersDisputeInformation = async (disputeId: string,
+    workersDisputeInformationRequestInput: WorkersDisputeInformationRequestInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getRequestWorkersDisputeInformationUrl(disputeId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workersDisputeInformationRequestInput)
+  }
+);}
+
+
+
+
+
+export const getRequestWorkersDisputeInformationMutationKey = () => ['requestWorkersDisputeInformation'] as const;
+
+export const getRequestWorkersDisputeInformationMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestWorkersDisputeInformation>>, TError,RequestWorkersDisputeInformationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestWorkersDisputeInformation>>, TError,RequestWorkersDisputeInformationMutationVariables, TContext> => {
+
+const mutationKey = getRequestWorkersDisputeInformationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestWorkersDisputeInformation>>, RequestWorkersDisputeInformationMutationVariables> = (props) => {
+          const {disputeId,data} = props ?? {};
+
+          return  requestWorkersDisputeInformation(disputeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestWorkersDisputeInformationMutationResult = NonNullable<Awaited<ReturnType<typeof requestWorkersDisputeInformation>>>
+    export type RequestWorkersDisputeInformationMutationBody = BodyType<WorkersDisputeInformationRequestInput>
+    export type RequestWorkersDisputeInformationMutationError = ErrorType<RiderErrorResponse>
+    export type RequestWorkersDisputeInformationMutationVariables = {disputeId: string;data: BodyType<WorkersDisputeInformationRequestInput>}
+
+    /**
+ * @summary Request information from the customer or provider
+ */
+export const useRequestWorkersDisputeInformation = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestWorkersDisputeInformation>>, TError,RequestWorkersDisputeInformationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestWorkersDisputeInformation>>,
+        TError,
+        RequestWorkersDisputeInformationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestWorkersDisputeInformationMutationOptions(options));
+    }
+
+export const getDecideWorkersDisputeUrl = (disputeId: string,) => {
+
+
+
+
+  return `/api/workers/admin/disputes/${disputeId}/decision`
+}
+
+/**
+ * @summary Record a non-financial dispute outcome
+ */
+export const decideWorkersDispute = async (disputeId: string,
+    workersDisputeDecisionInput: WorkersDisputeDecisionInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getDecideWorkersDisputeUrl(disputeId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workersDisputeDecisionInput)
+  }
+);}
+
+
+
+
+
+export const getDecideWorkersDisputeMutationKey = () => ['decideWorkersDispute'] as const;
+
+export const getDecideWorkersDisputeMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideWorkersDispute>>, TError,DecideWorkersDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideWorkersDispute>>, TError,DecideWorkersDisputeMutationVariables, TContext> => {
+
+const mutationKey = getDecideWorkersDisputeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideWorkersDispute>>, DecideWorkersDisputeMutationVariables> = (props) => {
+          const {disputeId,data} = props ?? {};
+
+          return  decideWorkersDispute(disputeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideWorkersDisputeMutationResult = NonNullable<Awaited<ReturnType<typeof decideWorkersDispute>>>
+    export type DecideWorkersDisputeMutationBody = BodyType<WorkersDisputeDecisionInput>
+    export type DecideWorkersDisputeMutationError = ErrorType<RiderErrorResponse>
+    export type DecideWorkersDisputeMutationVariables = {disputeId: string;data: BodyType<WorkersDisputeDecisionInput>}
+
+    /**
+ * @summary Record a non-financial dispute outcome
+ */
+export const useDecideWorkersDispute = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideWorkersDispute>>, TError,DecideWorkersDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof decideWorkersDispute>>,
+        TError,
+        DecideWorkersDisputeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideWorkersDisputeMutationOptions(options));
+    }
+
+export const getReopenWorkersDisputeUrl = (disputeId: string,) => {
+
+
+
+
+  return `/api/workers/admin/disputes/${disputeId}/reopen`
+}
+
+/**
+ * @summary Reopen an existing resolved or dismissed dispute
+ */
+export const reopenWorkersDispute = async (disputeId: string,
+    workersDisputeReopenInput: WorkersDisputeReopenInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getReopenWorkersDisputeUrl(disputeId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workersDisputeReopenInput)
+  }
+);}
+
+
+
+
+
+export const getReopenWorkersDisputeMutationKey = () => ['reopenWorkersDispute'] as const;
+
+export const getReopenWorkersDisputeMutationOptions = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenWorkersDispute>>, TError,ReopenWorkersDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reopenWorkersDispute>>, TError,ReopenWorkersDisputeMutationVariables, TContext> => {
+
+const mutationKey = getReopenWorkersDisputeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reopenWorkersDispute>>, ReopenWorkersDisputeMutationVariables> = (props) => {
+          const {disputeId,data} = props ?? {};
+
+          return  reopenWorkersDispute(disputeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReopenWorkersDisputeMutationResult = NonNullable<Awaited<ReturnType<typeof reopenWorkersDispute>>>
+    export type ReopenWorkersDisputeMutationBody = BodyType<WorkersDisputeReopenInput>
+    export type ReopenWorkersDisputeMutationError = ErrorType<RiderErrorResponse>
+    export type ReopenWorkersDisputeMutationVariables = {disputeId: string;data: BodyType<WorkersDisputeReopenInput>}
+
+    /**
+ * @summary Reopen an existing resolved or dismissed dispute
+ */
+export const useReopenWorkersDispute = <TError = ErrorType<RiderErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenWorkersDispute>>, TError,ReopenWorkersDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reopenWorkersDispute>>,
+        TError,
+        ReopenWorkersDisputeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReopenWorkersDisputeMutationOptions(options));
     }
 

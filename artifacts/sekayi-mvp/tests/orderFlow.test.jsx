@@ -91,6 +91,12 @@ beforeEach(() => {
     if (path === `/products/${product.id}` && method === 'GET') {
       return respond(product)
     }
+    if (path === '/buyers/me' && method === 'GET') {
+      return respond(buyer)
+    }
+    if (path === '/sellers/me' && method === 'GET') {
+      return respond({ error: 'A valid account ownership session is required.' }, 401)
+    }
     if (path === `/buyers/${buyer.id}` && method === 'GET') {
       return respond(buyer)
     }

@@ -217,6 +217,22 @@ paths:
                 $ref: "#/components/schemas/RecoveryCodeResult"
         "401":
           $ref: "#/components/responses/RiderError"
+  /sellers/{sellerId}/shop:
+    get:
+      operationId: getPublicSellerShop
+      tags: [marketplace]
+      summary: Get public storefront details for a seller shop
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      responses:
+        "200":
+          description: Public seller storefront
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicSellerStorefront"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /sellers/{sellerId}:
     get:
       operationId: getSeller
@@ -1263,13 +1279,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [reason]
-              properties:
-                reason:
-                  type: string
-                  minLength: 10
-                  maxLength: 1000
+              $ref: "#/components/schemas/WorkersDisputeReopenInput"
       responses:
         "200":
           description: Existing case reopened without deleting history
@@ -1577,6 +1587,14 @@ components:
           type: string
           minLength: 10
           maxLength: 2000
+    WorkersDisputeReopenInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
     WorkersProviderInput:
       type: object
       required: [publicName]
@@ -1934,6 +1952,22 @@ components:
         productCount:
           type: integer
       required: [id, name, location, product, productCount]
+    PublicSellerStorefront:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        location:
+          type: string
+        product:
+          type: string
+        whatsapp:
+          type: string
+        productCount:
+          type: integer
+      required: [id, name, location, product, whatsapp, productCount]
     SellerInput:
       type: object
       properties:

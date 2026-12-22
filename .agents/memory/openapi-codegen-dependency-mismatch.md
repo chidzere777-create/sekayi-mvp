@@ -1,10 +1,10 @@
 ---
 name: OpenAPI codegen dependency mismatch
-description: Current workspace dependency interop issue blocking api-spec code generation.
+description: Workspace pnpm override required for api-spec Orval/execa code generation.
 ---
 
-OpenAPI code generation currently stops before generation because `execa@9.6.1` imports a default export from installed `cross-spawn@8.0.0`, which does not expose a default export.
+Keep the `execa>cross-spawn: 7.1.1` override in `pnpm-workspace.yaml` so Orval codegen succeeds.
 
-**Why:** This is an installed dependency-resolution mismatch, not an OpenAPI contract error.
+**Why:** `execa@9.6.1` imports a default export from `cross-spawn`, which `cross-spawn@8.0.0` removed.
 
-**How to apply:** When codegen fails with this import error, inspect and resolve the workspace dependency installation before changing API code or manually editing generated files.
+**How to apply:** Preserve the `execa>cross-spawn` override when updating dependencies, and avoid inline `requestBody` schemas in `openapi.yaml` whose auto-generated type name collides with Orval's Zod body schema name in `lib/api-zod/src/index.ts`.

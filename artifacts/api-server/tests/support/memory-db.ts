@@ -5,7 +5,8 @@ export const table = (name: string) => Object.assign(
   { tableName: name },
   Object.fromEntries(['id', 'name', 'product', 'details', 'price', 'category', 'description', 'location', 'sellerId',
     'image', 'images', 'createdAt', 'updatedAt', 'whatsapp', 'buyerId', 'status', 'total',
-    'deliveryLocation', 'checkoutAttemptId', 'cartId', 'productId', 'orderId', 'quantity', 'unitPrice']
+    'deliveryLocation', 'checkoutAttemptId', 'cartId', 'productId', 'orderId', 'quantity', 'unitPrice',
+    'ownerCredentialHash', 'recoveryCodeHash']
     .map((key) => [key, { table: name, key }])),
 )
 export const schema: any = Object.fromEntries(
@@ -14,12 +15,15 @@ export const schema: any = Object.fromEntries(
 const value = (column: any, row: any) => column?.table ? row[column.table]?.[column.key] : column
 export const eq = (left: any, right: any) => (row: any) => value(left, row) === value(right, row)
 export const inArray = (left: any, values: any[]) => (row: any) => values.includes(value(left, row))
+export const isNotNull = (column: any) => (row: any) => value(column, row) !== null && value(column, row) !== undefined
+export const isNull = (column: any) => (row: any) => value(column, row) === null || value(column, row) === undefined
 export const and = (...conditions: any[]) => (row: any) => conditions.every((c) => !c || c(row))
 export const or = (...conditions: any[]) => (row: any) => conditions.some((c) => c(row))
 export const ilike = (column: any, pattern: string) => (row: any) =>
   new RegExp(`^${pattern.split('%').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i').test(value(column, row) || '')
 export const desc = (column: any) => ({ descending: column })
 export const count = () => ({ aggregate: 'count' })
+export const countDistinct = (column: any) => ({ aggregate: 'countDistinct', column })
 export const sql = (strings: TemplateStringsArray, ...columns: any[]) => {
   const text = strings.join('?')
   if (text === 'random()') return { random: true }
@@ -96,7 +100,17 @@ export function memoryDb() {
         rows.forEach((row: any) => Object.assign(row[this.source.tableName], defined))
         return rows.map((row: any) => ({ ...row[this.source.tableName] }))
       }
-      if (this.selection?.count?.aggregate) return [{ count: rows.length }]
+      if (this.operation === 'delete') {
+        const deleted = rows.map((row: any) => row[this.source.tableName])
+        const deletedSet = new Set(deleted)
+        state[this.source.tableName] = (state[this.source.tableName] || []).filter((r: any) => !deletedSet.has(r))
+        return deleted.map((r: any) => ({ ...r }))
+      }
+      if (this.selection?.count?.aggregate === 'count') return [{ count: rows.length }]
+      if (this.selection?.count?.aggregate === 'countDistinct') {
+        const col = this.selection.count.column
+        return [{ count: new Set(rows.map((row: any) => value(col, row))).size }]
+      }
       // Use a repeatable alternate order for the random homepage sample.
       if (this.orders.some((o) => o.random)) rows.reverse()
       else rows.sort((a: any, b: any) => {
@@ -119,6 +133,7 @@ export function memoryDb() {
     select(selection?: any) { state.selections.push(selection); return new Query(selection) },
     insert(source: any) { return new Query(undefined, 'insert').from(source) },
     update(source: any) { return new Query(undefined, 'update').from(source) },
+    delete(source: any) { return new Query(undefined, 'delete').from(source) },
     async transaction(callback: (transaction: any) => Promise<any>) {
       const previous = transactionTail
       let release: () => void = () => {}

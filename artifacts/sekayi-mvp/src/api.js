@@ -68,7 +68,11 @@ export const marketplaceApi = {
   listProductsPage: (params = {}, signal) => request(productQuery(params), { signal }, true),
   getProduct: (productId) => request(`/products/${productId}`),
   createSeller: (body) => request('/sellers', json('POST', body)),
+  getMySeller: () => request('/sellers/me'),
+  getPublicShop: (sellerId) => request(`/sellers/${sellerId}/shop`),
   getSeller: (sellerId) => request(`/sellers/${sellerId}`),
+  recoverSeller: (recoveryCode) => request('/sellers/recover', json('POST', { recoveryCode })),
+  issueSellerRecoveryCode: () => request('/sellers/me/recovery-code', json('POST', {})),
   listAllSellers: async () => {
     const pageSize = 50
     let offset = 0
@@ -103,7 +107,10 @@ export const marketplaceApi = {
   deleteSeller: (sellerId) =>
     request(`/sellers/${sellerId}`, { method: 'DELETE' }),
   createBuyer: (body) => request('/buyers', json('POST', body)),
+  getMyBuyer: () => request('/buyers/me'),
   getBuyer: (buyerId) => request(`/buyers/${buyerId}`),
+  recoverBuyer: (recoveryCode) => request('/buyers/recover', json('POST', { recoveryCode })),
+  issueBuyerRecoveryCode: () => request('/buyers/me/recovery-code', json('POST', {})),
   updateBuyer: (buyerId, body) =>
     request(`/buyers/${buyerId}`, json('PATCH', body)),
   deleteBuyer: (buyerId) =>

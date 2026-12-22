@@ -164,6 +164,7 @@ export const CreateSellerBody = zod.object({
 })
 
 export const CreateSellerResponse = zod.object({
+  "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "whatsapp": zod.string(),
@@ -172,6 +173,78 @@ export const CreateSellerResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "orderCount": zod.number().int()
+}),
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Recover a seller session with a single-use recovery code
+ */
+export const recoverSellerBodyRecoveryCodeMin = 16;
+export const recoverSellerBodyRecoveryCodeMax = 128;
+
+
+
+export const RecoverSellerBody = zod.object({
+  "recoveryCode": zod.string().min(recoverSellerBodyRecoveryCodeMin).max(recoverSellerBodyRecoveryCodeMax)
+})
+
+export const RecoverSellerResponse = zod.object({
+  "seller": zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "product": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "orderCount": zod.number().int()
+}),
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Get the seller associated with the ownership cookie
+ */
+export const GetCurrentSellerResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "product": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "orderCount": zod.number().int()
+})
+
+
+/**
+ * @summary Rotate the signed-in seller's recovery code
+ */
+export const IssueSellerRecoveryCodeResponse = zod.object({
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Get public storefront details for a seller shop
+ */
+
+
+
+export const GetPublicSellerShopParams = zod.object({
+  "sellerId": zod.coerce.number().int().min(1)
+})
+
+export const GetPublicSellerShopResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "location": zod.string(),
+  "product": zod.string(),
+  "whatsapp": zod.string(),
+  "productCount": zod.number().int()
 })
 
 
@@ -309,11 +382,58 @@ export const CreateBuyerBody = zod.object({
 })
 
 export const CreateBuyerResponse = zod.object({
+  "buyer": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "whatsapp": zod.string(),
   "location": zod.string(),
   "createdAt": zod.coerce.date()
+}),
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Recover a buyer session with a single-use recovery code
+ */
+export const recoverBuyerBodyRecoveryCodeMin = 16;
+export const recoverBuyerBodyRecoveryCodeMax = 128;
+
+
+
+export const RecoverBuyerBody = zod.object({
+  "recoveryCode": zod.string().min(recoverBuyerBodyRecoveryCodeMin).max(recoverBuyerBodyRecoveryCodeMax)
+})
+
+export const RecoverBuyerResponse = zod.object({
+  "buyer": zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Get the buyer associated with the ownership cookie
+ */
+export const GetCurrentBuyerResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Rotate the signed-in buyer's recovery code
+ */
+export const IssueBuyerRecoveryCodeResponse = zod.object({
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
 })
 
 
@@ -545,6 +665,25 @@ export const ListBulkListingSellersResponseItem = zod.object({
   "productCount": zod.number().int()
 })
 export const ListBulkListingSellersResponse = zod.array(ListBulkListingSellersResponseItem)
+
+
+/**
+ * @summary Issue a recovery code after an administrator verifies a legacy owner
+ */
+
+
+
+export const CreateLegacyOwnershipClaimBody = zod.object({
+  "recordType": zod.enum(['buyer', 'seller']),
+  "recordId": zod.number().int().min(1),
+  "identityVerified": zod.boolean()
+})
+
+export const CreateLegacyOwnershipClaimResponse = zod.object({
+  "recordType": zod.enum(['buyer', 'seller']),
+  "recordId": zod.number().int(),
+  "recoveryCode": zod.string().describe('One-time code to deliver directly to the verified owner.')
+})
 
 
 /**
@@ -1272,6 +1411,14 @@ export const CreateWorkersProviderApplicationResponse = zod.object({
 
 
 /**
+ * @summary Verify whether the current Clerk session is an authorized administrator
+ */
+export const CheckWorkersAdminAccessResponse = zod.object({
+  "authorized": zod.literal(true)
+})
+
+
+/**
  * @summary List provider applications waiting for administrator review
  */
 export const ListWorkersProviderApplicationsResponse = zod.object({
@@ -1326,5 +1473,280 @@ export const ReviewWorkersProviderApplicationResponse = zod.object({
   "status": zod.enum(['published', 'changes_requested', 'rejected', 'suspended']),
   "reviewedAt": zod.coerce.date()
 })
+
+
+/**
+ * Customer only. Booking must be confirmed, in progress, or completed within 30 days. Uploads are not supported.
+ * @summary Open a dispute for an eligible booking
+ */
+export const OpenWorkersBookingDisputeParams = zod.object({
+  "bookingId": zod.coerce.string().uuid()
+})
+
+export const openWorkersBookingDisputeBodyDescriptionMin = 10;
+export const openWorkersBookingDisputeBodyDescriptionMax = 3000;
+
+export const openWorkersBookingDisputeBodyRequestedOutcomeMax = 500;
+
+
+
+export const OpenWorkersBookingDisputeBody = zod.object({
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "description": zod.string().min(openWorkersBookingDisputeBodyDescriptionMin).max(openWorkersBookingDisputeBodyDescriptionMax),
+  "requestedOutcome": zod.string().max(openWorkersBookingDisputeBodyRequestedOutcomeMax).nullish(),
+  "idempotencyKey": zod.string().uuid().optional()
+})
+
+export const OpenWorkersBookingDisputeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "createdAt": zod.coerce.date(),
+  "providerResponseDueAt": zod.coerce.date(),
+  "replayed": zod.boolean()
+})
+
+
+/**
+ * @summary List dispute cases involving the signed-in Sekayi account
+ */
+export const ListMyWorkersDisputesResponse = zod.object({
+  "disputes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "bookingId": zod.string().uuid(),
+  "requestTitle": zod.string(),
+  "providerName": zod.string(),
+  "providerResponseDueAt": zod.coerce.date().optional(),
+  "previousBookingStatus": zod.string().optional(),
+  "providerId": zod.string().uuid().optional(),
+  "customerId": zod.string().uuid().optional(),
+  "responseOverdue": zod.boolean().optional(),
+  "needsAdminAttention": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Read a participant-visible dispute and history
+ */
+export const GetMyWorkersDisputeParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const GetMyWorkersDisputeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "bookingId": zod.string().uuid(),
+  "bookingStatus": zod.string().optional(),
+  "requestTitle": zod.string().optional(),
+  "providerName": zod.string().optional(),
+  "participantRole": zod.enum(['customer', 'provider']).optional(),
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "description": zod.string(),
+  "requestedOutcome": zod.string().nullish(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "providerResponseDueAt": zod.coerce.date().optional(),
+  "resolutionCode": zod.union([zod.enum(['customer_supported', 'provider_supported', 'mutual_agreement', 'inconclusive', 'out_of_scope']),zod.null()]).optional(),
+  "resolutionSummary": zod.string().nullish(),
+  "entries": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "actorRole": zod.enum(['customer', 'provider', 'admin', 'system']),
+  "entryType": zod.string(),
+  "body": zod.string().nullish(),
+  "visibility": zod.enum(['participants', 'admin_only']).optional(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Add a response to an open dispute
+ */
+export const PostWorkersDisputeMessageParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const postWorkersDisputeMessageBodyBodyMax = 3000;
+
+
+
+export const PostWorkersDisputeMessageBody = zod.object({
+  "body": zod.string().min(1).max(postWorkersDisputeMessageBodyBodyMax)
+})
+
+export const PostWorkersDisputeMessageResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List disputes for administrator review
+ */
+export const listWorkersAdminDisputesQueryLimitDefault = 50;
+export const listWorkersAdminDisputesQueryLimitMax = 100;
+
+export const listWorkersAdminDisputesQueryOffsetDefault = 0;
+export const listWorkersAdminDisputesQueryOffsetMin = 0;
+
+
+
+export const ListWorkersAdminDisputesQueryParams = zod.object({
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']).optional(),
+  "limit": zod.coerce.number().int().min(1).max(listWorkersAdminDisputesQueryLimitMax).default(listWorkersAdminDisputesQueryLimitDefault),
+  "offset": zod.coerce.number().int().min(listWorkersAdminDisputesQueryOffsetMin).default(listWorkersAdminDisputesQueryOffsetDefault)
+})
+
+export const ListWorkersAdminDisputesResponse = zod.object({
+  "disputes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['disputed']),
+  "disputeStatus": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "bookingId": zod.string().uuid(),
+  "requestId": zod.string().uuid(),
+  "requestTitle": zod.string(),
+  "providerId": zod.string().uuid().optional(),
+  "providerName": zod.string(),
+  "customerId": zod.string().uuid().optional(),
+  "providerResponseDueAt": zod.coerce.date().optional(),
+  "previousBookingStatus": zod.string().optional(),
+  "responseOverdue": zod.boolean().optional(),
+  "needsAdminAttention": zod.boolean().optional()
+})),
+  "limit": zod.number().int(),
+  "offset": zod.number().int()
+})
+
+
+/**
+ * @summary Read a dispute case and its full administrator history
+ */
+export const GetWorkersAdminDisputeParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const GetWorkersAdminDisputeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "bookingId": zod.string().uuid(),
+  "bookingStatus": zod.string().optional(),
+  "requestTitle": zod.string().optional(),
+  "providerName": zod.string().optional(),
+  "participantRole": zod.enum(['customer', 'provider']).optional(),
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "description": zod.string(),
+  "requestedOutcome": zod.string().nullish(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "providerResponseDueAt": zod.coerce.date().optional(),
+  "resolutionCode": zod.union([zod.enum(['customer_supported', 'provider_supported', 'mutual_agreement', 'inconclusive', 'out_of_scope']),zod.null()]).optional(),
+  "resolutionSummary": zod.string().nullish(),
+  "entries": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "actorRole": zod.enum(['customer', 'provider', 'admin', 'system']),
+  "entryType": zod.string(),
+  "body": zod.string().nullish(),
+  "visibility": zod.enum(['participants', 'admin_only']).optional(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerId": zod.string().uuid().optional(),
+  "providerId": zod.string().uuid().optional(),
+  "requestDescription": zod.string().optional(),
+  "previousBookingStatus": zod.string().optional(),
+  "assignedAdminSubject": zod.string().nullish()
+}))
+
+
+/**
+ * @summary Assign a dispute to the current administrator
+ */
+export const AssignWorkersDisputeToSelfParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const AssignWorkersDisputeToSelfResponse = zod.unknown()
+
+
+/**
+ * @summary Add an administrator-only case note
+ */
+export const AddWorkersDisputeAdminNoteParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const addWorkersDisputeAdminNoteBodyBodyMax = 3000;
+
+
+
+export const AddWorkersDisputeAdminNoteBody = zod.object({
+  "body": zod.string().min(1).max(addWorkersDisputeAdminNoteBodyBodyMax)
+})
+
+export const AddWorkersDisputeAdminNoteResponse = zod.void()
+
+
+/**
+ * @summary Request information from the customer or provider
+ */
+export const RequestWorkersDisputeInformationParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const requestWorkersDisputeInformationBodyMessageMin = 5;
+export const requestWorkersDisputeInformationBodyMessageMax = 1500;
+
+
+
+export const RequestWorkersDisputeInformationBody = zod.object({
+  "target": zod.enum(['customer', 'provider']),
+  "message": zod.string().min(requestWorkersDisputeInformationBodyMessageMin).max(requestWorkersDisputeInformationBodyMessageMax)
+})
+
+export const RequestWorkersDisputeInformationResponse = zod.unknown()
+
+
+/**
+ * @summary Record a non-financial dispute outcome
+ */
+export const DecideWorkersDisputeParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const decideWorkersDisputeBodySummaryMin = 10;
+export const decideWorkersDisputeBodySummaryMax = 2000;
+
+
+
+export const DecideWorkersDisputeBody = zod.object({
+  "status": zod.enum(['resolved', 'dismissed']),
+  "resolutionCode": zod.enum(['customer_supported', 'provider_supported', 'mutual_agreement', 'inconclusive', 'out_of_scope']),
+  "summary": zod.string().min(decideWorkersDisputeBodySummaryMin).max(decideWorkersDisputeBodySummaryMax)
+})
+
+export const DecideWorkersDisputeResponse = zod.unknown()
+
+
+/**
+ * @summary Reopen an existing resolved or dismissed dispute
+ */
+export const ReopenWorkersDisputeParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const reopenWorkersDisputeBodyReasonMin = 10;
+export const reopenWorkersDisputeBodyReasonMax = 1000;
+
+
+
+export const ReopenWorkersDisputeBody = zod.object({
+  "reason": zod.string().min(reopenWorkersDisputeBodyReasonMin).max(reopenWorkersDisputeBodyReasonMax)
+})
+
+export const ReopenWorkersDisputeResponse = zod.unknown()
 
 
