@@ -2,17 +2,31 @@
   "formatVersion": 1,
   "migrations": [
     {
+      "id": "00000000_sekayi_baseline_v1",
+      "file": "00000000_sekayi_baseline_v1.sql",
+      "sha256": "b13367bf810eabb764a65ceb027044507c055f09b316409e4e74ca1c22e7cf00",
+      "transactional": true,
+      "transactionOwner": "runner",
+      "kind": "baseline",
+      "includes": [
+        "20261115_add_products_bulk_import_key",
+        "20261218_workers_disputes"
+      ]
+    },
+    {
       "id": "20261115_add_products_bulk_import_key",
       "file": "20261115_add_products_bulk_import_key.sql",
       "sha256": "49b65b1c7df0773695f46c257ff5bc9ec1e1506e6d7a4beb378bac042447026c",
       "transactional": true,
-      "transactionOwner": "migration_file"
+      "transactionOwner": "migration_file",
+      "kind": "migration"
     },
     {
       "id": "20261218_workers_disputes",
       "file": "20261218_workers_disputes.sql",
       "sha256": "79e31a5f449f0950a68cce4c0ae6024c27e8e93feeac3fae639e0d37b3da614a",
-      "transactional": true
+      "transactional": true,
+      "kind": "migration"
     }
   ]
 }
