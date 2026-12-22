@@ -168,7 +168,55 @@ paths:
           content:
             application/json:
               schema:
+                $ref: "#/components/schemas/SellerCreateResult"
+  /sellers/recover:
+    post:
+      operationId: recoverSeller
+      tags: [sellers]
+      summary: Recover a seller session with a single-use recovery code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerRecoveryInput"
+      responses:
+        "200":
+          description: Recovered seller and rotated recovery code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellerCreateResult"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /sellers/me:
+    get:
+      operationId: getCurrentSeller
+      tags: [sellers]
+      summary: Get the seller associated with the ownership cookie
+      responses:
+        "200":
+          description: Current seller profile
+          content:
+            application/json:
+              schema:
                 $ref: "#/components/schemas/Seller"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /sellers/me/recovery-code:
+    post:
+      operationId: issueSellerRecoveryCode
+      tags: [sellers]
+      summary: Rotate the signed-in seller's recovery code
+      responses:
+        "200":
+          description: One-time recovery code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodeResult"
+        "401":
+          $ref: "#/components/responses/RiderError"
   /sellers/{sellerId}:
     get:
       operationId: getSeller
@@ -264,7 +312,55 @@ paths:
           content:
             application/json:
               schema:
+                $ref: "#/components/schemas/BuyerCreateResult"
+  /buyers/recover:
+    post:
+      operationId: recoverBuyer
+      tags: [buyers]
+      summary: Recover a buyer session with a single-use recovery code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerRecoveryInput"
+      responses:
+        "200":
+          description: Recovered buyer and rotated recovery code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuyerCreateResult"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /buyers/me:
+    get:
+      operationId: getCurrentBuyer
+      tags: [buyers]
+      summary: Get the buyer associated with the ownership cookie
+      responses:
+        "200":
+          description: Current buyer profile
+          content:
+            application/json:
+              schema:
                 $ref: "#/components/schemas/Buyer"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /buyers/me/recovery-code:
+    post:
+      operationId: issueBuyerRecoveryCode
+      tags: [buyers]
+      summary: Rotate the signed-in buyer's recovery code
+      responses:
+        "200":
+          description: One-time recovery code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodeResult"
+        "401":
+          $ref: "#/components/responses/RiderError"
   /buyers/{buyerId}:
     get:
       operationId: getBuyer
@@ -470,6 +566,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /bulk-listings/ownership-claims:
+    post:
+      operationId: createLegacyOwnershipClaim
+      tags: [sellers, buyers]
+      summary: Issue a recovery code after an administrator verifies a legacy owner
+      security:
+        - ClerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyOwnershipClaimInput"
+      responses:
+        "200":
+          description: One-time recovery code for the verified owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyOwnershipClaimResult"
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "403":
+          $ref: "#/components/responses/RiderError"
+        "409":
+          $ref: "#/components/responses/RiderError"
         "404":
           $ref: "#/components/responses/NotFound"
   /products/{productId}/image:
@@ -1826,6 +1950,15 @@ components:
           type: string
           minLength: 1
       required: [name, whatsapp, location]
+    SellerCreateResult:
+      type: object
+      properties:
+        seller:
+          $ref: "#/components/schemas/Seller"
+        recoveryCode:
+          type: string
+          description: Single-use recovery code; shown only in this response.
+      required: [seller, recoveryCode]
     SellerUpdate:
       type: object
       properties:
@@ -1868,6 +2001,54 @@ components:
           type: string
           minLength: 1
       required: [name, whatsapp, location]
+    BuyerCreateResult:
+      type: object
+      properties:
+        buyer:
+          $ref: "#/components/schemas/Buyer"
+        recoveryCode:
+          type: string
+          description: Single-use recovery code; shown only in this response.
+      required: [buyer, recoveryCode]
+    OwnerRecoveryInput:
+      type: object
+      properties:
+        recoveryCode:
+          type: string
+          minLength: 16
+          maxLength: 128
+      required: [recoveryCode]
+    RecoveryCodeResult:
+      type: object
+      properties:
+        recoveryCode:
+          type: string
+          description: Single-use recovery code; shown only in this response.
+      required: [recoveryCode]
+    LegacyOwnershipClaimInput:
+      type: object
+      properties:
+        recordType:
+          type: string
+          enum: [buyer, seller]
+        recordId:
+          type: integer
+          minimum: 1
+        identityVerified:
+          type: boolean
+      required: [recordType, recordId, identityVerified]
+    LegacyOwnershipClaimResult:
+      type: object
+      properties:
+        recordType:
+          type: string
+          enum: [buyer, seller]
+        recordId:
+          type: integer
+        recoveryCode:
+          type: string
+          description: One-time code to deliver directly to the verified owner.
+      required: [recordType, recordId, recoveryCode]
     BuyerUpdate:
       type: object
       properties:

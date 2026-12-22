@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
+  CreateLegacyOwnershipClaimBody,
+  CreateLegacyOwnershipClaimResponse,
   ListSellersQueryParams,
   ListSellersResponse,
   PublishBulkPhotoProductBody,
@@ -10,6 +12,9 @@ import { db } from "@workspace/db";
 import { products, sellers } from "@workspace/db/schema";
 import { BulkPhotoValidationError, validateBulkPhotoDataUrl } from "../lib/bulkPhotoListing";
 import { requireBulkPhotoAdmin, requireSameOriginBulkPublish } from "../lib/bulkPhotoAdminAuth";
+import { getAuth } from "@clerk/express";
+import { buyers } from "@workspace/db/schema";
+import { createRecoveryCode, hashOwnerSecret } from "../lib/ownershipAuth";
 
 const router: IRouter = Router();
 
@@ -17,6 +22,45 @@ class BulkListingNotFoundError extends Error {}
 class BulkListingBadRequestError extends Error {}
 
 router.use(requireBulkPhotoAdmin);
+
+router.post("/bulk-listings/ownership-claims", requireSameOriginBulkPublish, async (req, res): Promise<void> => {
+  try {
+    const input = CreateLegacyOwnershipClaimBody.parse(req.body);
+    if (!input.identityVerified) {
+      res.status(400).json({ error: "Verify the person's identity before issuing a recovery code." });
+      return;
+    }
+    const recoveryCode = createRecoveryCode();
+    const table = input.recordType === "buyer" ? buyers : sellers;
+    const [claimed] = await db.update(table)
+      .set({ recoveryCodeHash: hashOwnerSecret(recoveryCode) })
+      .where(and(eq(table.id, input.recordId), isNull(table.ownerCredentialHash)))
+      .returning({ id: table.id });
+    if (!claimed) {
+      res.status(409).json({ error: "This record is not available for a legacy ownership claim." });
+      return;
+    }
+    req.log.info({
+      adminId: getAuth(req).userId,
+      recordType: input.recordType,
+      recordId: input.recordId,
+    }, "Issued verified legacy ownership recovery code");
+    res.set("Cache-Control", "no-store");
+    res.json(CreateLegacyOwnershipClaimResponse.parse({
+      recordType: input.recordType,
+      recordId: input.recordId,
+      recoveryCode,
+    }));
+  } catch (error) {
+    if (error instanceof Error && error.name === "ZodError") {
+      const issues = (error as Error & { issues?: { message: string }[] }).issues;
+      res.status(400).json({ error: issues?.map((issue) => issue.message).join("; ") || "Invalid ownership claim request." });
+      return;
+    }
+    req.log.error({ err: error }, "Unable to issue verified legacy ownership claim");
+    res.status(500).json({ error: "Unable to issue a legacy ownership recovery code." });
+  }
+});
 
 router.get("/bulk-listings/sellers", async (req, res): Promise<void> => {
   try {

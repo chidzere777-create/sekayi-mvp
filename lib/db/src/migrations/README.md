@@ -74,7 +74,7 @@ is generated from the complete default schema export (`marketplace`, `riders`,
 and the full `workers` schema), not the reduced Workers pilot schema. The
 database-free `migrations:verify-baseline` command regenerates the SQL from
 Drizzle and requires a byte-for-byte match. The baseline currently contains 33
-tables, 45 foreign keys, and 32 explicit indexes.
+tables, 45 foreign keys, and 36 explicit indexes.
 
 The baseline includes the final schema effects of both historical migrations:
 
@@ -82,6 +82,8 @@ The baseline includes the final schema effects of both historical migrations:
   key and partial unique index.
 - `20261218_workers_disputes` contributes the three dispute tables and their
   constraints and indexes.
+- `20261222_add_marketplace_owner_credentials` contributes nullable buyer and
+  seller ownership/recovery hashes and their partial unique indexes.
 
 Those historical SQL files and their original checksums remain unchanged. The
 manifest marks them as included by the baseline; the runner records that
