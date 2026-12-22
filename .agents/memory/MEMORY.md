@@ -15,3 +15,4 @@
 - [Sekayi department colors](sekayi-department-colors.md) — Market uses green; SekayiWorkers uses orange, with gold and cream support.
 - [Sekayi migration authority](sekayi-migration-authority.md) — Ordered SQL migrations and ledger are authoritative; adoption and production verification need separate approval.
 - [OpenAPI codegen dependency mismatch](openapi-codegen-dependency-mismatch.md) — Codegen currently stops because execa expects a default export missing from installed cross-spawn 8.
+- [SekayiJobs boundary](sekayi-jobs-boundary.md) — Jobs is an employment module, separate from Workers service-provider listings.
