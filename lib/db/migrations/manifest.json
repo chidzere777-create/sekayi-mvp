@@ -31,9 +31,9 @@
     {
       "id": "20261222_add_marketplace_owner_credentials",
       "file": "20261222_add_marketplace_owner_credentials.sql",
-      "sha256": "da5a06b9e2c64cdf40c55e480be225fa17da527bfd0697d02b3e075aaf52e370",
+      "sha256": "64a59c9c318730abde4f82bb70bc228027ce833325694b8ae1242dbb4a109dd1",
       "transactional": true,
-      "transactionOwner": "migration_file",
+      "transactionOwner": "runner",
       "kind": "migration",
       "requires": ["00000000_sekayi_baseline_v1"]
     },

@@ -76,7 +76,7 @@ Marketplace schema continues to include owner credentials, and the default
 schema also includes Jobs; those later changes remain outside this baseline.
 The database-free `migrations:verify-baseline` command regenerates SQL from the
 historical schema entrypoint and requires a byte-for-byte match. The baseline
-contains 33 tables, 45 foreign keys, and 36 explicit indexes.
+contains 33 tables, 45 foreign keys, and 32 explicit indexes.
 
 The baseline includes the final schema effects of these historical migrations:
 
