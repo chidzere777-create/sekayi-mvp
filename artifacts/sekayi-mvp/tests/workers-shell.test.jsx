@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render as renderWithTestingLibrary, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import WorkersApp from "../src/modules/workers/WorkersApp.jsx";
 import { SERVICE_CATEGORIES } from "../src/modules/workers/serviceCategories.js";
 import ProviderCard from "../src/modules/workers/ProviderCard.jsx";
@@ -14,6 +15,14 @@ import {
   PROFILE_PREVIEW,
   providerMatches,
 } from "../src/modules/workers/providerData.js";
+
+function render(ui, options) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderWithTestingLibrary(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+    options,
+  );
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -835,9 +844,9 @@ describe("SekayiWorkers initial shell", () => {
 
     await user.click(screen.getByTestId("tab-workers-jobs"));
     expect(
-      screen.getByRole("heading", { name: "Local jobs and vacancies in Zimbabwe" }),
+      screen.getByRole("heading", { name: /A better route/ }),
     ).toBeTruthy();
-    expect(screen.getByTestId("status-jobs-unavailable")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Jobs areas" })).toBeTruthy();
 
     await user.click(screen.getByTestId("tab-workers-customer"));
     expect(screen.getByRole("heading", { name: "Sekayi Account" })).toBeTruthy();
@@ -895,7 +904,7 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByRole("heading", { name: "Service providers" })).toBeTruthy();
 
     await user.click(screen.getByTestId("bottom-nav-jobs"));
-    expect(screen.getByTestId("status-jobs-unavailable")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Jobs areas" })).toBeTruthy();
     expect(screen.getByTestId("bottom-nav-jobs").getAttribute("aria-current")).toBe("page");
 
     await user.click(screen.getByTestId("bottom-nav-account"));
@@ -1807,106 +1816,11 @@ describe("Workers dispute screens", () => {
 });
 
 describe("Sekayi Jobs screens", () => {
-  const vacancies = [
-    {
-      id: "job-harare",
-      title: "Solar Electrician",
-      employerName: "Mbare Solar",
-      location: "Harare, Zimbabwe",
-      employmentType: "Full-time",
-      category: "Energy",
-      description: "Install and maintain solar systems.",
-      requiredSkills: ["Electrical installation", "Solar maintenance"],
-      closingDate: "2027-01-31",
-    },
-    {
-      id: "job-mutare",
-      title: "Farm Project Assistant",
-      employer: "Eastern Fields",
-      location: "Mutare",
-      type: "Contract / project",
-      description: "Support a seasonal farming project.",
-    },
-    {
-      id: "job-bulawayo",
-      title: "Part-time Receptionist",
-      employerName: "Fixture Employer",
-      location: "Bulawayo",
-      employmentType: "Part-time",
-      description: "Greet visitors and answer calls.",
-    },
-  ];
-  const locations = [
-    { slug: "harare", name: "Harare", locationType: "city" },
-    { slug: "mutare", name: "Mutare", locationType: "city" },
-    { slug: "bulawayo", name: "Bulawayo", locationType: "city" },
-  ];
-
-  it("shows an unavailable state until a Jobs data source is connected", () => {
-    render(<SekayiJobs />);
-    expect(screen.getByTestId("status-jobs-unavailable").textContent).toMatch(
-      /does not have a live vacancy source yet/i,
-    );
-    expect(screen.queryByTestId("list-jobs-results")).toBeNull();
-  });
-
-  it("shows loading and retryable error states", async () => {
-    const onRetry = vi.fn();
-    const { rerender } = render(<SekayiJobs loading />);
-    expect(screen.getByTestId("status-jobs-loading").textContent).toMatch(/Loading/);
-
-    rerender(<SekayiJobs error="Unable to load vacancies." onRetry={onRetry} />);
-    expect(screen.getByRole("alert").textContent).toContain("Unable to load vacancies.");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
-    expect(onRetry).toHaveBeenCalledTimes(1);
-  });
-
-  it("filters supplied vacancies by search, location, and work type", async () => {
+  it("renders the live Jobs module inside Workers", async () => {
     const user = userEvent.setup();
-    render(<SekayiJobs vacancies={vacancies} locations={locations} />);
-
-    expect(screen.getByTestId("button-view-vacancy-job-harare")).toBeTruthy();
-    expect(screen.queryByTestId("button-view-vacancy-job-mutare")).toBeNull();
-
-    await user.type(screen.getByTestId("input-jobs-search"), "solar");
-    await user.selectOptions(screen.getByTestId("select-jobs-type"), "full-time");
-    expect(screen.getByTestId("button-view-vacancy-job-harare")).toBeTruthy();
-    expect(screen.queryByTestId("button-view-vacancy-job-mutare")).toBeNull();
-
-    await user.selectOptions(screen.getByTestId("select-jobs-location"), "Mutare");
-    expect(screen.getByTestId("status-jobs-no-results")).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(screen.getByTestId("button-view-vacancy-job-mutare")).toBeTruthy();
-    expect(screen.getByTestId("button-view-vacancy-job-bulawayo")).toBeTruthy();
-  });
-
-  it("opens real vacancy details while keeping submission disabled", async () => {
-    const user = userEvent.setup();
-    render(<SekayiJobs vacancies={vacancies} locations={locations} />);
-
-    await user.click(screen.getByRole("button", { name: "View Solar Electrician at Mbare Solar" }));
-    expect(screen.getByRole("heading", { name: "Solar Electrician" })).toBeTruthy();
-    expect(screen.getByText("Install and maintain solar systems.")).toBeTruthy();
-    expect(screen.getByText("Electrical installation")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Submit application" }).disabled).toBe(true);
-    expect(screen.getByText(/no personal information is collected or sent/i)).toBeTruthy();
-
-    await user.click(screen.getByRole("button", { name: /Back to vacancies/ }));
-    expect(screen.getByTestId("list-jobs-results")).toBeTruthy();
-  });
-
-  it("shows an honest employer pilot dashboard without fake counts", async () => {
-    const user = userEvent.setup();
-    render(<SekayiJobs vacancies={[]} />);
-
-    await user.click(screen.getByTestId("tab-jobs-employer"));
-    expect(screen.getByRole("heading", { name: "Hiring tools are not open yet" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Post a vacancy" }).disabled).toBe(true);
-    expect(screen.getByRole("heading", { name: "Applications" })).toBeTruthy();
-    expect(screen.queryByText(/\(0\)/)).toBeNull();
-
-    await user.click(screen.getByRole("button", { name: "Browse public vacancies" }));
-    expect(screen.getByTestId("panel-jobs-vacancies")).toBeTruthy();
+    render(<WorkersApp />);
+    await user.click(screen.getByTestId("tab-workers-jobs"));
+    expect(screen.getByRole("heading", { name: /A better route/ })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Jobs areas" })).toBeTruthy();
   });
 });

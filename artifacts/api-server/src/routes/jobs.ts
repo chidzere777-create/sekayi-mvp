@@ -15,8 +15,11 @@ import {
   DecideJobsVacancyParams,
   GetPublicJobsVacancyParams,
   MarkJobsNotificationReadParams,
+  RevokeJobsApplicationContactConsentParams,
   SaveMyJobsCandidateBody,
   SaveMyJobsEmployerBody,
+  TransitionMyJobsVacancyBody,
+  TransitionMyJobsVacancyParams,
   UpdateJobsApplicationStatusBody,
   UpdateJobsApplicationStatusParams,
   UpdateMyJobsVacancyBody,
@@ -25,7 +28,7 @@ import {
 } from "@workspace/api-zod";
 import { requireBulkPhotoAdmin } from "../lib/bulkPhotoAdminAuth";
 import { requireSameOriginWorkersRequest, requireSekayiAccount } from "../lib/sekayiAccountAuth";
-import { canTransitionJobsApplication, formatEmployerApplication } from "../lib/jobsDomain";
+import { canTransitionJobsApplication, formatEmployerApplication, nextJobsVacancyStatus } from "../lib/jobsDomain";
 
 const router: IRouter = Router();
 const fail = (res: any, error: unknown) => {
@@ -153,6 +156,33 @@ router.patch("/jobs/me/vacancies/:vacancyId", requireSekayiAccount, requireSameO
     res.json(vacancyDto(updated));
   } catch (e) { return fail(res, e); }
 });
+router.patch("/jobs/me/vacancies/:vacancyId/lifecycle", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+  try {
+    const { vacancyId } = TransitionMyJobsVacancyParams.parse(req.params);
+    const { action } = TransitionMyJobsVacancyBody.parse(req.body);
+    const [employer] = await db.select({ id: jobsEmployerProfiles.id }).from(jobsEmployerProfiles)
+      .where(eq(jobsEmployerProfiles.accountId, owner(req))).limit(1);
+    const [vacancy] = employer ? await db.select().from(jobsVacancies)
+      .where(and(eq(jobsVacancies.publicId, vacancyId), eq(jobsVacancies.employerId, employer.id))).limit(1) : [];
+    if (!vacancy) return res.status(404).json({ error: "Vacancy not found." });
+    const status = nextJobsVacancyStatus(vacancy.status, action);
+    if (!status) return res.status(409).json({ error: "This vacancy transition is not allowed." });
+    const saved = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(jobsVacancies).set({
+        status,
+        publishedAt: status === "published" ? new Date() : vacancy.publishedAt,
+        updatedAt: new Date(),
+      }).where(and(eq(jobsVacancies.id, vacancy.id), eq(jobsVacancies.status, vacancy.status))).returning();
+      if (!updated) throw Object.assign(new Error("Concurrent vacancy transition."), { status: 409 });
+      await tx.insert(jobsAuditEvents).values({
+        actorAccountId: owner(req), actorType: "account", action: `vacancy_${action}`,
+        subjectType: "vacancy", subjectId: vacancy.publicId,
+      });
+      return updated;
+    });
+    res.json(vacancyDto(saved));
+  } catch (e) { return fail(res, e); }
+});
 router.put("/jobs/me/employer", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
   try {
     const input = SaveMyJobsEmployerBody.parse(req.body);
@@ -224,7 +254,7 @@ router.post("/jobs/vacancies/:vacancyId/applications", requireSekayiAccount, req
       await tx.insert(jobsNotifications).values({ accountId: employer.accountId, kind: "application_received", subjectId: created.publicId, message: "A candidate applied to your vacancy." });
       return created;
     });
-    res.status(201).json(row);
+    res.status(201).json({ id: row.publicId, status: row.status });
   } catch (e) { return fail(res, e); }
 });
 router.get("/jobs/me/employer/applications", requireSekayiAccount, async (req, res) => {
@@ -279,6 +309,31 @@ router.post("/jobs/me/applications/:applicationId/withdraw", requireSekayiAccoun
       });
     });
     res.json({ id: app.publicId, status: "withdrawn" });
+  } catch (e) { return fail(res, e); }
+});
+router.patch("/jobs/me/applications/:applicationId/contact-consent", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+  try {
+    const { applicationId } = RevokeJobsApplicationContactConsentParams.parse(req.params);
+    const [candidate] = await db.select({ id: jobsCandidateProfiles.id }).from(jobsCandidateProfiles)
+      .where(eq(jobsCandidateProfiles.accountId, owner(req))).limit(1);
+    const [application] = candidate ? await db.select().from(jobsApplications)
+      .where(and(eq(jobsApplications.publicId, applicationId), eq(jobsApplications.candidateId, candidate.id))).limit(1) : [];
+    if (!application) return res.status(404).json({ error: "Application not found." });
+    if (!application.contactShared) return res.json({ id: application.publicId, contactShared: false });
+    await db.transaction(async (tx) => {
+      const [updated] = await tx.update(jobsApplications).set({
+        contactShared: false,
+        contactSharedAt: null,
+        updatedAt: new Date(),
+      }).where(and(eq(jobsApplications.id, application.id), eq(jobsApplications.contactShared, true)))
+        .returning({ id: jobsApplications.id });
+      if (!updated) throw Object.assign(new Error("Concurrent consent change."), { status: 409 });
+      await tx.insert(jobsAuditEvents).values({
+        actorAccountId: owner(req), actorType: "account", action: "application_contact_consent_revoked",
+        subjectType: "application", subjectId: application.publicId,
+      });
+    });
+    res.json({ id: application.publicId, contactShared: false });
   } catch (e) { return fail(res, e); }
 });
 router.patch("/jobs/me/employer/applications/:applicationId/status", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {

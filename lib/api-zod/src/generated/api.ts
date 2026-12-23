@@ -2048,6 +2048,49 @@ export const UpdateMyJobsVacancyResponse = zod.object({
 }))
 
 
+export const TransitionMyJobsVacancyParams = zod.object({
+  "vacancyId": zod.coerce.string().uuid()
+})
+
+export const TransitionMyJobsVacancyBody = zod.object({
+  "action": zod.enum(['pause', 'resume', 'close'])
+})
+
+export const transitionMyJobsVacancyResponseOneTitleMin = 3;
+export const transitionMyJobsVacancyResponseOneTitleMax = 160;
+
+export const transitionMyJobsVacancyResponseOneDescriptionMin = 20;
+export const transitionMyJobsVacancyResponseOneDescriptionMax = 12000;
+
+export const transitionMyJobsVacancyResponseOneLocationMax = 160;
+
+export const transitionMyJobsVacancyResponseOneSalaryTypeDefault = `not_disclosed`;
+export const transitionMyJobsVacancyResponseOneSalaryMinMin = 0;
+
+export const transitionMyJobsVacancyResponseOneSalaryMaxMin = 0;
+
+export const transitionMyJobsVacancyResponseOneSubmitDefault = false;
+
+export const TransitionMyJobsVacancyResponse = zod.object({
+  "title": zod.string().min(transitionMyJobsVacancyResponseOneTitleMin).max(transitionMyJobsVacancyResponseOneTitleMax),
+  "description": zod.string().min(transitionMyJobsVacancyResponseOneDescriptionMin).max(transitionMyJobsVacancyResponseOneDescriptionMax),
+  "location": zod.string().max(transitionMyJobsVacancyResponseOneLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(transitionMyJobsVacancyResponseOneSalaryTypeDefault),
+  "salaryMin": zod.number().min(transitionMyJobsVacancyResponseOneSalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(transitionMyJobsVacancyResponseOneSalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(transitionMyJobsVacancyResponseOneSubmitDefault)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "employer": zod.string().optional(),
+  "employerType": zod.enum(['company', 'individual']).optional(),
+  "status": zod.enum(['draft', 'pending_review', 'published', 'rejected', 'paused', 'closed']).optional(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date().nullish()
+}))
+
+
 export const getMyJobsCandidateResponseOneOneDisplayNameMax = 160;
 
 export const getMyJobsCandidateResponseOneOneSummaryMax = 4000;
@@ -2201,6 +2244,16 @@ export const WithdrawJobsApplicationParams = zod.object({
 })
 
 export const WithdrawJobsApplicationResponse = zod.unknown()
+
+
+export const RevokeJobsApplicationContactConsentParams = zod.object({
+  "applicationId": zod.coerce.string().uuid()
+})
+
+export const RevokeJobsApplicationContactConsentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "contactShared": zod.literal(false)
+})
 
 
 export const ListJobsEmployerApplicationsResponseItem = zod.object({

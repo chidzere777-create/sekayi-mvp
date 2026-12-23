@@ -37,12 +37,14 @@ import type {
   JobsApplicationStatusInput,
   JobsCandidate,
   JobsCandidateInput,
+  JobsContactConsentRevoked,
   JobsEmployer,
   JobsEmployerInput,
   JobsModerationInput,
   JobsNotification,
   JobsVacancy,
   JobsVacancyInput,
+  JobsVacancyLifecycleInput,
   LegacyOwnershipClaimInput,
   LegacyOwnershipClaimResult,
   ListBulkListingSellersParams,
@@ -5340,6 +5342,89 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateMyJobsVacancyMutationOptions(options));
     }
 
+export const getTransitionMyJobsVacancyUrl = (vacancyId: string,) => {
+
+
+
+
+  return `/api/jobs/me/vacancies/${vacancyId}/lifecycle`
+}
+
+export const transitionMyJobsVacancy = async (vacancyId: string,
+    jobsVacancyLifecycleInput: JobsVacancyLifecycleInput, options?: Parameters<typeof customFetch>[1]): Promise<JobsVacancy> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<JobsVacancy>(getTransitionMyJobsVacancyUrl(vacancyId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(jobsVacancyLifecycleInput)
+  }
+);}
+
+
+
+
+
+export const getTransitionMyJobsVacancyMutationKey = () => ['transitionMyJobsVacancy'] as const;
+
+export const getTransitionMyJobsVacancyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionMyJobsVacancy>>, TError,TransitionMyJobsVacancyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transitionMyJobsVacancy>>, TError,TransitionMyJobsVacancyMutationVariables, TContext> => {
+
+const mutationKey = getTransitionMyJobsVacancyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transitionMyJobsVacancy>>, TransitionMyJobsVacancyMutationVariables> = (props) => {
+          const {vacancyId,data} = props ?? {};
+
+          return  transitionMyJobsVacancy(vacancyId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransitionMyJobsVacancyMutationResult = NonNullable<Awaited<ReturnType<typeof transitionMyJobsVacancy>>>
+    export type TransitionMyJobsVacancyMutationBody = BodyType<JobsVacancyLifecycleInput>
+    export type TransitionMyJobsVacancyMutationError = ErrorType<void>
+    export type TransitionMyJobsVacancyMutationVariables = {vacancyId: string;data: BodyType<JobsVacancyLifecycleInput>}
+
+    export const useTransitionMyJobsVacancy = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionMyJobsVacancy>>, TError,TransitionMyJobsVacancyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof transitionMyJobsVacancy>>,
+        TError,
+        TransitionMyJobsVacancyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTransitionMyJobsVacancyMutationOptions(options));
+    }
+
 export const getGetMyJobsCandidateUrl = () => {
 
 
@@ -5713,6 +5798,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getWithdrawJobsApplicationMutationOptions(options));
+    }
+
+export const getRevokeJobsApplicationContactConsentUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/jobs/me/applications/${applicationId}/contact-consent`
+}
+
+export const revokeJobsApplicationContactConsent = async (applicationId: string, options?: Parameters<typeof customFetch>[1]): Promise<JobsContactConsentRevoked> => {
+
+  return customFetch<JobsContactConsentRevoked>(getRevokeJobsApplicationContactConsentUrl(applicationId),
+  {
+    ...options,
+    method: 'PATCH'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeJobsApplicationContactConsentMutationKey = () => ['revokeJobsApplicationContactConsent'] as const;
+
+export const getRevokeJobsApplicationContactConsentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeJobsApplicationContactConsent>>, TError,RevokeJobsApplicationContactConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeJobsApplicationContactConsent>>, TError,RevokeJobsApplicationContactConsentMutationVariables, TContext> => {
+
+const mutationKey = getRevokeJobsApplicationContactConsentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeJobsApplicationContactConsent>>, RevokeJobsApplicationContactConsentMutationVariables> = (props) => {
+          const {applicationId} = props ?? {};
+
+          return  revokeJobsApplicationContactConsent(applicationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeJobsApplicationContactConsentMutationResult = NonNullable<Awaited<ReturnType<typeof revokeJobsApplicationContactConsent>>>
+
+    export type RevokeJobsApplicationContactConsentMutationError = ErrorType<void>
+    export type RevokeJobsApplicationContactConsentMutationVariables = {applicationId: string}
+
+    export const useRevokeJobsApplicationContactConsent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeJobsApplicationContactConsent>>, TError,RevokeJobsApplicationContactConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeJobsApplicationContactConsent>>,
+        TError,
+        RevokeJobsApplicationContactConsentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeJobsApplicationContactConsentMutationOptions(options));
     }
 
 export const getListJobsEmployerApplicationsUrl = () => {

@@ -1403,6 +1403,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/JobsVacancy"
+  /jobs/me/vacancies/{vacancyId}/lifecycle:
+    patch:
+      operationId: transitionMyJobsVacancy
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsVacancyLifecycleInput"
+      responses:
+        "200":
+          description: Vacancy lifecycle transition recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsVacancy"
+        "409":
+          description: Transition is not allowed from the current vacancy status
   /jobs/me/candidate:
     get:
       operationId: getMyJobsCandidate
@@ -1483,6 +1506,23 @@ paths:
       responses:
         "200":
           description: Application withdrawn
+  /jobs/me/applications/{applicationId}/contact-consent:
+    patch:
+      operationId: revokeJobsApplicationContactConsent
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsApplicationId"
+      responses:
+        "200":
+          description: Contact sharing revoked for this application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsContactConsentRevoked"
+        "404":
+          description: Application not found for the current candidate
   /jobs/me/employer/applications:
     get:
       operationId: listJobsEmployerApplications
@@ -1698,6 +1738,11 @@ components:
         salaryMin: { type: ["number", "null"], minimum: 0 }
         salaryMax: { type: ["number", "null"], minimum: 0 }
         submit: { type: boolean, default: false }
+    JobsVacancyLifecycleInput:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [pause, resume, close] }
     JobsVacancy:
       allOf:
         - $ref: "#/components/schemas/JobsVacancyInput"
@@ -1760,6 +1805,12 @@ components:
               note: { type: ["string", "null"] }
               createdAt: { type: string, format: date-time }
         contact: { type: ["object", "null"], properties: { email: { type: ["string", "null"] }, phone: { type: ["string", "null"] } } }
+    JobsContactConsentRevoked:
+      type: object
+      required: [id, contactShared]
+      properties:
+        id: { type: string, format: uuid }
+        contactShared: { type: boolean, enum: [false] }
     JobsApplicationStatusInput:
       type: object
       required: [status]

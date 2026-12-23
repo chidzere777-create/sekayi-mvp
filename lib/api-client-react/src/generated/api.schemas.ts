@@ -101,6 +101,19 @@ export interface JobsVacancyInput {
   submit?: boolean;
 }
 
+export type JobsVacancyLifecycleInputAction = typeof JobsVacancyLifecycleInputAction[keyof typeof JobsVacancyLifecycleInputAction];
+
+
+export const JobsVacancyLifecycleInputAction = {
+  pause: 'pause',
+  resume: 'resume',
+  close: 'close',
+} as const;
+
+export interface JobsVacancyLifecycleInput {
+  action: JobsVacancyLifecycleInputAction;
+}
+
 export type JobsVacancyEmployerType = typeof JobsVacancyEmployerType[keyof typeof JobsVacancyEmployerType];
 
 
@@ -217,6 +230,11 @@ export interface JobsApplication {
   statusHistory?: JobsApplicationStatusHistoryItem[];
   /** @nullable */
   contact?: JobsApplicationContact;
+}
+
+export interface JobsContactConsentRevoked {
+  id: string;
+  contactShared: false;
 }
 
 export type JobsApplicationStatusInputStatus = typeof JobsApplicationStatusInputStatus[keyof typeof JobsApplicationStatusInputStatus];

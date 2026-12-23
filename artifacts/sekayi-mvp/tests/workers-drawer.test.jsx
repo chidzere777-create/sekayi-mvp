@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render as renderWithTestingLibrary, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import WorkersApp from "../src/modules/workers/WorkersApp.jsx";
 import { workersApi } from "../src/modules/workers/workersApi.js";
+
+function render(ui, options) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderWithTestingLibrary(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+    options,
+  );
+}
 
 function mockWorkersSession({ account = null, transactionsEnabled = false } = {}) {
   vi.spyOn(workersApi, "getConfig").mockResolvedValue({ transactionsEnabled });
@@ -39,7 +48,7 @@ describe("SekayiWorkers side drawer", () => {
     expect(screen.getByTestId("workers-destination-discover").getAttribute("aria-current")).toBe("page");
     await user.click(screen.getByTestId("workers-destination-jobs"));
 
-    expect(screen.getByRole("heading", { name: "Local jobs and vacancies in Zimbabwe" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /A better route/ })).toBeTruthy();
     await user.click(screen.getByTestId("button-open-workers-drawer"));
     expect(screen.getByTestId("workers-destination-jobs").getAttribute("aria-current")).toBe("page");
     expect(screen.getByTestId("workers-destination-provider").getAttribute("aria-current")).toBeNull();
@@ -56,7 +65,7 @@ describe("SekayiWorkers side drawer", () => {
       expect(localStorage.getItem("sekayiTheme")).toBe("dark");
     });
     await user.click(screen.getByTestId("workers-destination-jobs"));
-    expect(screen.getByRole("heading", { name: "Local jobs and vacancies in Zimbabwe" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /A better route/ })).toBeTruthy();
     first.unmount();
 
     mockWorkersSession();
