@@ -134,6 +134,22 @@ async function count(query: string, values: unknown[] = []) {
   return Number(result.rows[0]?.count ?? 0);
 }
 
+async function createPublishedVacancy(title: string) {
+  const created = await accountRequest(employer, "POST", "/jobs/me/vacancies", {
+    ...vacancyBody,
+    title,
+  });
+  expect(created.status).toBe(201);
+  setClerkIdentity(randomUUID(), adminEmail);
+  const approved = await adminRequest(
+    "PATCH",
+    `/jobs/admin/vacancies/${created.body.id}/decision`,
+    { decision: "published", reason: "Synthetic CI approval." },
+  );
+  expect(approved.status).toBe(200);
+  return created.body.id as string;
+}
+
 describe("SekayiJobs API against disposable PostgreSQL 16", () => {
   beforeAll(async () => {
     pool.options.connectionTimeoutMillis = 5_000;
@@ -338,6 +354,48 @@ describe("SekayiJobs API against disposable PostgreSQL 16", () => {
     expect(consentRows).toHaveLength(1);
     expect(consentRows[0].contactShared).toBe(true);
     expect(consentRows[0].contactSharedAt).toBeInstanceOf(Date);
+
+    const wrongOwnerRevoke = await accountRequest(
+      candidate,
+      "PATCH",
+      `/jobs/me/applications/${sharedApplication.body.id}/contact-consent`,
+      {},
+    );
+    expect(wrongOwnerRevoke.status).toBe(404);
+    const revoked = await accountRequest(
+      consentCandidate,
+      "PATCH",
+      `/jobs/me/applications/${sharedApplication.body.id}/contact-consent`,
+      {},
+    );
+    expect(revoked.status).toBe(200);
+    expect(revoked.body).toEqual({
+      id: sharedApplication.body.id,
+      contactShared: false,
+    });
+    const applicationsAfterRevocation = await accountRequest(
+      employer,
+      "GET",
+      "/jobs/me/employer/applications",
+    );
+    const revokedEntry = applicationsAfterRevocation.body.find(
+      (row: { id: string }) => row.id === sharedApplication.body.id,
+    );
+    expect(revokedEntry.contactShared).toBe(false);
+    expect(revokedEntry.contact).toBeNull();
+    const revokedConsentRows = await db.select({
+      contactShared: jobsApplications.contactShared,
+      contactSharedAt: jobsApplications.contactSharedAt,
+    }).from(jobsApplications)
+      .where(eq(jobsApplications.candidateId, consentCandidateProfileId));
+    expect(revokedConsentRows).toEqual([
+      { contactShared: false, contactSharedAt: null },
+    ]);
+    expect(await count(
+      `SELECT count(*) FROM jobs_audit_events
+       WHERE actor_account_id = $1 AND action = 'application_contact_consent_revoked'`,
+      [consentCandidate.id],
+    )).toBe(1);
   });
 
   it("limits employer application management and records allowed status changes", async () => {
@@ -501,5 +559,206 @@ describe("SekayiJobs API against disposable PostgreSQL 16", () => {
        WHERE account_id = $1 AND kind = 'application_received'`,
       [employer.id],
     )).toBe(beforeNotifications);
+  });
+
+  it("withdraws an owned application and isolates notifications by account", async () => {
+    const withdrawingCandidate = await createTestAccount();
+    expect((await createCandidateProfile(withdrawingCandidate, "withdraw")).status)
+      .toBe(200);
+    const submitted = await accountRequest(
+      withdrawingCandidate,
+      "POST",
+      `/jobs/vacancies/${vacancyId}/applications`,
+      { coverNote: "Synthetic withdrawal case.", shareContactDetails: false },
+    );
+    expect(submitted.status).toBe(201);
+
+    const otherCandidateWithdraw = await accountRequest(
+      candidate,
+      "POST",
+      `/jobs/me/applications/${submitted.body.id}/withdraw`,
+    );
+    expect(otherCandidateWithdraw.status).toBe(404);
+    const withdrawn = await accountRequest(
+      withdrawingCandidate,
+      "POST",
+      `/jobs/me/applications/${submitted.body.id}/withdraw`,
+    );
+    expect(withdrawn.status).toBe(200);
+    expect(withdrawn.body).toEqual({
+      id: submitted.body.id,
+      status: "withdrawn",
+    });
+
+    const candidateApplications = await accountRequest(
+      withdrawingCandidate,
+      "GET",
+      "/jobs/me/applications",
+    );
+    expect(candidateApplications.body[0].status).toBe("withdrawn");
+    expect(candidateApplications.body[0].statusHistory.map(
+      (entry: { toStatus: string }) => entry.toStatus,
+    )).toEqual(["submitted", "withdrawn"]);
+    expect(await count(
+      `SELECT count(*) FROM jobs_audit_events
+       WHERE actor_account_id = $1 AND action = 'application_withdrawn'`,
+      [withdrawingCandidate.id],
+    )).toBe(1);
+    const employerApplications = await accountRequest(
+      employer,
+      "GET",
+      "/jobs/me/employer/applications",
+    );
+    expect(employerApplications.body.find(
+      (row: { id: string }) => row.id === submitted.body.id,
+    )?.status).toBe("withdrawn");
+
+    const employerNotifications = await accountRequest(
+      employer,
+      "GET",
+      "/jobs/me/notifications",
+    );
+    const withdrawalNotification = employerNotifications.body.find(
+      (row: { kind: string; subjectId: string }) =>
+        row.kind === "application_withdrawn" &&
+        row.subjectId === submitted.body.id,
+    );
+    expect(withdrawalNotification).toBeTruthy();
+    expect(employerNotifications.body.every(
+      (row: { accountId: number }) => row.accountId === employer.id,
+    )).toBe(true);
+
+    const otherNotifications = await accountRequest(
+      otherEmployer,
+      "GET",
+      "/jobs/me/notifications",
+    );
+    expect(otherNotifications.body.some(
+      (row: { id: number }) => row.id === withdrawalNotification.id,
+    )).toBe(false);
+    const crossAccountRead = await accountRequest(
+      otherEmployer,
+      "PATCH",
+      `/jobs/me/notifications/${withdrawalNotification.id}/read`,
+      {},
+    );
+    expect(crossAccountRead.status).toBe(404);
+    const ownerRead = await accountRequest(
+      employer,
+      "PATCH",
+      `/jobs/me/notifications/${withdrawalNotification.id}/read`,
+      {},
+    );
+    expect(ownerRead.status).toBe(204);
+  });
+
+  it("enforces published vacancy lifecycle visibility and concurrent state changes", async () => {
+    const lifecycleVacancyId = await createPublishedVacancy(
+      `${tag} lifecycle vacancy`,
+    );
+    const otherOwnerTransition = await accountRequest(
+      otherEmployer,
+      "PATCH",
+      `/jobs/me/vacancies/${lifecycleVacancyId}/lifecycle`,
+      { action: "close" },
+    );
+    expect(otherOwnerTransition.status).toBe(404);
+
+    const paused = await accountRequest(
+      employer,
+      "PATCH",
+      `/jobs/me/vacancies/${lifecycleVacancyId}/lifecycle`,
+      { action: "pause" },
+    );
+    expect(paused.status).toBe(200);
+    expect(paused.body.status).toBe("paused");
+    expect((await expressRequest(
+      app,
+      "GET",
+      `/jobs/vacancies/${lifecycleVacancyId}`,
+    )).status).toBe(404);
+
+    const resumed = await accountRequest(
+      employer,
+      "PATCH",
+      `/jobs/me/vacancies/${lifecycleVacancyId}/lifecycle`,
+      { action: "resume" },
+    );
+    expect(resumed.status).toBe(200);
+    expect(resumed.body.status).toBe("published");
+    expect((await expressRequest(
+      app,
+      "GET",
+      `/jobs/vacancies/${lifecycleVacancyId}`,
+    )).status).toBe(200);
+
+    const closed = await accountRequest(
+      employer,
+      "PATCH",
+      `/jobs/me/vacancies/${lifecycleVacancyId}/lifecycle`,
+      { action: "close" },
+    );
+    expect(closed.status).toBe(200);
+    expect(closed.body.status).toBe("closed");
+    expect((await expressRequest(
+      app,
+      "GET",
+      `/jobs/vacancies/${lifecycleVacancyId}`,
+    )).status).toBe(404);
+    expect(await count(
+      `SELECT count(*) FROM jobs_audit_events
+       WHERE actor_account_id = $1 AND subject_id = $2
+         AND action IN ('vacancy_pause', 'vacancy_resume', 'vacancy_close')`,
+      [employer.id, lifecycleVacancyId],
+    )).toBe(3);
+
+    const racingVacancyId = await createPublishedVacancy(
+      `${tag} race vacancy`,
+    );
+    await pool.query(`
+      CREATE FUNCTION jobs_ci_delay_vacancy_transition() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        PERFORM pg_sleep(0.2);
+        RETURN NEW;
+      END;
+      $$
+    `);
+    await pool.query(`
+      CREATE TRIGGER jobs_ci_delay_vacancy_transition
+      BEFORE UPDATE ON jobs_vacancies
+      FOR EACH ROW EXECUTE FUNCTION jobs_ci_delay_vacancy_transition()
+    `);
+    const raceResults = await (async () => {
+      try {
+        return await Promise.all([
+          accountRequest(
+            employer,
+            "PATCH",
+            `/jobs/me/vacancies/${racingVacancyId}/lifecycle`,
+            { action: "pause" },
+          ),
+          accountRequest(
+            employer,
+            "PATCH",
+            `/jobs/me/vacancies/${racingVacancyId}/lifecycle`,
+            { action: "close" },
+          ),
+        ]);
+      } finally {
+        await pool.query(
+          "DROP TRIGGER IF EXISTS jobs_ci_delay_vacancy_transition ON jobs_vacancies",
+        );
+        await pool.query("DROP FUNCTION IF EXISTS jobs_ci_delay_vacancy_transition()");
+      }
+    })();
+    const [racePause, raceClose] = raceResults;
+    expect([racePause.status, raceClose.status].sort()).toEqual([200, 409]);
+    const racePublicDetail = await expressRequest(
+      app,
+      "GET",
+      `/jobs/vacancies/${racingVacancyId}`,
+    );
+    expect(racePublicDetail.status).toBe(404);
   });
 });
