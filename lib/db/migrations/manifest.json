@@ -4,14 +4,13 @@
     {
       "id": "00000000_sekayi_baseline_v1",
       "file": "00000000_sekayi_baseline_v1.sql",
-      "sha256": "c15d868e28599681d74a0e62a27b6f6fb9ceca19bf8f1e7784669d8c299ae637",
+      "sha256": "b13367bf810eabb764a65ceb027044507c055f09b316409e4e74ca1c22e7cf00",
       "transactional": true,
       "transactionOwner": "runner",
       "kind": "baseline",
       "includes": [
         "20261115_add_products_bulk_import_key",
-        "20261218_workers_disputes",
-        "20261222_add_marketplace_owner_credentials"
+        "20261218_workers_disputes"
       ]
     },
     {
@@ -35,7 +34,8 @@
       "sha256": "da5a06b9e2c64cdf40c55e480be225fa17da527bfd0697d02b3e075aaf52e370",
       "transactional": true,
       "transactionOwner": "migration_file",
-      "kind": "migration"
+      "kind": "migration",
+      "requires": ["00000000_sekayi_baseline_v1"]
     },
     {
       "id": "20261222_sekayijobs_foundation",

@@ -3,8 +3,6 @@ CREATE TABLE "buyers" (
 	"name" text NOT NULL,
 	"whatsapp" text NOT NULL,
 	"location" text NOT NULL,
-	"owner_credential_hash" text,
-	"recovery_code_hash" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
@@ -67,8 +65,6 @@ CREATE TABLE "sellers" (
 	"whatsapp" text NOT NULL,
 	"location" text NOT NULL,
 	"product" text NOT NULL,
-	"owner_credential_hash" text,
-	"recovery_code_hash" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -490,12 +486,8 @@ ALTER TABLE "workers_service_requests" ADD CONSTRAINT "workers_service_requests_
 ALTER TABLE "workers_subcategories" ADD CONSTRAINT "workers_subcategories_category_id_workers_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."workers_categories"("id") ON DELETE restrict ON UPDATE no action;
 ALTER TABLE "workers_verification_cases" ADD CONSTRAINT "workers_verification_cases_provider_id_workers_providers_id_fk" FOREIGN KEY ("provider_id") REFERENCES "public"."workers_providers"("id") ON DELETE restrict ON UPDATE no action;
 ALTER TABLE "workers_verification_evidence" ADD CONSTRAINT "workers_verification_evidence_case_id_workers_verification_cases_id_fk" FOREIGN KEY ("case_id") REFERENCES "public"."workers_verification_cases"("id") ON DELETE cascade ON UPDATE no action;
-CREATE UNIQUE INDEX "buyers_owner_credential_hash_unique" ON "buyers" USING btree ("owner_credential_hash") WHERE "buyers"."owner_credential_hash" IS NOT NULL;
-CREATE UNIQUE INDEX "buyers_recovery_code_hash_unique" ON "buyers" USING btree ("recovery_code_hash") WHERE "buyers"."recovery_code_hash" IS NOT NULL;
 CREATE UNIQUE INDEX "orders_buyer_checkout_attempt_unique" ON "orders" USING btree ("buyer_id","checkout_attempt_id") WHERE "orders"."checkout_attempt_id" IS NOT NULL;
 CREATE UNIQUE INDEX "products_bulk_import_key_unique" ON "products" USING btree ("bulk_import_key") WHERE "products"."bulk_import_key" IS NOT NULL;
-CREATE UNIQUE INDEX "sellers_owner_credential_hash_unique" ON "sellers" USING btree ("owner_credential_hash") WHERE "sellers"."owner_credential_hash" IS NOT NULL;
-CREATE UNIQUE INDEX "sellers_recovery_code_hash_unique" ON "sellers" USING btree ("recovery_code_hash") WHERE "sellers"."recovery_code_hash" IS NOT NULL;
 CREATE UNIQUE INDEX "sekayi_account_recovery_active_unique" ON "sekayi_account_recovery_codes" USING btree ("account_id") WHERE "sekayi_account_recovery_codes"."consumed_at" IS NULL;
 CREATE INDEX "sekayi_account_sessions_account_idx" ON "sekayi_account_sessions" USING btree ("account_id");
 CREATE INDEX "sekayi_identity_links_account_idx" ON "sekayi_identity_links" USING btree ("account_id");
