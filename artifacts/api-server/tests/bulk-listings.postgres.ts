@@ -74,14 +74,16 @@ describe("bulk photo publishing against real PostgreSQL", () => {
       SELECT current_setting('server_version') AS version,
              current_database() AS database,
              inet_server_addr()::text AS host,
+             (inet_server_addr() <<= inet '127.0.0.0/8'
+              OR inet_server_addr() <<= inet '::1/128') AS is_loopback,
              inet_server_port() AS port
     `);
     const server = identity.rows[0];
     const target = new URL(process.env.DATABASE_URL!);
     expect(server.database).toBe(decodeURIComponent(target.pathname.slice(1)));
     expect(server.database).toMatch(/_test(?:_|$)/);
-    expect(["127.0.0.1", "::1"]).toContain(server.host);
-    expect(server.port).toBe(Number(target.port || 5432));
+    expect(server.is_loopback).toBe(true);
+    expect(server.port).toBe(5432);
     expect(server.version).toMatch(/^16\./);
     console.info(`[postgres-bulk-photo] PostgreSQL ${server.version}; isolated ${server.host}:${server.port}/${server.database}`);
 

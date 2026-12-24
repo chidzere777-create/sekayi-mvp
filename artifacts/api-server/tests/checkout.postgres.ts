@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import express from 'express'
+import cookieParser from 'cookie-parser'
 import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import * as schema from '@workspace/db/schema'
@@ -24,10 +25,16 @@ import router from '../src/routes/marketplace'
 
 const app = express()
 app.use(express.json({ limit: '10mb' }))
+app.use(cookieParser())
 app.use((req: any, _res, next) => { req.log = { error: vi.fn() }; next() })
 app.use(router)
+const sameOriginHeaders = { host: 'test.local', origin: 'http://test.local' }
+const ownerCookies = new Map<number, string>()
 const request = (body: unknown, buyerId: number) =>
-  expressRequest(app, 'POST', `/buyers/${buyerId}/orders`, body)
+  expressRequest(app, 'POST', `/buyers/${buyerId}/orders`, body, {
+    ...sameOriginHeaders,
+    ...(ownerCookies.has(buyerId) ? { cookie: ownerCookies.get(buyerId)! } : {}),
+  })
 const testDb = drizzle(pool, { schema })
 const fixtures: Array<{
   buyerId?: number
@@ -35,7 +42,7 @@ const fixtures: Array<{
   productIds: number[]
   cartIds: number[]
 }> = []
-let serverInfo: { version: string; database: string; host: string; port: number }
+let serverInfo: { version: string; database: string; host: string; port: number; is_loopback: boolean }
 
 beforeAll(async () => {
   database.db = testDb
@@ -43,14 +50,16 @@ beforeAll(async () => {
     SELECT current_setting('server_version') AS version,
            current_database() AS database,
            inet_server_addr()::text AS host,
+           (inet_server_addr() <<= inet '127.0.0.0/8'
+            OR inet_server_addr() <<= inet '::1/128') AS is_loopback,
            inet_server_port() AS port
   `)
   serverInfo = result.rows[0]
   const target = new URL(process.env.DATABASE_URL!)
   expect(serverInfo.database).toBe(decodeURIComponent(target.pathname.slice(1)))
   expect(serverInfo.database).toMatch(/_test(?:_|$)/)
-  expect(['127.0.0.1', '::1']).toContain(serverInfo.host)
-  expect(serverInfo.port).toBe(Number(target.port))
+  expect(serverInfo.is_loopback).toBe(true)
+  expect(serverInfo.port).toBe(5432)
   console.info(
     `[postgres-check] PostgreSQL ${serverInfo.version}; isolated ${serverInfo.host}:${serverInfo.port}/${serverInfo.database}`,
   )
@@ -61,11 +70,19 @@ async function createFixture() {
   fixtures.push(fixture)
   const tag = `checkout-pg-${randomUUID()}`
 
-  const buyer = await pool.query(
-    'INSERT INTO buyers (name, whatsapp, location) VALUES ($1, $2, $3) RETURNING id',
-    [`${tag} Buyer`, '0771000000', 'Harare'],
+  const buyerResponse = await expressRequest(
+    app,
+    'POST',
+    '/buyers',
+    { name: `${tag} Buyer`, whatsapp: '0771000000', location: 'Harare' },
+    sameOriginHeaders,
   )
-  fixture.buyerId = buyer.rows[0].id
+  expect(buyerResponse.status).toBe(201)
+  fixture.buyerId = buyerResponse.body.buyer.id
+  const setCookie = buyerResponse.headers['set-cookie']
+  const ownerCookie = (Array.isArray(setCookie) ? setCookie[0] : setCookie)?.split(';', 1)[0]
+  expect(ownerCookie).toMatch(/^sekayi_buyer_owner=.+$/)
+  ownerCookies.set(fixture.buyerId, ownerCookie!)
 
   const sellers = await pool.query(
     `INSERT INTO sellers (name, whatsapp, location, product)
@@ -101,6 +118,7 @@ async function createFixture() {
 
 async function cleanupFixture(fixture: (typeof fixtures)[number]) {
   if (fixture.buyerId === undefined) return
+  ownerCookies.delete(fixture.buyerId)
   await pool.query(
     'DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE buyer_id = $1)',
     [fixture.buyerId],

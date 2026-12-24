@@ -12,6 +12,7 @@ import {
   sekayiAccounts,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { hashOwnerSecret } from "../src/lib/ownershipAuth";
 import { hashSessionToken } from "../src/lib/sekayiAccountAuth";
 import { expressRequest } from "./support/express-request";
 
@@ -33,6 +34,7 @@ vi.mock("@clerk/express", () => ({
 }));
 
 import jobsRouter from "../src/routes/jobs";
+import marketplaceRouter from "../src/routes/marketplace";
 
 const app = express();
 app.use(express.json());
@@ -41,6 +43,7 @@ app.use((req: any, _res, next) => {
   next();
 });
 app.use(jobsRouter);
+app.use(marketplaceRouter);
 
 const tag = `jobs-ci-${randomUUID()}`;
 const adminEmail = "jobs-ci-admin@example.invalid";
@@ -91,6 +94,13 @@ function accountRequest(
 ) {
   return expressRequest(app, method, path, body, {
     cookie: `sekayi_account_session=${account.token}`,
+    origin: "http://localhost",
+    host: "localhost",
+  });
+}
+
+function marketplaceRequest(method: string, path: string, body?: unknown) {
+  return expressRequest(app, method, path, body, {
     origin: "http://localhost",
     host: "localhost",
   });
@@ -760,5 +770,245 @@ describe("SekayiJobs API against disposable PostgreSQL 16", () => {
       `/jobs/vacancies/${racingVacancyId}`,
     );
     expect(racePublicDetail.status).toBe(404);
+  });
+
+  it("allows only one concurrent Marketplace recovery with the same code", async () => {
+    let sellerId: number | undefined;
+    try {
+      const created = await marketplaceRequest("POST", "/sellers", {
+        name: `${tag} Recovery Seller`,
+        whatsapp: "0770000000",
+        location: "Fixture location",
+        product: "Synthetic recovery fixture",
+      });
+      expect(created.status).toBe(201);
+      sellerId = created.body.seller.id;
+      const recoveryCode = created.body.recoveryCode as string;
+      expect(recoveryCode).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      expect(created.headers["cache-control"]).toBe("no-store");
+
+      const before = await pool.query<{
+        owner_credential_hash: string;
+        recovery_code_hash: string;
+      }>(
+        "SELECT owner_credential_hash, recovery_code_hash FROM sellers WHERE id = $1",
+        [sellerId],
+      );
+      expect(before.rows).toHaveLength(1);
+
+      const responses = await Promise.all([
+        marketplaceRequest("POST", "/sellers/recover", { recoveryCode }),
+        marketplaceRequest("POST", "/sellers/recover", { recoveryCode }),
+      ]);
+      const successes = responses.filter((response) => response.status === 200);
+      const failures = responses.filter((response) => response.status === 401);
+      expect(successes).toHaveLength(1);
+      expect(failures).toHaveLength(1);
+      expect(successes[0].body.seller.id).toBe(sellerId);
+      expect(successes[0].body.recoveryCode).not.toBe(recoveryCode);
+      expect(successes[0].headers["cache-control"]).toBe("no-store");
+
+      const after = await pool.query<{
+        owner_credential_hash: string;
+        recovery_code_hash: string;
+      }>(
+        "SELECT owner_credential_hash, recovery_code_hash FROM sellers WHERE id = $1",
+        [sellerId],
+      );
+      expect(after.rows).toHaveLength(1);
+      expect(after.rows[0].owner_credential_hash).not.toBe(
+        before.rows[0].owner_credential_hash,
+      );
+      expect(after.rows[0].recovery_code_hash).toBe(
+        hashOwnerSecret(successes[0].body.recoveryCode),
+      );
+      expect(after.rows[0].recovery_code_hash).not.toBe(
+        hashOwnerSecret(recoveryCode),
+      );
+
+      const replay = await marketplaceRequest("POST", "/sellers/recover", {
+        recoveryCode,
+      });
+      expect(replay.status).toBe(401);
+      const afterReplay = await pool.query<{
+        owner_credential_hash: string;
+        recovery_code_hash: string;
+      }>(
+        "SELECT owner_credential_hash, recovery_code_hash FROM sellers WHERE id = $1",
+        [sellerId],
+      );
+      expect(afterReplay.rows).toEqual(after.rows);
+    } finally {
+      if (sellerId !== undefined) {
+        await pool.query("DELETE FROM sellers WHERE id = $1", [sellerId]);
+      }
+    }
+  });
+
+  it("commits only one of two concurrent employer application status changes", async () => {
+    const racingCandidate = await createTestAccount();
+    expect((await createCandidateProfile(racingCandidate, "status-race")).status)
+      .toBe(200);
+    const racingVacancyId = await createPublishedVacancy(
+      `${tag} application status race`,
+    );
+    const submitted = await accountRequest(
+      racingCandidate,
+      "POST",
+      `/jobs/vacancies/${racingVacancyId}/applications`,
+      { coverNote: "Synthetic concurrent status case.", shareContactDetails: false },
+    );
+    expect(submitted.status).toBe(201);
+
+    await pool.query(`
+      CREATE FUNCTION jobs_ci_delay_application_status_update() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        PERFORM pg_sleep(0.2);
+        RETURN NEW;
+      END;
+      $$
+    `);
+    await pool.query(`
+      CREATE TRIGGER jobs_ci_delay_application_status_update
+      BEFORE UPDATE ON jobs_applications
+      FOR EACH ROW EXECUTE FUNCTION jobs_ci_delay_application_status_update()
+    `);
+    let responses: Awaited<ReturnType<typeof accountRequest>>[];
+    try {
+      responses = await Promise.all([
+        accountRequest(
+          employer,
+          "PATCH",
+          `/jobs/me/employer/applications/${submitted.body.id}/status`,
+          { status: "under_review" },
+        ),
+        accountRequest(
+          employer,
+          "PATCH",
+          `/jobs/me/employer/applications/${submitted.body.id}/status`,
+          { status: "rejected" },
+        ),
+      ]);
+    } finally {
+      await pool.query(
+        "DROP TRIGGER IF EXISTS jobs_ci_delay_application_status_update ON jobs_applications",
+      );
+      await pool.query(
+        "DROP FUNCTION IF EXISTS jobs_ci_delay_application_status_update()",
+      );
+    }
+
+    expect(responses.map((response) => response.status).sort((a, b) => a - b))
+      .toEqual([200, 409]);
+    const storedApplication = await pool.query<{ id: number; status: string }>(
+      "SELECT id, status FROM jobs_applications WHERE public_id = $1",
+      [submitted.body.id],
+    );
+    expect(storedApplication.rows).toHaveLength(1);
+    expect(["under_review", "rejected"]).toContain(
+      storedApplication.rows[0].status,
+    );
+
+    const history = await pool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM jobs_application_status_history WHERE application_id = $1",
+      [storedApplication.rows[0].id],
+    );
+    const audit = await pool.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM jobs_audit_events
+       WHERE subject_type = 'application' AND subject_id = $1
+         AND action = 'application_status_changed'`,
+      [submitted.body.id],
+    );
+    const notifications = await pool.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM jobs_notifications
+       WHERE account_id = $1 AND kind = 'application_status' AND subject_id = $2`,
+      [racingCandidate.id, submitted.body.id],
+    );
+    expect(history.rows[0].count).toBe(2);
+    expect(audit.rows[0].count).toBe(1);
+    expect(notifications.rows[0].count).toBe(1);
+  });
+
+  it("persists only one of two competing moderator decisions", async () => {
+    const pending = await accountRequest(
+      employer,
+      "POST",
+      "/jobs/me/vacancies",
+      {
+        ...vacancyBody,
+        title: `${tag} moderation race`,
+        submit: true,
+      },
+    );
+    expect(pending.status).toBe(201);
+    setClerkIdentity(randomUUID(), adminEmail);
+
+    await pool.query(`
+      CREATE FUNCTION jobs_ci_delay_moderation_decision() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        PERFORM pg_sleep(0.2);
+        RETURN NEW;
+      END;
+      $$
+    `);
+    await pool.query(`
+      CREATE TRIGGER jobs_ci_delay_moderation_decision
+      BEFORE UPDATE ON jobs_vacancies
+      FOR EACH ROW EXECUTE FUNCTION jobs_ci_delay_moderation_decision()
+    `);
+    let responses: Awaited<ReturnType<typeof adminRequest>>[];
+    try {
+      responses = await Promise.all([
+        adminRequest(
+          "PATCH",
+          `/jobs/admin/vacancies/${pending.body.id}/decision`,
+          { decision: "published", reason: "Concurrent synthetic approval." },
+        ),
+        adminRequest(
+          "PATCH",
+          `/jobs/admin/vacancies/${pending.body.id}/decision`,
+          { decision: "rejected", reason: "Concurrent synthetic rejection." },
+        ),
+      ]);
+    } finally {
+      await pool.query(
+        "DROP TRIGGER IF EXISTS jobs_ci_delay_moderation_decision ON jobs_vacancies",
+      );
+      await pool.query(
+        "DROP FUNCTION IF EXISTS jobs_ci_delay_moderation_decision()",
+      );
+    }
+
+    expect(responses.map((response) => response.status).sort((a, b) => a - b))
+      .toEqual([200, 409]);
+    const storedVacancy = await pool.query<{ id: number; status: string }>(
+      "SELECT id, status FROM jobs_vacancies WHERE public_id = $1",
+      [pending.body.id],
+    );
+    expect(storedVacancy.rows).toHaveLength(1);
+    expect(["published", "rejected"]).toContain(storedVacancy.rows[0].status);
+
+    const decisions = await pool.query<{ count: number; decision: string }>(
+      `SELECT count(*)::int AS count, min(decision) AS decision
+       FROM jobs_vacancy_moderation_events WHERE vacancy_id = $1`,
+      [storedVacancy.rows[0].id],
+    );
+    const audit = await pool.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM jobs_audit_events
+       WHERE subject_type = 'vacancy' AND subject_id = $1
+         AND action IN ('vacancy_published', 'vacancy_rejected')`,
+      [pending.body.id],
+    );
+    const notifications = await pool.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM jobs_notifications
+       WHERE account_id = $1 AND kind = 'vacancy_moderation' AND subject_id = $2`,
+      [employer.id, pending.body.id],
+    );
+    expect(decisions.rows[0].count).toBe(1);
+    expect(decisions.rows[0].decision).toBe(storedVacancy.rows[0].status);
+    expect(audit.rows[0].count).toBe(1);
+    expect(notifications.rows[0].count).toBe(1);
   });
 });

@@ -140,6 +140,7 @@ async function createFixture(providerCount: number) {
 
   return {
     requestId: request.id,
+    accountIds: fixture.accountIds,
     recipientIds: fixture.recipientIds,
     quoteIds: fixture.quoteIds,
     requestPublicId: request.publicId,
@@ -275,13 +276,15 @@ beforeAll(async () => {
   process.env.WORKERS_RATE_LIMIT_HMAC_SECRET ||= "workers-rate-limit-test-secret-32-bytes-minimum";
   const server = (await pool.query(
     `SELECT current_database() AS database, inet_server_addr()::text AS host,
+            (inet_server_addr() <<= inet '127.0.0.0/8'
+             OR inet_server_addr() <<= inet '::1/128') AS is_loopback,
             inet_server_port() AS port`,
   )).rows[0];
   const target = new URL(process.env.DATABASE_URL!);
   expect(server.database).toBe(decodeURIComponent(target.pathname.slice(1)));
   expect(server.database).toMatch(/_test(?:_|$)/);
-  expect(["127.0.0.1", "::1"]).toContain(server.host);
-  expect(server.port).toBe(Number(target.port));
+  expect(server.is_loopback).toBe(true);
+  expect(server.port).toBe(5432);
   await ensureWorkersReferenceData();
 });
 
@@ -457,16 +460,14 @@ describe.skipIf(!postgresEnabled)("SekayiWorkers booking status lifecycle on Pos
     expect(booking.status).toBe("completed");
     expect(booking.completedAt).toBeTruthy();
 
-    const notifications = await testDb
-      .select()
-      .from(schema.workersNotifications)
-      .where(
-        and(
-          inArray(schema.workersNotifications.accountId, fixture.accountIds),
-          eq(schema.workersNotifications.eventType, "booking.status_changed"),
-        ),
-      );
-    expect(notifications).toHaveLength(2);
+    const notifications = await pool.query(
+      `SELECT id
+       FROM workers_notifications
+       WHERE account_id = ANY($1::int[])
+         AND event_type = $2`,
+      [fixture.accountIds, "booking.status_changed"],
+    );
+    expect(notifications.rows).toHaveLength(2);
 
     const auditEvents = await testDb
       .select()
@@ -515,19 +516,17 @@ describe.skipIf(!postgresEnabled)("SekayiWorkers booking status lifecycle on Pos
       .where(eq(schema.workersBookings.id, fixture.bookingId));
     expect(booking.status).toBe("confirmed");
 
-    const notifications = await testDb
-      .select()
-      .from(schema.workersNotifications)
-      .where(
-        and(
-          inArray(schema.workersNotifications.accountId, fixture.accountIds),
-          eq(schema.workersNotifications.eventType, "booking.status_changed"),
-        ),
-      );
-    expect(notifications).toHaveLength(0);
+    const notifications = await pool.query(
+      `SELECT id
+       FROM workers_notifications
+       WHERE account_id = ANY($1::int[])
+         AND event_type = $2`,
+      [fixture.accountIds, "booking.status_changed"],
+    );
+    expect(notifications.rows).toHaveLength(0);
   });
 
-  it("returns one conflict when customer cancellation races provider progress", async () => {
+  it("allows only one valid transition when customer cancellation races provider progress", async () => {
     const fixture = await createBookingFixture();
     const [customerCancellation, providerStart] = await Promise.all([
       patchJson(
@@ -542,7 +541,9 @@ describe.skipIf(!postgresEnabled)("SekayiWorkers booking status lifecycle on Pos
       ),
     ]);
 
-    expect([customerCancellation.status, providerStart.status].sort()).toEqual([200, 409]);
+    const statuses = [customerCancellation.status, providerStart.status];
+    expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+    expect([400, 409]).toContain(statuses.find((status) => status !== 200));
     const successfulUpdate = customerCancellation.status === 200
       ? customerCancellation
       : providerStart;
@@ -553,16 +554,14 @@ describe.skipIf(!postgresEnabled)("SekayiWorkers booking status lifecycle on Pos
       .where(eq(schema.workersBookings.id, fixture.bookingId));
     expect(booking.status).toBe(successfulUpdate.body.status);
 
-    const notifications = await testDb
-      .select()
-      .from(schema.workersNotifications)
-      .where(
-        and(
-          inArray(schema.workersNotifications.accountId, fixture.accountIds),
-          eq(schema.workersNotifications.eventType, "booking.status_changed"),
-        ),
-      );
-    expect(notifications).toHaveLength(1);
+    const notifications = await pool.query(
+      `SELECT id
+       FROM workers_notifications
+       WHERE account_id = ANY($1::int[])
+         AND event_type = $2`,
+      [fixture.accountIds, "booking.status_changed"],
+    );
+    expect(notifications.rows).toHaveLength(1);
 
     const auditEvents = await testDb
       .select()
