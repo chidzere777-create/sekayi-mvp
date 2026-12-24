@@ -84,31 +84,3 @@ mtime_ms = 1797600923281
 storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/2da5ebb6-f41f-4904-8ea7-9e57eeb55f87/c77abf8b-2cf5-4f86-b99e-f4b579dd4bc1"
 storage_version_token = "1797600924069781"
 content_type = "text/markdown"
-
-[[outputs]]
-id = "PNmjhrnDCe_g2P63Ko-aI"
-uri = "file://.local/review-artifacts/sekayijobs-j2-candidate/deliverable/sekayijobs-j2-candidate-review.tar.gz"
-type = "unspecified"
-title = "SekayiJobs J2 verification bundle"
-description = "Updated isolated candidate patch, complete 67-path manifest, test results, migration findings, and blockers. No commit or push was made."
-logical_id = "77015d08-ff7e-4ba2-a707-38502988af3c"
-content_hash = "sha256:8fce0ea064e297287f3a961d8a23084d34a1135e4611e06b0a7476459c9c8167"
-size = 53923
-mtime_ms = 1797977438972
-storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/77015d08-ff7e-4ba2-a707-38502988af3c/90d71332-b084-4704-b6a6-2cf6614fdca4"
-storage_version_token = "1797977452687221"
-content_type = "application/octet-stream"
-
-[[outputs]]
-id = "5KsJM53-7s2A1vEO0EMEm"
-uri = "file://.local/review-artifacts/sekayijobs-j2-candidate/deliverable/sekayijobs-j2-final-overlay.tar.gz"
-type = "unspecified"
-title = "SekayiJobs J2 corrected candidate overlay"
-description = "Uncommitted isolated candidate overlay with exact path and SHA-256 manifest plus verification results. No database, CI, commit, push, or deployment was performed."
-logical_id = "b9f86a06-cb9a-4f2f-823e-df8b8b6c15c8"
-content_hash = "sha256:2e211f88549cd5735f67ba06493b2031e851f7ebd28963739e888c426ececf28"
-size = 142122
-mtime_ms = 1797978247097
-storage_uri = "gcs://replit-rams-assets-reed/rams/assets/repl:fdbfb138-844b-45d6-9f62-e207914532aa/b9f86a06-cb9a-4f2f-823e-df8b8b6c15c8/df791eae-8889-431a-8ed9-205e811c94a9"
-storage_version_token = "1797978255009141"
-content_type = "application/octet-stream"
