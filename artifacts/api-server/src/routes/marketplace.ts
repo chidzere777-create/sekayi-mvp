@@ -4,12 +4,14 @@ import {
   AddCartItemBody,
   AddCartItemParams,
   CreateBuyerBody,
+  CreateBuyerResponse,
   CreateCartParams,
   CreateOrderBody,
   CreateOrderParams,
   CreateOrderResponse,
   CreateProductBody,
   CreateSellerBody,
+  CreateSellerResponse,
   DeleteBuyerParams,
   DeleteProductParams,
   DeleteSellerParams,
@@ -35,6 +37,12 @@ import {
   UpdateBuyerParams,
   UpdateSellerBody,
   UpdateSellerParams,
+  RecoverBuyerBody,
+  RecoverBuyerResponse,
+  RecoverSellerBody,
+  RecoverSellerResponse,
+  IssueBuyerRecoveryCodeResponse,
+  IssueSellerRecoveryCodeResponse,
 } from "@workspace/api-zod";
 import { db } from "@workspace/db";
 import {
@@ -46,8 +54,25 @@ import {
   products,
   sellers,
 } from "@workspace/db/schema";
+import {
+  clearOwnerCookie,
+  createOwnerSecrets,
+  hashOwnerSecret,
+  issueOwnerRecoveryCode,
+  recoverOwner,
+  requireBuyerOwner,
+  requireBuyerRouteOwner,
+  requireOrderBuyerOwner,
+  requireProductSellerOwner,
+  requireSameOriginApiMutation,
+  requireSellerOwner,
+  requireSellerRouteOwner,
+  setOwnerCookie,
+} from "../lib/ownershipAuth";
+import { requireBulkPhotoAdmin } from "../lib/bulkPhotoAdminAuth";
 
 const router: IRouter = Router();
+router.use(requireSameOriginApiMutation);
 
 const ORDER_STATUSES = [
   "pending",
@@ -111,6 +136,14 @@ const serializeSeller = async (seller: typeof sellers.$inferSelect) => ({
   createdAt: seller.createdAt,
   updatedAt: seller.updatedAt,
   orderCount: await sellerCount(seller.id),
+});
+
+const serializeBuyer = (buyer: typeof buyers.$inferSelect) => ({
+  id: buyer.id,
+  name: buyer.name,
+  whatsapp: buyer.whatsapp,
+  location: buyer.location,
+  createdAt: buyer.createdAt,
 });
 
 router.get("/sellers", async (req, res) => {
@@ -281,14 +314,97 @@ const serializeOrder = async (
 router.post("/sellers", async (req, res) => {
   try {
     const input = CreateSellerBody.parse(req.body);
-    const [seller] = await db.insert(sellers).values({ ...input, product: input.product ?? "" }).returning();
-    res.status(201).json(await serializeSeller(seller));
+    const secrets = createOwnerSecrets();
+    const [seller] = await db.insert(sellers).values({
+      ...input,
+      product: input.product ?? "",
+      ownerCredentialHash: hashOwnerSecret(secrets.credential),
+      recoveryCodeHash: hashOwnerSecret(secrets.recoveryCode),
+    }).returning();
+    setOwnerCookie(req, res, "seller", secrets.credential);
+    res.set("Cache-Control", "no-store");
+    res.status(201).json(CreateSellerResponse.parse({
+      seller: await serializeSeller(seller),
+      recoveryCode: secrets.recoveryCode,
+    }));
   } catch (error) {
     sendError(req, res, error, "Unable to create seller");
   }
 });
 
-router.get("/sellers/:sellerId", async (req, res) => {
+router.post("/sellers/recover", async (req, res): Promise<void> => {
+  try {
+    const { recoveryCode } = RecoverSellerBody.parse(req.body);
+    const result = await recoverOwner("seller", recoveryCode);
+    if (!result) {
+      res.status(401).json({ error: "The recovery code is invalid or has already been used." });
+      return;
+    }
+    setOwnerCookie(req, res, "seller", result.credential);
+    res.set("Cache-Control", "no-store");
+    res.json(RecoverSellerResponse.parse({
+      seller: await serializeSeller(result.owner as typeof sellers.$inferSelect),
+      recoveryCode: result.recoveryCode,
+    }));
+  } catch (error) {
+    sendError(req, res, error, "Unable to recover seller account");
+  }
+});
+
+router.get("/sellers/me", requireSellerOwner, async (_req, res): Promise<void> => {
+  try {
+    const [seller] = await db.select().from(sellers)
+      .where(eq(sellers.id, res.locals.sellerId)).limit(1);
+    if (!seller) notFound("Seller not found");
+    res.set("Cache-Control", "no-store");
+    res.json(await serializeSeller(seller));
+  } catch (error) {
+    sendError(_req, res, error, "Unable to retrieve seller account");
+  }
+});
+
+router.post("/sellers/me/recovery-code", requireSellerOwner, async (req, res): Promise<void> => {
+  try {
+    const recoveryCode = await issueOwnerRecoveryCode("seller", res.locals.sellerId);
+    if (!recoveryCode) {
+      res.status(401).json({ error: "Seller ownership could not be verified." });
+      return;
+    }
+    res.set("Cache-Control", "no-store").json(IssueSellerRecoveryCodeResponse.parse({ recoveryCode }));
+  } catch (error) {
+    sendError(req, res, error, "Unable to create seller recovery code");
+  }
+});
+
+router.get("/sellers/:sellerId/shop", async (req, res) => {
+  try {
+    const { sellerId } = GetSellerParams.parse(req.params);
+    const [seller] = await db
+      .select({
+        id: sellers.id,
+        name: sellers.name,
+        location: sellers.location,
+        product: sellers.product,
+        whatsapp: sellers.whatsapp,
+      })
+      .from(sellers)
+      .where(eq(sellers.id, sellerId))
+      .limit(1);
+    if (!seller) notFound("Seller not found");
+    const [productCountRow] = await db
+      .select({ count: count() })
+      .from(products)
+      .where(eq(products.sellerId, sellerId));
+    res.json({
+      ...seller,
+      productCount: Number(productCountRow?.count ?? 0),
+    });
+  } catch (error) {
+    sendError(req, res, error, "Unable to retrieve seller shop");
+  }
+});
+
+router.get("/sellers/:sellerId", requireSellerRouteOwner, async (req, res) => {
   try {
     const { sellerId } = GetSellerParams.parse(req.params);
     const [seller] = await db
@@ -303,7 +419,7 @@ router.get("/sellers/:sellerId", async (req, res) => {
   }
 });
 
-router.patch("/sellers/:sellerId", async (req, res) => {
+router.patch("/sellers/:sellerId", requireSellerRouteOwner, async (req, res) => {
   try {
     const { sellerId } = UpdateSellerParams.parse(req.params);
     const input = UpdateSellerBody.parse(req.body);
@@ -319,7 +435,7 @@ router.patch("/sellers/:sellerId", async (req, res) => {
   }
 });
 
-router.delete("/sellers/:sellerId", async (req, res): Promise<void> => {
+router.delete("/sellers/:sellerId", requireSellerRouteOwner, async (req, res): Promise<void> => {
   try {
     const { sellerId } = DeleteSellerParams.parse(req.params);
 
@@ -376,6 +492,7 @@ router.delete("/sellers/:sellerId", async (req, res): Promise<void> => {
       await tx.delete(sellers).where(eq(sellers.id, sellerId));
     });
 
+    clearOwnerCookie(req, res, "seller");
     res.status(204).send();
   } catch (error) {
     sendError(req, res, error, "Unable to delete seller");
@@ -385,14 +502,68 @@ router.delete("/sellers/:sellerId", async (req, res): Promise<void> => {
 router.post("/buyers", async (req, res) => {
   try {
     const input = CreateBuyerBody.parse(req.body);
-    const [buyer] = await db.insert(buyers).values(input).returning();
-    res.status(201).json(buyer);
+    const secrets = createOwnerSecrets();
+    const [buyer] = await db.insert(buyers).values({
+      ...input,
+      ownerCredentialHash: hashOwnerSecret(secrets.credential),
+      recoveryCodeHash: hashOwnerSecret(secrets.recoveryCode),
+    }).returning();
+    setOwnerCookie(req, res, "buyer", secrets.credential);
+    res.set("Cache-Control", "no-store");
+    res.status(201).json(CreateBuyerResponse.parse({
+      buyer: serializeBuyer(buyer),
+      recoveryCode: secrets.recoveryCode,
+    }));
   } catch (error) {
     sendError(req, res, error, "Unable to create buyer");
   }
 });
 
-router.get("/buyers/:buyerId", async (req, res) => {
+router.post("/buyers/recover", async (req, res): Promise<void> => {
+  try {
+    const { recoveryCode } = RecoverBuyerBody.parse(req.body);
+    const result = await recoverOwner("buyer", recoveryCode);
+    if (!result) {
+      res.status(401).json({ error: "The recovery code is invalid or has already been used." });
+      return;
+    }
+    setOwnerCookie(req, res, "buyer", result.credential);
+    res.set("Cache-Control", "no-store");
+    res.json(RecoverBuyerResponse.parse({
+      buyer: serializeBuyer(result.owner as typeof buyers.$inferSelect),
+      recoveryCode: result.recoveryCode,
+    }));
+  } catch (error) {
+    sendError(req, res, error, "Unable to recover buyer account");
+  }
+});
+
+router.get("/buyers/me", requireBuyerOwner, async (_req, res): Promise<void> => {
+  try {
+    const [buyer] = await db.select().from(buyers)
+      .where(eq(buyers.id, res.locals.buyerId)).limit(1);
+    if (!buyer) notFound("Buyer not found");
+    res.set("Cache-Control", "no-store");
+    res.json(serializeBuyer(buyer));
+  } catch (error) {
+    sendError(_req, res, error, "Unable to retrieve buyer account");
+  }
+});
+
+router.post("/buyers/me/recovery-code", requireBuyerOwner, async (req, res): Promise<void> => {
+  try {
+    const recoveryCode = await issueOwnerRecoveryCode("buyer", res.locals.buyerId);
+    if (!recoveryCode) {
+      res.status(401).json({ error: "Buyer ownership could not be verified." });
+      return;
+    }
+    res.set("Cache-Control", "no-store").json(IssueBuyerRecoveryCodeResponse.parse({ recoveryCode }));
+  } catch (error) {
+    sendError(req, res, error, "Unable to create buyer recovery code");
+  }
+});
+
+router.get("/buyers/:buyerId", requireBuyerRouteOwner, async (req, res) => {
   try {
     const rawBuyerId = Number(req.params.buyerId);
     if (
@@ -410,13 +581,14 @@ router.get("/buyers/:buyerId", async (req, res) => {
       .where(eq(buyers.id, buyerId))
       .limit(1);
     if (!buyer) notFound("Buyer not found");
-    res.json(buyer);
+    res.set("Cache-Control", "no-store");
+    res.json(serializeBuyer(buyer));
   } catch (error) {
     sendError(req, res, error, "Unable to retrieve buyer");
   }
 });
 
-router.patch("/buyers/:buyerId", async (req, res): Promise<void> => {
+router.patch("/buyers/:buyerId", requireBuyerRouteOwner, async (req, res): Promise<void> => {
   try {
     const { buyerId } = UpdateBuyerParams.parse(req.params);
     const input = UpdateBuyerBody.parse(req.body);
@@ -426,13 +598,14 @@ router.patch("/buyers/:buyerId", async (req, res): Promise<void> => {
       .where(eq(buyers.id, buyerId))
       .returning();
     if (!buyer) notFound("Buyer not found");
-    res.json(buyer);
+    res.set("Cache-Control", "no-store");
+    res.json(serializeBuyer(buyer));
   } catch (error) {
     sendError(req, res, error, "Unable to update buyer");
   }
 });
 
-router.delete("/buyers/:buyerId", async (req, res): Promise<void> => {
+router.delete("/buyers/:buyerId", requireBuyerRouteOwner, async (req, res): Promise<void> => {
   try {
     const { buyerId } = DeleteBuyerParams.parse(req.params);
     await db.transaction(async (tx) => {
@@ -447,6 +620,7 @@ router.delete("/buyers/:buyerId", async (req, res): Promise<void> => {
       await tx.delete(orders).where(eq(orders.buyerId, buyerId));
       await tx.delete(buyers).where(eq(buyers.id, buyerId));
     });
+    clearOwnerCookie(req, res, "buyer");
     res.status(204).send();
   } catch (error) {
     sendError(req, res, error, "Unable to delete buyer");
@@ -541,9 +715,13 @@ router.get("/products/:productId/image", async (req, res) => {
   }
 });
 
-router.post("/products", async (req, res) => {
+router.post("/products", requireSellerOwner, async (req, res) => {
   try {
     const input = CreateProductBody.parse(req.body);
+    if (input.sellerId !== res.locals.sellerId) {
+      res.status(403).json({ error: "You can only create products for your own shop." });
+      return;
+    }
     const [seller] = await db
       .select()
       .from(sellers)
@@ -574,7 +752,7 @@ router.get("/products/:productId", async (req, res) => {
   }
 });
 
-router.patch("/products/:productId", async (req, res) => {
+router.patch("/products/:productId", requireProductSellerOwner, async (req, res) => {
   try {
     const { productId } = UpdateProductParams.parse(req.params);
     const input = UpdateProductBody.parse(req.body);
@@ -597,7 +775,7 @@ router.patch("/products/:productId", async (req, res) => {
   }
 });
 
-router.delete("/products/:productId", async (req, res) => {
+router.delete("/products/:productId", requireProductSellerOwner, async (req, res) => {
   try {
     const { productId } = DeleteProductParams.parse(req.params);
     const [product] = await db
@@ -611,7 +789,7 @@ router.delete("/products/:productId", async (req, res) => {
   }
 });
 
-router.get("/buyers/:buyerId/cart", async (req, res) => {
+router.get("/buyers/:buyerId/cart", requireBuyerRouteOwner, async (req, res) => {
   try {
     const { buyerId } = GetCartParams.parse(req.params);
     res.json(await serializeCart(await getOpenCart(buyerId, true)));
@@ -620,7 +798,7 @@ router.get("/buyers/:buyerId/cart", async (req, res) => {
   }
 });
 
-router.post("/buyers/:buyerId/cart", async (req, res) => {
+router.post("/buyers/:buyerId/cart", requireBuyerRouteOwner, async (req, res) => {
   try {
     const { buyerId } = CreateCartParams.parse(req.params);
     const cart = await getOpenCart(buyerId, true);
@@ -630,7 +808,7 @@ router.post("/buyers/:buyerId/cart", async (req, res) => {
   }
 });
 
-router.post("/buyers/:buyerId/cart/items", async (req, res) => {
+router.post("/buyers/:buyerId/cart/items", requireBuyerRouteOwner, async (req, res) => {
   try {
     const { buyerId } = AddCartItemParams.parse(req.params);
     const input = AddCartItemBody.parse(req.body);
@@ -667,7 +845,7 @@ router.post("/buyers/:buyerId/cart/items", async (req, res) => {
   }
 });
 
-router.patch("/buyers/:buyerId/cart/items/:productId", async (req, res) => {
+router.patch("/buyers/:buyerId/cart/items/:productId", requireBuyerRouteOwner, async (req, res) => {
   try {
     const { buyerId, productId } = UpdateCartItemParams.parse(req.params);
     const { quantity } = UpdateCartItemBody.parse(req.body);
@@ -687,7 +865,7 @@ router.patch("/buyers/:buyerId/cart/items/:productId", async (req, res) => {
   }
 });
 
-router.delete("/buyers/:buyerId/cart/items/:productId", async (req, res) => {
+router.delete("/buyers/:buyerId/cart/items/:productId", requireBuyerRouteOwner, async (req, res) => {
   try {
     const { buyerId, productId } = RemoveCartItemParams.parse(req.params);
     const cart = await getOpenCart(buyerId);
@@ -705,7 +883,7 @@ router.delete("/buyers/:buyerId/cart/items/:productId", async (req, res) => {
   }
 });
 
-router.get("/buyers/:buyerId/orders", async (req, res) => {
+router.get("/buyers/:buyerId/orders", requireBuyerRouteOwner, async (req, res) => {
   try {
     const { buyerId } = ListBuyerOrdersParams.parse(req.params);
     const rows = await db
@@ -719,7 +897,7 @@ router.get("/buyers/:buyerId/orders", async (req, res) => {
   }
 });
 
-router.post("/buyers/:buyerId/orders", async (req, res) => {
+router.post("/buyers/:buyerId/orders", requireBuyerRouteOwner, async (req, res) => {
   try {
     const { buyerId } = CreateOrderParams.parse(req.params);
     const input = CreateOrderBody.parse(req.body ?? {});
@@ -808,7 +986,7 @@ router.post("/buyers/:buyerId/orders", async (req, res) => {
   }
 });
 
-router.get("/orders/:orderId", async (req, res) => {
+router.get("/orders/:orderId", requireOrderBuyerOwner, async (req, res) => {
   try {
     const { orderId } = GetOrderParams.parse(req.params);
     const [order] = await db
@@ -823,7 +1001,7 @@ router.get("/orders/:orderId", async (req, res) => {
   }
 });
 
-router.patch("/orders/:orderId/status", async (req, res) => {
+router.patch("/orders/:orderId/status", requireBulkPhotoAdmin, async (req, res) => {
   try {
     const { orderId } = UpdateOrderStatusParams.parse(req.params);
     const { status } = UpdateOrderStatusBody.parse(req.body);
@@ -857,7 +1035,7 @@ const listOrdersForSeller = async (sellerId: number) => {
   return rows.filter((order): order is NonNullable<typeof order> => order !== null);
 };
 
-router.get("/sellers/:sellerId/orders", async (req, res) => {
+router.get("/sellers/:sellerId/orders", requireSellerRouteOwner, async (req, res) => {
   try {
     const { sellerId } = ListSellerOrdersParams.parse(req.params);
     res.json(await listOrdersForSeller(sellerId));
@@ -866,7 +1044,7 @@ router.get("/sellers/:sellerId/orders", async (req, res) => {
   }
 });
 
-router.get("/sellers/:sellerId/orders/count", async (req, res) => {
+router.get("/sellers/:sellerId/orders/count", requireSellerRouteOwner, async (req, res) => {
   try {
     const { sellerId } = GetSellerOrderCountParams.parse(req.params);
     res.json({ sellerId, count: await sellerCount(sellerId) });

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import express from 'express'
+import cookieParser from 'cookie-parser'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { parse } from 'yaml'
@@ -38,9 +39,19 @@ const photos = [dataUri('image/png', png), dataUri('image/gif', gif), dataUri('i
 const tag = `postgres-check-${randomUUID()}`
 const app = express()
 app.use(express.json({ limit: '10mb' }))
+app.use(cookieParser())
 app.use((req: any, _res, next) => { req.log = { error: vi.fn() }; next() })
 app.use(router)
-const request = (method: string, path: string, body?: unknown) => expressRequest(app, method, path, body)
+const ownerCookies = new Map<number, string>()
+let defaultOwnerId: number | undefined
+const request = (method: string, path: string, body?: unknown, ownerId: number | null = defaultOwnerId) => {
+  const ownerCookie = ownerId === null || ownerId === undefined ? undefined : ownerCookies.get(ownerId)
+  return expressRequest(app, method, path, body, {
+    host: 'test.local',
+    origin: 'http://test.local',
+    ...(ownerCookie ? { cookie: ownerCookie } : {}),
+  })
+}
 
 let client: Awaited<ReturnType<typeof pool.connect>> | undefined
 let sellerId: number
@@ -58,12 +69,26 @@ beforeAll(async () => {
   await client.query("SET LOCAL statement_timeout = '5s'")
   await client.query("SET LOCAL idle_in_transaction_session_timeout = '60s'")
   transaction.db = drizzle(client)
-  const owners = await db.insert(sellers).values([
-    { name: `${tag} MerchantProbe`, whatsapp: 'test-only', location: 'Fixture Town', product: 'Test inventory' },
-    { name: `${tag} Other`, whatsapp: 'test-only', location: 'Fixture Town', product: 'Test inventory' },
-  ]).returning()
-  sellerIds = owners.map((s) => s.id)
-  ;[sellerId, otherSellerId] = sellerIds
+  async function createSeller(label: string) {
+    const response = await request('POST', '/sellers', {
+      name: `${tag} ${label}`,
+      whatsapp: 'test-only',
+      location: 'Fixture Town',
+      product: 'Test inventory',
+    }, null)
+    expect(response.status).toBe(201)
+    const id = response.body.seller.id as number
+    const setCookie = response.headers['set-cookie']
+    const cookieValue = (Array.isArray(setCookie) ? setCookie[0] : setCookie)
+      ?.split(';', 1)[0]
+    expect(cookieValue).toMatch(/^sekayi_seller_owner=.+$/)
+    ownerCookies.set(id, cookieValue!)
+    return id
+  }
+  sellerId = await createSeller('MerchantProbe')
+  otherSellerId = await createSeller('Other')
+  sellerIds = [sellerId, otherSellerId]
+  defaultOwnerId = sellerId
   // Insertion ID order disagrees with date order; several dates tie. A route
   // that sorts only by ID, only by date, or in ascending order must fail.
   inventory = await db.insert(products).values(Array.from({ length: 87 }, (_, index) => ({

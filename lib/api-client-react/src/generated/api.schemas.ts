@@ -5,6 +5,501 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type JobsEmployerInputEmployerType = typeof JobsEmployerInputEmployerType[keyof typeof JobsEmployerInputEmployerType];
+
+
+export const JobsEmployerInputEmployerType = {
+  company: 'company',
+  individual: 'individual',
+} as const;
+
+export interface JobsEmployerInput {
+  employerType: JobsEmployerInputEmployerType;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  displayName: string;
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  description?: string | null;
+  /** @nullable */
+  contactEmail?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  contactPhone?: string | null;
+}
+
+export type JobsEmployer = JobsEmployerInput & {
+  id: string;
+  publicId?: string;
+};
+
+export type JobsVacancyInputEmploymentType = typeof JobsVacancyInputEmploymentType[keyof typeof JobsVacancyInputEmploymentType];
+
+
+export const JobsVacancyInputEmploymentType = {
+  full_time: 'full_time',
+  part_time: 'part_time',
+  contract: 'contract',
+  temporary: 'temporary',
+  internship: 'internship',
+} as const;
+
+export type JobsVacancyInputWorkplaceType = typeof JobsVacancyInputWorkplaceType[keyof typeof JobsVacancyInputWorkplaceType];
+
+
+export const JobsVacancyInputWorkplaceType = {
+  onsite: 'onsite',
+  hybrid: 'hybrid',
+  remote: 'remote',
+} as const;
+
+export type JobsVacancyInputSalaryType = typeof JobsVacancyInputSalaryType[keyof typeof JobsVacancyInputSalaryType];
+
+
+export const JobsVacancyInputSalaryType = {
+  fixed: 'fixed',
+  range: 'range',
+  negotiable: 'negotiable',
+  not_disclosed: 'not_disclosed',
+} as const;
+
+export interface JobsVacancyInput {
+  /**
+     * @minLength 3
+     * @maxLength 160
+     */
+  title: string;
+  /**
+     * @minLength 20
+     * @maxLength 12000
+     */
+  description: string;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  location?: string | null;
+  employmentType: JobsVacancyInputEmploymentType;
+  workplaceType: JobsVacancyInputWorkplaceType;
+  salaryType?: JobsVacancyInputSalaryType;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  salaryMin?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  salaryMax?: number | null;
+  submit?: boolean;
+}
+
+export type JobsVacancyLifecycleInputAction = typeof JobsVacancyLifecycleInputAction[keyof typeof JobsVacancyLifecycleInputAction];
+
+
+export const JobsVacancyLifecycleInputAction = {
+  pause: 'pause',
+  resume: 'resume',
+  close: 'close',
+} as const;
+
+export interface JobsVacancyLifecycleInput {
+  action: JobsVacancyLifecycleInputAction;
+}
+
+export type JobsVacancyEmployerType = typeof JobsVacancyEmployerType[keyof typeof JobsVacancyEmployerType];
+
+
+export const JobsVacancyEmployerType = {
+  company: 'company',
+  individual: 'individual',
+} as const;
+
+export type JobsVacancyStatus = typeof JobsVacancyStatus[keyof typeof JobsVacancyStatus];
+
+
+export const JobsVacancyStatus = {
+  draft: 'draft',
+  pending_review: 'pending_review',
+  published: 'published',
+  rejected: 'rejected',
+  paused: 'paused',
+  closed: 'closed',
+} as const;
+
+export type JobsVacancy = JobsVacancyInput & ({
+  id: string;
+  employer?: string;
+  employerType?: JobsVacancyEmployerType;
+  status?: JobsVacancyStatus;
+  /** @nullable */
+  publishedAt?: string | null;
+  /** @nullable */
+  submittedAt?: string | null;
+});
+
+export interface JobsCandidateInput {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  displayName: string;
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  summary?: string | null;
+  /**
+     * @maxItems 30
+     * @items.maxLength 80
+     */
+  skills?: string[];
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  experience?: string | null;
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  education?: string | null;
+  /** @nullable */
+  privateEmail?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  privatePhone?: string | null;
+}
+
+export type JobsCandidate = JobsCandidateInput & {
+  id: string;
+  visibility: 'private';
+};
+
+export interface JobsApplicationInput {
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  coverNote?: string | null;
+  /** Contact details are shared with this employer only when true. */
+  shareContactDetails: boolean;
+}
+
+export type JobsApplicationStatusHistoryItem = {
+  /** @nullable */
+  fromStatus?: string | null;
+  toStatus: string;
+  /** @nullable */
+  note?: string | null;
+  createdAt: string;
+};
+
+/**
+ * @nullable
+ */
+export type JobsApplicationContact = {
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+} | null;
+
+export interface JobsApplication {
+  id: string;
+  status: string;
+  /** @nullable */
+  coverNote?: string | null;
+  candidateName?: string;
+  /** @nullable */
+  summary?: string | null;
+  skills?: string[];
+  contactShared?: boolean;
+  createdAt?: string;
+  vacancyId?: string;
+  vacancyTitle?: string;
+  statusHistory?: JobsApplicationStatusHistoryItem[];
+  /** @nullable */
+  contact?: JobsApplicationContact;
+}
+
+export interface JobsContactConsentRevoked {
+  id: string;
+  contactShared: false;
+}
+
+export type JobsApplicationStatusInputStatus = typeof JobsApplicationStatusInputStatus[keyof typeof JobsApplicationStatusInputStatus];
+
+
+export const JobsApplicationStatusInputStatus = {
+  under_review: 'under_review',
+  shortlisted: 'shortlisted',
+  interview: 'interview',
+  offered: 'offered',
+  hired: 'hired',
+  rejected: 'rejected',
+} as const;
+
+export interface JobsApplicationStatusInput {
+  status: JobsApplicationStatusInputStatus;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  note?: string | null;
+}
+
+export type JobsModerationInputDecision = typeof JobsModerationInputDecision[keyof typeof JobsModerationInputDecision];
+
+
+export const JobsModerationInputDecision = {
+  published: 'published',
+  rejected: 'rejected',
+} as const;
+
+export interface JobsModerationInput {
+  decision: JobsModerationInputDecision;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  reason: string;
+}
+
+export interface JobsNotification {
+  id: number;
+  kind: string;
+  message: string;
+  /** @nullable */
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export type WorkersDisputeStatus = typeof WorkersDisputeStatus[keyof typeof WorkersDisputeStatus];
+
+
+export const WorkersDisputeStatus = {
+  awaiting_provider: 'awaiting_provider',
+  awaiting_customer: 'awaiting_customer',
+  under_review: 'under_review',
+  resolved: 'resolved',
+  dismissed: 'dismissed',
+} as const;
+
+export type WorkersDisputeReason = typeof WorkersDisputeReason[keyof typeof WorkersDisputeReason];
+
+
+export const WorkersDisputeReason = {
+  incomplete_work: 'incomplete_work',
+  poor_workmanship: 'poor_workmanship',
+  property_damage: 'property_damage',
+  missed_appointment: 'missed_appointment',
+  price_scope_dispute: 'price_scope_dispute',
+  communication_issue: 'communication_issue',
+  other: 'other',
+} as const;
+
+export type WorkersDisputeResolution = typeof WorkersDisputeResolution[keyof typeof WorkersDisputeResolution];
+
+
+export const WorkersDisputeResolution = {
+  customer_supported: 'customer_supported',
+  provider_supported: 'provider_supported',
+  mutual_agreement: 'mutual_agreement',
+  inconclusive: 'inconclusive',
+  out_of_scope: 'out_of_scope',
+} as const;
+
+export interface WorkersDisputeCreateInput {
+  reasonCode: WorkersDisputeReason;
+  /**
+     * @minLength 10
+     * @maxLength 3000
+     */
+  description: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  requestedOutcome?: string | null;
+  idempotencyKey?: string;
+}
+
+export interface WorkersDisputeOpened {
+  id: string;
+  status: WorkersDisputeStatus;
+  createdAt: string;
+  providerResponseDueAt: string;
+  replayed: boolean;
+}
+
+export interface WorkersDisputeSummary {
+  id: string;
+  status: WorkersDisputeStatus;
+  reasonCode: WorkersDisputeReason;
+  createdAt: string;
+  updatedAt: string;
+  bookingId: string;
+  requestTitle: string;
+  providerName: string;
+  providerResponseDueAt?: string;
+  previousBookingStatus?: string;
+  providerId?: string;
+  customerId?: string;
+  responseOverdue?: boolean;
+  needsAdminAttention?: boolean;
+}
+
+export type WorkersAdminDisputeSummaryStatus = typeof WorkersAdminDisputeSummaryStatus[keyof typeof WorkersAdminDisputeSummaryStatus];
+
+
+export const WorkersAdminDisputeSummaryStatus = {
+  disputed: 'disputed',
+} as const;
+
+export interface WorkersAdminDisputeSummary {
+  id: string;
+  status: WorkersAdminDisputeSummaryStatus;
+  disputeStatus: WorkersDisputeStatus;
+  reasonCode: WorkersDisputeReason;
+  createdAt: string;
+  updatedAt: string;
+  bookingId: string;
+  requestId: string;
+  requestTitle: string;
+  providerId?: string;
+  providerName: string;
+  customerId?: string;
+  providerResponseDueAt?: string;
+  previousBookingStatus?: string;
+  responseOverdue?: boolean;
+  needsAdminAttention?: boolean;
+}
+
+export type WorkersDisputeEntryActorRole = typeof WorkersDisputeEntryActorRole[keyof typeof WorkersDisputeEntryActorRole];
+
+
+export const WorkersDisputeEntryActorRole = {
+  customer: 'customer',
+  provider: 'provider',
+  admin: 'admin',
+  system: 'system',
+} as const;
+
+export type WorkersDisputeEntryVisibility = typeof WorkersDisputeEntryVisibility[keyof typeof WorkersDisputeEntryVisibility];
+
+
+export const WorkersDisputeEntryVisibility = {
+  participants: 'participants',
+  admin_only: 'admin_only',
+} as const;
+
+export interface WorkersDisputeEntry {
+  id: string;
+  actorRole: WorkersDisputeEntryActorRole;
+  entryType: string;
+  /** @nullable */
+  body?: string | null;
+  visibility?: WorkersDisputeEntryVisibility;
+  createdAt: string;
+}
+
+export type WorkersDisputeDetailParticipantRole = typeof WorkersDisputeDetailParticipantRole[keyof typeof WorkersDisputeDetailParticipantRole];
+
+
+export const WorkersDisputeDetailParticipantRole = {
+  customer: 'customer',
+  provider: 'provider',
+} as const;
+
+export interface WorkersDisputeDetail {
+  id: string;
+  bookingId: string;
+  bookingStatus?: string;
+  requestTitle?: string;
+  providerName?: string;
+  participantRole?: WorkersDisputeDetailParticipantRole;
+  reasonCode: WorkersDisputeReason;
+  description: string;
+  /** @nullable */
+  requestedOutcome?: string | null;
+  status: WorkersDisputeStatus;
+  providerResponseDueAt?: string;
+  resolutionCode?: WorkersDisputeResolution | null;
+  /** @nullable */
+  resolutionSummary?: string | null;
+  entries: WorkersDisputeEntry[];
+}
+
+export type WorkersDisputeAdminDetail = WorkersDisputeDetail & ({
+  customerId?: string;
+  providerId?: string;
+  requestDescription?: string;
+  previousBookingStatus?: string;
+  /** @nullable */
+  assignedAdminSubject?: string | null;
+});
+
+export interface WorkersDisputeMessageInput {
+  /**
+     * @minLength 1
+     * @maxLength 3000
+     */
+  body: string;
+}
+
+export type WorkersDisputeInformationRequestInputTarget = typeof WorkersDisputeInformationRequestInputTarget[keyof typeof WorkersDisputeInformationRequestInputTarget];
+
+
+export const WorkersDisputeInformationRequestInputTarget = {
+  customer: 'customer',
+  provider: 'provider',
+} as const;
+
+export interface WorkersDisputeInformationRequestInput {
+  target: WorkersDisputeInformationRequestInputTarget;
+  /**
+     * @minLength 5
+     * @maxLength 1500
+     */
+  message: string;
+}
+
+export type WorkersDisputeDecisionInputStatus = typeof WorkersDisputeDecisionInputStatus[keyof typeof WorkersDisputeDecisionInputStatus];
+
+
+export const WorkersDisputeDecisionInputStatus = {
+  resolved: 'resolved',
+  dismissed: 'dismissed',
+} as const;
+
+export interface WorkersDisputeDecisionInput {
+  status: WorkersDisputeDecisionInputStatus;
+  resolutionCode: WorkersDisputeResolution;
+  /**
+     * @minLength 10
+     * @maxLength 2000
+     */
+  summary: string;
+}
+
+export interface WorkersDisputeReopenInput {
+  /**
+     * @minLength 10
+     * @maxLength 1000
+     */
+  reason: string;
+}
+
 export type WorkersProviderInputProviderType = typeof WorkersProviderInputProviderType[keyof typeof WorkersProviderInputProviderType];
 
 
@@ -352,6 +847,15 @@ export interface PublicSellerShop {
   productCount: number;
 }
 
+export interface PublicSellerStorefront {
+  id: number;
+  name: string;
+  location: string;
+  product: string;
+  whatsapp: string;
+  productCount: number;
+}
+
 export interface SellerInput {
   /** @minLength 1 */
   name: string;
@@ -361,6 +865,12 @@ export interface SellerInput {
   location: string;
   /** @minLength 1 */
   product?: string;
+}
+
+export interface SellerCreateResult {
+  seller: Seller;
+  /** Single-use recovery code; shown only in this response. */
+  recoveryCode: string;
 }
 
 export interface SellerUpdate {
@@ -388,6 +898,55 @@ export interface BuyerInput {
   whatsapp: string;
   /** @minLength 1 */
   location: string;
+}
+
+export interface BuyerCreateResult {
+  buyer: Buyer;
+  /** Single-use recovery code; shown only in this response. */
+  recoveryCode: string;
+}
+
+export interface OwnerRecoveryInput {
+  /**
+     * @minLength 16
+     * @maxLength 128
+     */
+  recoveryCode: string;
+}
+
+export interface RecoveryCodeResult {
+  /** Single-use recovery code; shown only in this response. */
+  recoveryCode: string;
+}
+
+export type LegacyOwnershipClaimInputRecordType = typeof LegacyOwnershipClaimInputRecordType[keyof typeof LegacyOwnershipClaimInputRecordType];
+
+
+export const LegacyOwnershipClaimInputRecordType = {
+  buyer: 'buyer',
+  seller: 'seller',
+} as const;
+
+export interface LegacyOwnershipClaimInput {
+  recordType: LegacyOwnershipClaimInputRecordType;
+  /** @minimum 1 */
+  recordId: number;
+  identityVerified: boolean;
+}
+
+export type LegacyOwnershipClaimResultRecordType = typeof LegacyOwnershipClaimResultRecordType[keyof typeof LegacyOwnershipClaimResultRecordType];
+
+
+export const LegacyOwnershipClaimResultRecordType = {
+  buyer: 'buyer',
+  seller: 'seller',
+} as const;
+
+export interface LegacyOwnershipClaimResult {
+  recordType: LegacyOwnershipClaimResultRecordType;
+  recordId: number;
+  /** One-time code to deliver directly to the verified owner. */
+  recoveryCode: string;
 }
 
 export interface BuyerUpdate {
@@ -697,6 +1256,10 @@ limit?: number;
 offset?: number;
 };
 
+export type CheckWorkersAdminAccess200 = {
+  authorized: true;
+};
+
 export type ListWorkersProviderApplications200 = {
   applications: WorkersProviderApplication[];
 };
@@ -715,5 +1278,34 @@ export type ReviewWorkersProviderApplication200 = {
   id: string;
   status: ReviewWorkersProviderApplication200Status;
   reviewedAt: string;
+};
+
+export type ListMyWorkersDisputes200 = {
+  disputes: WorkersDisputeSummary[];
+};
+
+export type PostWorkersDisputeMessage201 = {
+  id: string;
+  status: WorkersDisputeStatus;
+  createdAt: string;
+};
+
+export type ListWorkersAdminDisputesParams = {
+status?: WorkersDisputeStatus;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListWorkersAdminDisputes200 = {
+  disputes: WorkersAdminDisputeSummary[];
+  limit: number;
+  offset: number;
 };
 

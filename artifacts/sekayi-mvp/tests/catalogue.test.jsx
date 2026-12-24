@@ -78,6 +78,25 @@ beforeEach(() => {
       return respond(result, 200, { 'X-Total-Count': String(shops.length) })
     }
     if (path === '/sellers/1/orders/count') return respond({ count: 0 })
+    if (path === '/buyers/me' && method === 'GET') {
+      const stored = JSON.parse(localStorage.getItem('sekayiBuyer') || 'null')
+      if (!stored?.id) return respond({ error: 'A valid account ownership session is required.' }, 401)
+      return respond({ id: Number(stored.id), name: 'Fixture Buyer', whatsapp: '000', location: 'Fixture Town' })
+    }
+    if (path === '/sellers/me' && method === 'GET') {
+      const stored = JSON.parse(localStorage.getItem('sekayiSeller') || 'null')
+      if (!stored?.id) return respond({ error: 'A valid account ownership session is required.' }, 401)
+      const record = shops.find((item) => item.id === Number(stored.id))
+      return record ? respond(record) : respond({ error: 'Seller not found' }, 404)
+    }
+    const publicShopPath = path.match(/^\/sellers\/(\d+)\/shop$/)
+    if (publicShopPath && method === 'GET') {
+      const id = Number(publicShopPath[1])
+      const record = shops.find((item) => item.id === id)
+      return record
+        ? respond({ ...record, productCount: products.filter((product) => product.sellerId === id).length })
+        : respond({ error: 'Seller not found' }, 404)
+    }
     if (/^\/buyers\/\d+$/.test(path) && method === 'GET') {
       return respond({ id: Number(path.split('/').pop()), name: 'Fixture Buyer', whatsapp: '000', location: 'Fixture Town' })
     }
@@ -590,7 +609,7 @@ describe('catalogue rendered by the real App and API client', () => {
     shops.push({ id: 2, name: 'Second Shop', whatsapp: '263771111111', location: 'Harare', product: '' })
     const { unmount } = render(<App />)
     expect(await screen.findByRole('heading', { name: 'Second Shop' })).toBeTruthy()
-    expect(requests.some((request) => request.path === '/sellers/2' && request.method === 'GET')).toBe(true)
+    expect(requests.some((request) => request.path === '/sellers/2/shop' && request.method === 'GET')).toBe(true)
     expect(requests.some((request) => request.path === '/products' && request.query.get('sellerId') === '2')).toBe(true)
 
     unmount()

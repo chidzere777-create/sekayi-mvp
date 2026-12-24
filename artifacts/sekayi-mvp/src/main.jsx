@@ -1,8 +1,10 @@
 import React, { Suspense, lazy } from 'react'
 import ReactDOM from 'react-dom/client'
+import { QueryClientProvider } from '@tanstack/react-query'
 import './index.css'
 
 import { resolveSekayiSurface } from './appRouting.js'
+import { queryClient } from './queryClient.js'
 
 const MarketApp = lazy(() => import('./App.jsx'))
 const AdminAuthApp = lazy(() => import('./AdminAuthApp.jsx'))
@@ -36,12 +38,14 @@ class ErrorBoundary extends React.Component {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <ErrorBoundary>
-      {activeSurface === 'admin-auth'
-        ? <Suspense fallback={<p className="admin-auth-loading">Loading administrator access…</p>}><AdminAuthApp /></Suspense>
-        : activeSurface === 'workers'
-          ? <Suspense fallback={<p className="workers-loading">Loading SekayiWorkers…</p>}><WorkersApp /></Suspense>
-          : <Suspense fallback={<p className="market-loading">Loading SekayiMarket…</p>}><MarketApp /></Suspense>}
-    </ErrorBoundary>
+    <QueryClientProvider client={queryClient}>
+      <ErrorBoundary>
+        {activeSurface === 'admin-auth'
+          ? <Suspense fallback={<p className="admin-auth-loading">Loading administrator access…</p>}><AdminAuthApp /></Suspense>
+          : activeSurface === 'workers'
+            ? <Suspense fallback={<p className="workers-loading">Loading SekayiWorkers…</p>}><WorkersApp /></Suspense>
+            : <Suspense fallback={<p className="market-loading">Loading SekayiMarket…</p>}><MarketApp /></Suspense>}
+      </ErrorBoundary>
+    </QueryClientProvider>
   </React.StrictMode>,
 )

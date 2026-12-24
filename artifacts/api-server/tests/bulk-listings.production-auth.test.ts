@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 const dbMock = vi.hoisted(() => ({
   select: vi.fn(),
   insert: vi.fn(),
+  update: vi.fn(),
 }));
 
 const clerkMock = vi.hoisted(() => ({
@@ -55,6 +56,15 @@ function insertBuilder(rows: unknown[]) {
   return builder;
 }
 
+function updateBuilder(rows: unknown[]) {
+  const builder: any = {
+    set: vi.fn(() => builder),
+    where: vi.fn(() => builder),
+    returning: vi.fn(async () => rows),
+  };
+  return builder;
+}
+
 const pngDataUrl = `data:image/png;base64,${Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]).toString("base64")}`;
@@ -94,6 +104,7 @@ describe("production bulk-listing authorization and publish routes", () => {
     vi.stubEnv("SEKAYI_ADMIN_EMAILS", "admin@example.com");
     dbMock.select.mockReset();
     dbMock.insert.mockReset();
+    dbMock.update.mockReset();
     clerkMock.getUser.mockReset().mockImplementation(async (userId: string) => ({
       emailAddresses: [{
         emailAddress: userId === "admin-user" ? "admin@example.com" : "other@example.com",
@@ -230,5 +241,43 @@ describe("production bulk-listing authorization and publish routes", () => {
 
     expect(response.status).toBe(403);
     expect(dbMock.select).not.toHaveBeenCalled();
+  });
+
+  it("issues a legacy ownership recovery code only for an authorized admin and unowned record", async () => {
+    const origin = baseUrl.replace(/\/api$/, "");
+
+    const unauth = await fetch(`${baseUrl}/bulk-listings/ownership-claims`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify({ recordType: "seller", recordId: 7, identityVerified: true }),
+    });
+    expect(unauth.status).toBe(401);
+
+    const nonAdmin = await fetch(`${baseUrl}/bulk-listings/ownership-claims`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-user-id": "not-admin", origin },
+      body: JSON.stringify({ recordType: "seller", recordId: 7, identityVerified: true }),
+    });
+    expect(nonAdmin.status).toBe(403);
+
+    dbMock.update.mockReturnValueOnce(updateBuilder([{ id: 7 }]));
+    const claimed = await fetch(`${baseUrl}/bulk-listings/ownership-claims`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-user-id": "admin-user", origin },
+      body: JSON.stringify({ recordType: "seller", recordId: 7, identityVerified: true }),
+    });
+    expect(claimed.status).toBe(200);
+    const body = await claimed.json();
+    expect(body).toMatchObject({ recordType: "seller", recordId: 7 });
+    expect(typeof body.recoveryCode).toBe("string");
+    expect(body.recoveryCode.length).toBeGreaterThanOrEqual(20);
+
+    dbMock.update.mockReturnValueOnce(updateBuilder([]));
+    const alreadyOwned = await fetch(`${baseUrl}/bulk-listings/ownership-claims`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-user-id": "admin-user", origin },
+      body: JSON.stringify({ recordType: "seller", recordId: 7, identityVerified: true }),
+    });
+    expect(alreadyOwned.status).toBe(409);
   });
 });

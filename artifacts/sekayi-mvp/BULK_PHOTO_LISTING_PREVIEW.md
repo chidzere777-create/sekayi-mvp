@@ -35,6 +35,14 @@ This is additive: existing products receive `NULL` in the new column, and the pa
 
 This change does not apply or rerun that migration. Existing records are not updated or deleted by the authentication implementation.
 
+## Legacy Marketplace ownership claims
+
+Legacy ownership claims are an administrator operation, not a customer-facing feature. The existing `POST /api/bulk-listings/ownership-claims` endpoint is protected by the same Clerk middleware used for administrator routes: the signed-in account must have a verified email on the server-side `SEKAYI_ADMIN_EMAILS` allowlist. The endpoint also requires a same-origin request. Do not expose it through a public page or give ordinary users a way to call it.
+
+Before submitting a claim, the administrator must independently verify the person's identity using the established support process. The request's `identityVerified` value is an administrator attestation, not proof by itself; never set it to `true` until those checks are complete. Submit only the record type and record ID needed for the claim. The endpoint only issues a recovery code when the legacy record has no owner credential; a conflict means stop and investigate rather than overwrite ownership.
+
+Use the authorized, signed-in Sekayi origin for the request. The recovery code is returned once with `Cache-Control: no-store`; do not copy it into logs, screenshots, email drafts, or case notes. Deliver it only to the identity-verified person through a separately verified channel and ask them to redeem it through the existing recovery flow. If the production schema has not been separately verified and approved for the ownership fields, do not run the claim operation.
+
 ## Image storage note
 
 The existing publisher stores image data URLs in the product image fields in PostgreSQL rather than a separate object-storage service. The existing limit remains three images of at most 2 MB each. Large imports can therefore consume substantial database storage; moving images to object storage would be a separate change.

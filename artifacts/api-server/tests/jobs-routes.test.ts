@@ -1,0 +1,160 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import express from "express";
+import { expressRequest } from "./support/express-request";
+
+const memory = vi.hoisted(() => ({ rows: {} as Record<string, any[]>, writes: [] as any[] }));
+
+vi.mock("@clerk/express", () => ({ getAuth: () => ({ userId: "test-admin" }) }));
+vi.mock("../src/lib/sekayiAccountAuth", () => ({
+  requireSekayiAccount: (req: any, _res: any, next: any) => {
+    req.sekayiAccount = { id: Number(req.header("x-test-account") || 1) };
+    next();
+  },
+  requireSameOriginWorkersRequest: (_req: any, _res: any, next: any) => next(),
+}));
+vi.mock("../src/lib/bulkPhotoAdminAuth", () => ({
+  requireBulkPhotoAdmin: (_req: any, _res: any, next: any) => next(),
+}));
+vi.mock("@workspace/db", () => {
+  const table = (name: string) => new Proxy({ tableName: name }, {
+    get(target, property: string) {
+      return property === "tableName" ? target.tableName : { tableName: name, key: property };
+    },
+  });
+  const names = [
+    "jobsApplications", "jobsApplicationStatusHistory", "jobsAuditEvents",
+    "jobsCandidateProfiles", "jobsEmployerProfiles", "jobsNotifications",
+    "jobsVacancyModerationEvents", "jobsVacancies",
+  ];
+  const tables = Object.fromEntries(names.map((name) => [name, table(name)]));
+  const value = (column: any, row: any) => column?.tableName ? row[column.key] : column;
+  const matches = (condition: any, row: any): boolean => {
+    if (!condition) return true;
+    if (condition.kind === "eq") return value(condition.left, row) === condition.right;
+    if (condition.kind === "and") return condition.conditions.every((item: any) => matches(item, row));
+    return false;
+  };
+  const query = (operation: string, source?: any) => {
+    let condition: any;
+    let changes: any;
+    const builder: any = {
+      from(tableValue: any) { source = tableValue; return builder; },
+      where(value: any) { condition = value; return builder; },
+      limit: async (count: number) => (memory.rows[source.tableName] || []).filter((row) => matches(condition, row)).slice(0, count),
+      set(value: any) { changes = value; return builder; },
+      values(value: any) {
+        changes = value;
+        if (operation === "insert") {
+          const entries = Array.isArray(changes) ? changes : [changes];
+          memory.writes.push(...entries.map((entry) => ({ table: source.tableName, values: entry })));
+        }
+        return builder;
+      },
+      returning: async () => {
+        if (operation === "update") {
+          const rows = memory.rows[source.tableName] || [];
+          const changed = rows.filter((row) => matches(condition, row));
+          changed.forEach((row) => Object.assign(row, changes));
+          return changed.map((row) => ({ ...row }));
+        }
+        if (operation === "insert") {
+          const entries = Array.isArray(changes) ? changes : [changes];
+          memory.writes.push(...entries.map((entry) => ({ table: source.tableName, values: entry })));
+          return entries;
+        }
+        return [];
+      },
+      then(resolve: any, reject: any) {
+        return Promise.resolve((memory.rows[source.tableName] || []).filter((row) => matches(condition, row)))
+          .then(resolve, reject);
+      },
+    };
+    return builder;
+  };
+  const db: any = {
+    select: () => query("select"),
+    update: (source: any) => query("update", source),
+    insert: (source: any) => query("insert", source),
+    transaction: (callback: (tx: any) => unknown) => callback(db),
+  };
+  return { db, ...tables };
+});
+vi.mock("drizzle-orm", () => ({
+  and: (...conditions: any[]) => ({ kind: "and", conditions }),
+  desc: (value: any) => value,
+  eq: (left: any, right: any) => ({ kind: "eq", left, right }),
+  inArray: () => null,
+}));
+
+import jobsRouter from "../src/routes/jobs";
+
+function app() {
+  const server = express();
+  server.use(express.json());
+  server.use(jobsRouter);
+  return server;
+}
+
+const candidate = { id: 8, accountId: 1 };
+const application = {
+  id: 10,
+  publicId: "11111111-1111-4111-8111-111111111111",
+  candidateId: candidate.id,
+  contactShared: true,
+  contactSharedAt: new Date("2026-01-01T00:00:00.000Z"),
+};
+
+afterEach(() => {
+  memory.rows = {};
+  memory.writes = [];
+});
+
+describe("Jobs routes without PostgreSQL", () => {
+  it("lets only the application owner revoke contact sharing and records the decision", async () => {
+    memory.rows.jobsCandidateProfiles = [candidate];
+    memory.rows.jobsApplications = [{ ...application }];
+    const response = await expressRequest(
+      app(),
+      "PATCH",
+      `/jobs/me/applications/${application.publicId}/contact-consent`,
+      {},
+    );
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ id: application.publicId, contactShared: false });
+    expect(memory.rows.jobsApplications[0]).toMatchObject({ contactShared: false, contactSharedAt: null });
+    expect(memory.writes).toContainEqual(expect.objectContaining({
+      table: "jobsAuditEvents",
+      values: expect.objectContaining({ action: "application_contact_consent_revoked" }),
+    }));
+    expect(memory.writes.some((write) => write.table === "jobsApplicationStatusHistory")).toBe(false);
+
+    memory.rows.jobsApplications = [{ ...application }];
+    const denied = await expressRequest(
+      app(),
+      "PATCH",
+      `/jobs/me/applications/${application.publicId}/contact-consent`,
+      {},
+      { "x-test-account": "2" },
+    );
+    expect(denied.status).toBe(404);
+    expect(memory.rows.jobsApplications[0].contactShared).toBe(true);
+  });
+
+  it("rejects invalid lifecycle changes and enforces employer ownership", async () => {
+    const publicId = "22222222-2222-4222-8222-222222222222";
+    memory.rows.jobsEmployerProfiles = [{ id: 4, accountId: 1 }];
+    memory.rows.jobsVacancies = [{ id: 5, publicId, employerId: 4, status: "published", publishedAt: null }];
+    const paused = await expressRequest(app(), "PATCH", `/jobs/me/vacancies/${publicId}/lifecycle`, { action: "pause" });
+    expect(paused.status).toBe(200);
+    expect(memory.rows.jobsVacancies[0].status).toBe("paused");
+    expect(memory.writes).toContainEqual(expect.objectContaining({
+      table: "jobsAuditEvents",
+      values: expect.objectContaining({ action: "vacancy_pause" }),
+    }));
+
+    const invalid = await expressRequest(app(), "PATCH", `/jobs/me/vacancies/${publicId}/lifecycle`, { action: "pause" });
+    expect(invalid.status).toBe(409);
+    const otherOwner = await expressRequest(app(), "PATCH", `/jobs/me/vacancies/${publicId}/lifecycle`, { action: "close" }, { "x-test-account": "2" });
+    expect(otherOwner.status).toBe(404);
+  });
+});

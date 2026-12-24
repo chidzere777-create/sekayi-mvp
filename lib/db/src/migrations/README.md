@@ -67,39 +67,67 @@ row data, sequence current values, OIDs, credentials, and environment-specific
 ownership. The migration ledger is tracked separately from the application
 fingerprint.
 
-## Future runner interface (design only)
+## Fresh database installation
 
-The eventual runner should accept an explicit, guard-validated target and a
-validated plan; it must not import `@workspace/db` or the application pool.
-Its phases should be explicit:
+`00000000_sekayi_baseline_v1.sql` is the immutable D1E fresh-install baseline.
+It is generated from the historical Marketplace snapshot, `riders`, and the
+full `workers` schema, not the reduced Workers pilot schema. The current
+Marketplace schema continues to include owner credentials, and the default
+schema also includes Jobs; those later changes remain outside this baseline.
+The database-free `migrations:verify-baseline` command regenerates SQL from the
+historical schema entrypoint and requires a byte-for-byte match. The baseline
+contains 33 tables, 45 foreign keys, and 32 explicit indexes.
 
-1. Validate manifest checksums and target URL before connecting.
-2. Connect with a dedicated `pg` client and run a read-only identity/version
-   check before any DDL.
-3. Acquire a session advisory lock and re-read/validate the ledger.
-4. Verify that a baseline target is empty, or require a separately approved,
-   exact fingerprint match before recording adoption.
-5. Execute only runner-owned transactional migrations and write their ledger
-   rows in the same transaction.
-6. Verify the expected schema fingerprint and release the lock in `finally`.
+The baseline includes the final schema effects of these historical migrations:
 
-The existing `20261115_add_products_bulk_import_key` migration owns its
-`BEGIN`/`COMMIT`. The regular runner must not treat that file as runner-owned
-or claim atomic ledger recording around it. Fresh databases should receive its
-final schema effect through the baseline and record it as included. Existing
-databases need exact reconciliation; any required correction must be a new
-runner-owned forward migration. The historical SQL must remain unchanged.
+- `20261115_add_products_bulk_import_key` contributes the nullable bulk import
+  key and partial unique index.
+- `20261218_workers_disputes` contributes the three dispute tables and their
+  constraints and indexes.
 
-Non-transactional migrations require durable attempt tracking and manual
-reconciliation after interruption. They must never be retried automatically.
-The test-only `postgresTestTarget` guard remains unchanged and is not a
-production-target authorization mechanism.
+Those historical SQL files and their original checksums remain unchanged. The
+manifest marks only those two migrations as included by the baseline. The
+Marketplace owner-credential change is a separate additive migration, applied
+after the baseline and recorded as `applied` in the ledger. Jobs remains a
+separate additive migration after Marketplace ownership. The baseline contains
+schema only; reference data remains separate.
+
+Run `pnpm --filter @workspace/db run migrations:plan` and
+`pnpm --filter @workspace/db run migrations:verify-baseline` without a database.
+`migrations:apply` is currently guarded to loopback PostgreSQL test databases
+named `*_test`, requires the existing disposable-development markers, verifies
+the connected server is PostgreSQL 16, and refuses a non-empty database with
+no recognized baseline ledger. It does not implement existing-database
+adoption or production execution. The client-based executor is private to the
+runner module; callers must use the guarded CLI. Its optional
+`--migrations-dir` argument remains subject to the same target guard and is
+intended for isolated migration fixtures.
+
+The runner acquires a session advisory lock, validates manifest checksums and
+ledger consistency, applies runner-owned transactional SQL, and writes its
+ledger record in the same transaction. It refuses unknown ledger entries,
+checksum drift, pending non-transactional migrations, and schema objects that
+would be overwritten by a fresh baseline. A baseline plus its historical
+inclusion rows commit atomically. Failed transactional SQL is rolled back.
+
+## Existing database adoption
+
+No existing Sekayi database may be adopted through this runner. Adoption needs
+separately authorized read-only catalog inspection, exact fingerprint
+reconciliation, and a reviewed baseline ledger record. A database that already
+contains application objects without the recognized ledger is refused; do not
+use Drizzle push, push-force, or replay either historical migration to bypass
+that refusal.
+
+Future non-transactional migrations require a separately reviewed recovery
+design before they can be run. The existing `postgresTestTarget` guard remains
+unchanged and is only a test-target guard, not a production authorization
+mechanism.
 
 ## Verification boundary
 
 These modules are testable without PostgreSQL using supplied metadata only.
-Only a disposable PostgreSQL 16 integration environment can verify actual
-transaction rollback, ledger DDL, target identity, concurrent advisory locks,
-interrupted execution, or catalog fingerprint accuracy. The current
-production-classified Replit runtime is blocked by the existing guard; do not
-set or spoof environment markers to run integration tests there.
+Only the disposable PostgreSQL 16 workflow can verify actual transaction
+rollback, ledger DDL, advisory-lock behavior, and catalog object counts. Never
+set or spoof environment markers to run integration tests in the
+production-classified Replit runtime.

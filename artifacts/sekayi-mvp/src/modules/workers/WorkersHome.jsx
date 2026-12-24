@@ -633,6 +633,8 @@ export default function WorkersHome({ theme, onThemeChange }) {
         {activeTab === "jobs" ? (
           <SekayiJobs
             locations={locations}
+            account={account}
+            onOpenAccount={() => navigateToTab("customer", "account")}
             onBrowseServices={() => navigateToTab("discover")}
           />
         ) : activeTab === "customer" ? (

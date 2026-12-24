@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import express from 'express'
+import cookieParser from 'cookie-parser'
 import { makeProducts, photos, seller } from '../../../tests/fixtures/catalogue.mjs'
 import { schema, memoryDb } from './support/memory-db'
+import { hashOwnerSecret } from '../src/lib/ownershipAuth'
 
 const isolated = vi.hoisted(() => ({ db: null as any }))
 vi.mock('@workspace/db', () => ({ db: new Proxy({}, {
@@ -11,7 +13,7 @@ vi.mock('@workspace/db/schema', async () => (await import('./support/memory-db')
 vi.mock('drizzle-orm', async (importOriginal) => ({
   ...await importOriginal<any>(),
   ...Object.fromEntries(Object.entries(await import('./support/memory-db'))
-    .filter(([key]) => ['eq', 'inArray', 'and', 'or', 'ilike', 'desc', 'count', 'sql'].includes(key))),
+    .filter(([key]) => ['eq', 'inArray', 'isNotNull', 'isNull', 'and', 'or', 'ilike', 'desc', 'count', 'countDistinct', 'sql'].includes(key))),
 }))
 import router from '../src/routes/marketplace'
 import { CreateProductBody, UpdateProductBody, ListProductsQueryParams } from '@workspace/api-zod'
@@ -19,20 +21,43 @@ import { CreateProductBody, UpdateProductBody, ListProductsQueryParams } from '@
 let state: any
 const firstCheckoutAttemptId = '4b27ca7d-d1e4-4d73-9e12-278d92a10b0b'
 const retryCheckoutAttemptId = '99176b4a-419b-4ef3-839c-8c06dce808f3'
+const sellerCredential = 'fixture-seller-owner-credential-1'
+const buyerCredential = 'fixture-buyer-owner-credential-1'
+const defaultOwnerCookie = `sekayi_seller_owner=${sellerCredential}; sekayi_buyer_owner=${buyerCredential}`
 const app = express()
+app.use(cookieParser())
 app.use(express.json({ limit: '10mb' }))
-app.use((req: any, _res, next) => { req.log = { error: vi.fn() }; next() })
+app.use((req: any, _res, next) => { req.log = { error: vi.fn(), info: vi.fn() }; next() })
 app.use(router)
 
+function extractCookie(setCookieHeader: string | string[] | undefined, name: string): string | undefined {
+  const list = Array.isArray(setCookieHeader) ? setCookieHeader : setCookieHeader ? [setCookieHeader] : []
+  const match = list.find((entry) => entry.startsWith(`${name}=`))
+  return match ? match.split(';')[0] : undefined
+}
+
 // Dispatch actual Express handlers without opening a network port or importing server startup.
-async function request(method: string, path: string, body?: any) {
+async function request(method: string, path: string, body?: any, options?: { headers?: Record<string, string | undefined>; cookie?: string | null }) {
   const { Readable } = await import('node:stream')
   const req: any = Readable.from(body === undefined ? [] : [JSON.stringify(body)])
   req.method = method
   req.url = path
-  req.headers = { ...(body === undefined ? {} : {
-    'content-type': 'application/json', 'content-length': String(Buffer.byteLength(JSON.stringify(body))),
-  }) }
+  const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
+  const baseHeaders: Record<string, string> = {
+    host: '127.0.0.1',
+    ...(isMutation ? { origin: 'http://127.0.0.1' } : {}),
+    ...(options?.cookie === null ? {} : { cookie: options?.cookie ?? defaultOwnerCookie }),
+    ...(body === undefined ? {} : {
+      'content-type': 'application/json', 'content-length': String(Buffer.byteLength(JSON.stringify(body))),
+    }),
+  }
+  if (options?.headers) {
+    for (const [key, val] of Object.entries(options.headers)) {
+      if (val === undefined) delete baseHeaders[key.toLowerCase()]
+      else baseHeaders[key.toLowerCase()] = val
+    }
+  }
+  req.headers = baseHeaders
   req.socket = {}
   const { ServerResponse } = await import('node:http')
   const res: any = new ServerResponse(req)
@@ -51,7 +76,7 @@ beforeEach(() => {
   isolated.db = memory.db
   state = memory.state
   state.products = makeProducts()
-  state.sellers = [{ ...seller }]
+  state.sellers = [{ ...seller, ownerCredentialHash: hashOwnerSecret(sellerCredential), recoveryCodeHash: null }]
 })
 
 describe('real marketplace route catalogue contracts with isolated Drizzle fixtures', () => {
@@ -221,10 +246,10 @@ describe('photo persistence through the real create/update routes', () => {
 
 describe('order persistence through the real create route with isolated fixtures', () => {
   beforeEach(() => {
-    state.buyers = [{ id: 1, name: 'Test Buyer', whatsapp: '0771111111', location: 'Harare' }]
+    state.buyers = [{ id: 1, name: 'Test Buyer', whatsapp: '0771111111', location: 'Harare', ownerCredentialHash: hashOwnerSecret(buyerCredential), recoveryCodeHash: null }]
     state.sellers = [
-      { ...seller, whatsapp: '0771234567' },
-      { ...seller, id: 2, name: 'Second Shop', whatsapp: '' },
+      { ...seller, whatsapp: '0771234567', ownerCredentialHash: hashOwnerSecret(sellerCredential), recoveryCodeHash: null },
+      { ...seller, id: 2, name: 'Second Shop', whatsapp: '', ownerCredentialHash: null, recoveryCodeHash: null },
     ]
     state.products = makeProducts().slice(0, 2).map((product, index) => ({
       ...product,
@@ -355,13 +380,147 @@ describe('order persistence through the real create route with isolated fixtures
     expect(state.carts[0].status).toBe('open')
   })
 
-  it('rejects unknown buyers without changing any order or cart data', async () => {
+  it('rejects requests for another buyer ID without changing any order or cart data', async () => {
     const result = await request('POST', '/buyers/99/orders', {
       checkoutAttemptId: firstCheckoutAttemptId,
     })
 
-    expect(result.status).toBe(404)
+    expect(result.status).toBe(403)
     expect(state.orders).toEqual([])
     expect(state.carts[0].status).toBe('open')
+  })
+})
+
+describe('marketplace account ownership, recovery, and same-origin protection', () => {
+  it('issues an HttpOnly seller cookie and one-time recovery code on seller signup, then restores via /sellers/me', async () => {
+    const created = await request('POST', '/sellers', {
+      name: 'New Harare Shop',
+      whatsapp: '0779999999',
+      location: 'Harare',
+      product: 'Fresh produce',
+    }, { cookie: null })
+
+    expect(created.status).toBe(201)
+    expect(created.body.recoveryCode).toBeTypeOf('string')
+    expect(created.body.recoveryCode.length).toBeGreaterThanOrEqual(20)
+    expect(created.body).not.toHaveProperty('ownerCredentialHash')
+    expect(created.body).not.toHaveProperty('recoveryCodeHash')
+    const setCookie = created.headers['set-cookie']
+    const sellerCookie = extractCookie(setCookie, 'sekayi_seller_owner')
+    expect(sellerCookie).toBeDefined()
+    expect(String(setCookie)).toMatch(/HttpOnly/i)
+    expect(String(setCookie)).toMatch(/SameSite=Strict/i)
+
+    const me = await request('GET', '/sellers/me', undefined, { cookie: sellerCookie })
+    expect(me.status).toBe(200)
+    expect(me.body.id).toBe(created.body.seller.id)
+    expect(me.body.name).toBe('New Harare Shop')
+
+    const unauthMe = await request('GET', '/sellers/me', undefined, { cookie: null })
+    expect(unauthMe.status).toBe(401)
+  })
+
+  it('issues an HttpOnly buyer cookie and one-time recovery code on buyer signup, then restores via /buyers/me', async () => {
+    const created = await request('POST', '/buyers', {
+      name: 'New Buyer',
+      whatsapp: '0778888888',
+      location: 'Bulawayo',
+    }, { cookie: null })
+
+    expect(created.status).toBe(201)
+    expect(created.body.recoveryCode).toBeTypeOf('string')
+    expect(created.body.buyer).not.toHaveProperty('ownerCredentialHash')
+    expect(created.body.buyer).not.toHaveProperty('recoveryCodeHash')
+    const buyerCookie = extractCookie(created.headers['set-cookie'], 'sekayi_buyer_owner')
+    expect(buyerCookie).toBeDefined()
+
+    const me = await request('GET', '/buyers/me', undefined, { cookie: buyerCookie })
+    expect(me.status).toBe(200)
+    expect(me.body.id).toBe(created.body.buyer.id)
+    expect(me.body.name).toBe('New Buyer')
+
+    const unauthMe = await request('GET', '/buyers/me', undefined, { cookie: null })
+    expect(unauthMe.status).toBe(401)
+  })
+
+  it('recovers a seller account once with the recovery code, rotates the cookie, and rejects replay', async () => {
+    const created = await request('POST', '/sellers', {
+      name: 'Recoverable Shop',
+      whatsapp: '0772222222',
+      location: 'Mutare',
+      product: 'Crafts',
+    }, { cookie: null })
+    const oldCookie = extractCookie(created.headers['set-cookie'], 'sekayi_seller_owner')!
+    const recoveryCode = created.body.recoveryCode
+
+    const recovered = await request('POST', '/sellers/recover', { recoveryCode }, { cookie: null })
+    expect(recovered.status).toBe(200)
+    expect(recovered.body.seller.id).toBe(created.body.seller.id)
+    expect(recovered.body.recoveryCode).toBeTypeOf('string')
+    expect(recovered.body.recoveryCode).not.toBe(recoveryCode)
+    const newCookie = extractCookie(recovered.headers['set-cookie'], 'sekayi_seller_owner')!
+    expect(newCookie).toBeDefined()
+    expect(newCookie).not.toBe(oldCookie)
+
+    // Old cookie and used recovery code are invalidated
+    expect((await request('GET', '/sellers/me', undefined, { cookie: oldCookie })).status).toBe(401)
+    expect((await request('POST', '/sellers/recover', { recoveryCode }, { cookie: null })).status).toBe(401)
+
+    // Fresh cookie works and can rotate a new recovery code
+    const rotated = await request('POST', '/sellers/me/recovery-code', {}, { cookie: newCookie })
+    expect(rotated.status).toBe(200)
+    expect(rotated.body.recoveryCode).toBeTypeOf('string')
+  })
+
+  it('recovers a buyer account once with the recovery code and rejects replay', async () => {
+    const created = await request('POST', '/buyers', {
+      name: 'Recoverable Buyer',
+      whatsapp: '0773333333',
+      location: 'Gweru',
+    }, { cookie: null })
+    const recoveryCode = created.body.recoveryCode
+
+    const recovered = await request('POST', '/buyers/recover', { recoveryCode }, { cookie: null })
+    expect(recovered.status).toBe(200)
+    expect(recovered.body.buyer.id).toBe(created.body.buyer.id)
+    expect(recovered.body.recoveryCode).not.toBe(recoveryCode)
+
+    const replay = await request('POST', '/buyers/recover', { recoveryCode }, { cookie: null })
+    expect(replay.status).toBe(401)
+  })
+
+  it('blocks unauthenticated, cross-owner, and cross-origin mutations', async () => {
+    const otherSellerCred = 'other-seller-credential-2'
+    state.sellers.push({ ...seller, id: 2, name: 'Other Shop', ownerCredentialHash: hashOwnerSecret(otherSellerCred), recoveryCodeHash: null })
+
+    const unauthPatch = await request('PATCH', '/products/1', { name: 'Hijacked' }, { cookie: null })
+    expect(unauthPatch.status).toBe(401)
+
+    const crossOwnerPatch = await request('PATCH', '/products/1', { name: 'Hijacked' }, {
+      cookie: `sekayi_seller_owner=${otherSellerCred}`,
+    })
+    expect(crossOwnerPatch.status).toBe(403)
+
+    const crossOriginPatch = await request('PATCH', '/products/1', { name: 'CSRF' }, {
+      headers: { origin: 'https://untrusted.example' },
+    })
+    expect(crossOriginPatch.status).toBe(403)
+  })
+
+  it('serves public storefront details via /sellers/:sellerId/shop without auth while keeping /sellers/:sellerId owner-only', async () => {
+    const publicShop = await request('GET', '/sellers/1/shop', undefined, { cookie: null })
+    expect(publicShop.status).toBe(200)
+    expect(publicShop.body).toMatchObject({
+      id: 1,
+      name: 'Fixture Shop',
+      location: 'Fixture Town',
+      productCount: 87,
+    })
+    expect(publicShop.body).not.toHaveProperty('orderCount')
+    expect(publicShop.body).not.toHaveProperty('ownerCredentialHash')
+    expect(publicShop.body).not.toHaveProperty('recoveryCodeHash')
+
+    const privateSeller = await request('GET', '/sellers/1', undefined, { cookie: null })
+    expect(privateSeller.status).toBe(401)
   })
 })

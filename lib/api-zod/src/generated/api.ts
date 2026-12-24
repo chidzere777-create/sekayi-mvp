@@ -164,6 +164,7 @@ export const CreateSellerBody = zod.object({
 })
 
 export const CreateSellerResponse = zod.object({
+  "seller": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "whatsapp": zod.string(),
@@ -172,6 +173,78 @@ export const CreateSellerResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "orderCount": zod.number().int()
+}),
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Recover a seller session with a single-use recovery code
+ */
+export const recoverSellerBodyRecoveryCodeMin = 16;
+export const recoverSellerBodyRecoveryCodeMax = 128;
+
+
+
+export const RecoverSellerBody = zod.object({
+  "recoveryCode": zod.string().min(recoverSellerBodyRecoveryCodeMin).max(recoverSellerBodyRecoveryCodeMax)
+})
+
+export const RecoverSellerResponse = zod.object({
+  "seller": zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "product": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "orderCount": zod.number().int()
+}),
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Get the seller associated with the ownership cookie
+ */
+export const GetCurrentSellerResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "product": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "orderCount": zod.number().int()
+})
+
+
+/**
+ * @summary Rotate the signed-in seller's recovery code
+ */
+export const IssueSellerRecoveryCodeResponse = zod.object({
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Get public storefront details for a seller shop
+ */
+
+
+
+export const GetPublicSellerShopParams = zod.object({
+  "sellerId": zod.coerce.number().int().min(1)
+})
+
+export const GetPublicSellerShopResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "location": zod.string(),
+  "product": zod.string(),
+  "whatsapp": zod.string(),
+  "productCount": zod.number().int()
 })
 
 
@@ -309,11 +382,58 @@ export const CreateBuyerBody = zod.object({
 })
 
 export const CreateBuyerResponse = zod.object({
+  "buyer": zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "whatsapp": zod.string(),
   "location": zod.string(),
   "createdAt": zod.coerce.date()
+}),
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Recover a buyer session with a single-use recovery code
+ */
+export const recoverBuyerBodyRecoveryCodeMin = 16;
+export const recoverBuyerBodyRecoveryCodeMax = 128;
+
+
+
+export const RecoverBuyerBody = zod.object({
+  "recoveryCode": zod.string().min(recoverBuyerBodyRecoveryCodeMin).max(recoverBuyerBodyRecoveryCodeMax)
+})
+
+export const RecoverBuyerResponse = zod.object({
+  "buyer": zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
+})
+
+
+/**
+ * @summary Get the buyer associated with the ownership cookie
+ */
+export const GetCurrentBuyerResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "whatsapp": zod.string(),
+  "location": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Rotate the signed-in buyer's recovery code
+ */
+export const IssueBuyerRecoveryCodeResponse = zod.object({
+  "recoveryCode": zod.string().describe('Single-use recovery code; shown only in this response.')
 })
 
 
@@ -545,6 +665,25 @@ export const ListBulkListingSellersResponseItem = zod.object({
   "productCount": zod.number().int()
 })
 export const ListBulkListingSellersResponse = zod.array(ListBulkListingSellersResponseItem)
+
+
+/**
+ * @summary Issue a recovery code after an administrator verifies a legacy owner
+ */
+
+
+
+export const CreateLegacyOwnershipClaimBody = zod.object({
+  "recordType": zod.enum(['buyer', 'seller']),
+  "recordId": zod.number().int().min(1),
+  "identityVerified": zod.boolean()
+})
+
+export const CreateLegacyOwnershipClaimResponse = zod.object({
+  "recordType": zod.enum(['buyer', 'seller']),
+  "recordId": zod.number().int(),
+  "recoveryCode": zod.string().describe('One-time code to deliver directly to the verified owner.')
+})
 
 
 /**
@@ -1272,6 +1411,14 @@ export const CreateWorkersProviderApplicationResponse = zod.object({
 
 
 /**
+ * @summary Verify whether the current Clerk session is an authorized administrator
+ */
+export const CheckWorkersAdminAccessResponse = zod.object({
+  "authorized": zod.literal(true)
+})
+
+
+/**
  * @summary List provider applications waiting for administrator review
  */
 export const ListWorkersProviderApplicationsResponse = zod.object({
@@ -1326,5 +1473,902 @@ export const ReviewWorkersProviderApplicationResponse = zod.object({
   "status": zod.enum(['published', 'changes_requested', 'rejected', 'suspended']),
   "reviewedAt": zod.coerce.date()
 })
+
+
+/**
+ * Customer only. Booking must be confirmed, in progress, or completed within 30 days. Uploads are not supported.
+ * @summary Open a dispute for an eligible booking
+ */
+export const OpenWorkersBookingDisputeParams = zod.object({
+  "bookingId": zod.coerce.string().uuid()
+})
+
+export const openWorkersBookingDisputeBodyDescriptionMin = 10;
+export const openWorkersBookingDisputeBodyDescriptionMax = 3000;
+
+export const openWorkersBookingDisputeBodyRequestedOutcomeMax = 500;
+
+
+
+export const OpenWorkersBookingDisputeBody = zod.object({
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "description": zod.string().min(openWorkersBookingDisputeBodyDescriptionMin).max(openWorkersBookingDisputeBodyDescriptionMax),
+  "requestedOutcome": zod.string().max(openWorkersBookingDisputeBodyRequestedOutcomeMax).nullish(),
+  "idempotencyKey": zod.string().uuid().optional()
+})
+
+export const OpenWorkersBookingDisputeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "createdAt": zod.coerce.date(),
+  "providerResponseDueAt": zod.coerce.date(),
+  "replayed": zod.boolean()
+})
+
+
+/**
+ * @summary List dispute cases involving the signed-in Sekayi account
+ */
+export const ListMyWorkersDisputesResponse = zod.object({
+  "disputes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "bookingId": zod.string().uuid(),
+  "requestTitle": zod.string(),
+  "providerName": zod.string(),
+  "providerResponseDueAt": zod.coerce.date().optional(),
+  "previousBookingStatus": zod.string().optional(),
+  "providerId": zod.string().uuid().optional(),
+  "customerId": zod.string().uuid().optional(),
+  "responseOverdue": zod.boolean().optional(),
+  "needsAdminAttention": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Read a participant-visible dispute and history
+ */
+export const GetMyWorkersDisputeParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const GetMyWorkersDisputeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "bookingId": zod.string().uuid(),
+  "bookingStatus": zod.string().optional(),
+  "requestTitle": zod.string().optional(),
+  "providerName": zod.string().optional(),
+  "participantRole": zod.enum(['customer', 'provider']).optional(),
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "description": zod.string(),
+  "requestedOutcome": zod.string().nullish(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "providerResponseDueAt": zod.coerce.date().optional(),
+  "resolutionCode": zod.union([zod.enum(['customer_supported', 'provider_supported', 'mutual_agreement', 'inconclusive', 'out_of_scope']),zod.null()]).optional(),
+  "resolutionSummary": zod.string().nullish(),
+  "entries": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "actorRole": zod.enum(['customer', 'provider', 'admin', 'system']),
+  "entryType": zod.string(),
+  "body": zod.string().nullish(),
+  "visibility": zod.enum(['participants', 'admin_only']).optional(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Add a response to an open dispute
+ */
+export const PostWorkersDisputeMessageParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const postWorkersDisputeMessageBodyBodyMax = 3000;
+
+
+
+export const PostWorkersDisputeMessageBody = zod.object({
+  "body": zod.string().min(1).max(postWorkersDisputeMessageBodyBodyMax)
+})
+
+export const PostWorkersDisputeMessageResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List disputes for administrator review
+ */
+export const listWorkersAdminDisputesQueryLimitDefault = 50;
+export const listWorkersAdminDisputesQueryLimitMax = 100;
+
+export const listWorkersAdminDisputesQueryOffsetDefault = 0;
+export const listWorkersAdminDisputesQueryOffsetMin = 0;
+
+
+
+export const ListWorkersAdminDisputesQueryParams = zod.object({
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']).optional(),
+  "limit": zod.coerce.number().int().min(1).max(listWorkersAdminDisputesQueryLimitMax).default(listWorkersAdminDisputesQueryLimitDefault),
+  "offset": zod.coerce.number().int().min(listWorkersAdminDisputesQueryOffsetMin).default(listWorkersAdminDisputesQueryOffsetDefault)
+})
+
+export const ListWorkersAdminDisputesResponse = zod.object({
+  "disputes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.enum(['disputed']),
+  "disputeStatus": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "bookingId": zod.string().uuid(),
+  "requestId": zod.string().uuid(),
+  "requestTitle": zod.string(),
+  "providerId": zod.string().uuid().optional(),
+  "providerName": zod.string(),
+  "customerId": zod.string().uuid().optional(),
+  "providerResponseDueAt": zod.coerce.date().optional(),
+  "previousBookingStatus": zod.string().optional(),
+  "responseOverdue": zod.boolean().optional(),
+  "needsAdminAttention": zod.boolean().optional()
+})),
+  "limit": zod.number().int(),
+  "offset": zod.number().int()
+})
+
+
+/**
+ * @summary Read a dispute case and its full administrator history
+ */
+export const GetWorkersAdminDisputeParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const GetWorkersAdminDisputeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "bookingId": zod.string().uuid(),
+  "bookingStatus": zod.string().optional(),
+  "requestTitle": zod.string().optional(),
+  "providerName": zod.string().optional(),
+  "participantRole": zod.enum(['customer', 'provider']).optional(),
+  "reasonCode": zod.enum(['incomplete_work', 'poor_workmanship', 'property_damage', 'missed_appointment', 'price_scope_dispute', 'communication_issue', 'other']),
+  "description": zod.string(),
+  "requestedOutcome": zod.string().nullish(),
+  "status": zod.enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'dismissed']),
+  "providerResponseDueAt": zod.coerce.date().optional(),
+  "resolutionCode": zod.union([zod.enum(['customer_supported', 'provider_supported', 'mutual_agreement', 'inconclusive', 'out_of_scope']),zod.null()]).optional(),
+  "resolutionSummary": zod.string().nullish(),
+  "entries": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "actorRole": zod.enum(['customer', 'provider', 'admin', 'system']),
+  "entryType": zod.string(),
+  "body": zod.string().nullish(),
+  "visibility": zod.enum(['participants', 'admin_only']).optional(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerId": zod.string().uuid().optional(),
+  "providerId": zod.string().uuid().optional(),
+  "requestDescription": zod.string().optional(),
+  "previousBookingStatus": zod.string().optional(),
+  "assignedAdminSubject": zod.string().nullish()
+}))
+
+
+/**
+ * @summary Assign a dispute to the current administrator
+ */
+export const AssignWorkersDisputeToSelfParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const AssignWorkersDisputeToSelfResponse = zod.unknown()
+
+
+/**
+ * @summary Add an administrator-only case note
+ */
+export const AddWorkersDisputeAdminNoteParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const addWorkersDisputeAdminNoteBodyBodyMax = 3000;
+
+
+
+export const AddWorkersDisputeAdminNoteBody = zod.object({
+  "body": zod.string().min(1).max(addWorkersDisputeAdminNoteBodyBodyMax)
+})
+
+export const AddWorkersDisputeAdminNoteResponse = zod.void()
+
+
+/**
+ * @summary Request information from the customer or provider
+ */
+export const RequestWorkersDisputeInformationParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const requestWorkersDisputeInformationBodyMessageMin = 5;
+export const requestWorkersDisputeInformationBodyMessageMax = 1500;
+
+
+
+export const RequestWorkersDisputeInformationBody = zod.object({
+  "target": zod.enum(['customer', 'provider']),
+  "message": zod.string().min(requestWorkersDisputeInformationBodyMessageMin).max(requestWorkersDisputeInformationBodyMessageMax)
+})
+
+export const RequestWorkersDisputeInformationResponse = zod.unknown()
+
+
+/**
+ * @summary Record a non-financial dispute outcome
+ */
+export const DecideWorkersDisputeParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const decideWorkersDisputeBodySummaryMin = 10;
+export const decideWorkersDisputeBodySummaryMax = 2000;
+
+
+
+export const DecideWorkersDisputeBody = zod.object({
+  "status": zod.enum(['resolved', 'dismissed']),
+  "resolutionCode": zod.enum(['customer_supported', 'provider_supported', 'mutual_agreement', 'inconclusive', 'out_of_scope']),
+  "summary": zod.string().min(decideWorkersDisputeBodySummaryMin).max(decideWorkersDisputeBodySummaryMax)
+})
+
+export const DecideWorkersDisputeResponse = zod.unknown()
+
+
+/**
+ * @summary Reopen an existing resolved or dismissed dispute
+ */
+export const ReopenWorkersDisputeParams = zod.object({
+  "disputeId": zod.coerce.string().uuid()
+})
+
+export const reopenWorkersDisputeBodyReasonMin = 10;
+export const reopenWorkersDisputeBodyReasonMax = 1000;
+
+
+
+export const ReopenWorkersDisputeBody = zod.object({
+  "reason": zod.string().min(reopenWorkersDisputeBodyReasonMin).max(reopenWorkersDisputeBodyReasonMax)
+})
+
+export const ReopenWorkersDisputeResponse = zod.unknown()
+
+
+/**
+ * @summary List published Jobs vacancies
+ */
+export const listJobVacanciesResponseOneTitleMin = 3;
+export const listJobVacanciesResponseOneTitleMax = 160;
+
+export const listJobVacanciesResponseOneDescriptionMin = 20;
+export const listJobVacanciesResponseOneDescriptionMax = 12000;
+
+export const listJobVacanciesResponseOneLocationMax = 160;
+
+export const listJobVacanciesResponseOneSalaryTypeDefault = `not_disclosed`;
+export const listJobVacanciesResponseOneSalaryMinMin = 0;
+
+export const listJobVacanciesResponseOneSalaryMaxMin = 0;
+
+export const listJobVacanciesResponseOneSubmitDefault = false;
+
+export const ListJobVacanciesResponseItem = zod.object({
+  "title": zod.string().min(listJobVacanciesResponseOneTitleMin).max(listJobVacanciesResponseOneTitleMax),
+  "description": zod.string().min(listJobVacanciesResponseOneDescriptionMin).max(listJobVacanciesResponseOneDescriptionMax),
+  "location": zod.string().max(listJobVacanciesResponseOneLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(listJobVacanciesResponseOneSalaryTypeDefault),
+  "salaryMin": zod.number().min(listJobVacanciesResponseOneSalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(listJobVacanciesResponseOneSalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(listJobVacanciesResponseOneSubmitDefault)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "employer": zod.string().optional(),
+  "employerType": zod.enum(['company', 'individual']).optional(),
+  "status": zod.enum(['draft', 'pending_review', 'published', 'rejected', 'paused', 'closed']).optional(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date().nullish()
+}))
+export const ListJobVacanciesResponse = zod.array(ListJobVacanciesResponseItem)
+
+
+export const GetPublicJobsVacancyParams = zod.object({
+  "vacancyId": zod.coerce.string().uuid()
+})
+
+export const getPublicJobsVacancyResponseOneTitleMin = 3;
+export const getPublicJobsVacancyResponseOneTitleMax = 160;
+
+export const getPublicJobsVacancyResponseOneDescriptionMin = 20;
+export const getPublicJobsVacancyResponseOneDescriptionMax = 12000;
+
+export const getPublicJobsVacancyResponseOneLocationMax = 160;
+
+export const getPublicJobsVacancyResponseOneSalaryTypeDefault = `not_disclosed`;
+export const getPublicJobsVacancyResponseOneSalaryMinMin = 0;
+
+export const getPublicJobsVacancyResponseOneSalaryMaxMin = 0;
+
+export const getPublicJobsVacancyResponseOneSubmitDefault = false;
+
+export const GetPublicJobsVacancyResponse = zod.object({
+  "title": zod.string().min(getPublicJobsVacancyResponseOneTitleMin).max(getPublicJobsVacancyResponseOneTitleMax),
+  "description": zod.string().min(getPublicJobsVacancyResponseOneDescriptionMin).max(getPublicJobsVacancyResponseOneDescriptionMax),
+  "location": zod.string().max(getPublicJobsVacancyResponseOneLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(getPublicJobsVacancyResponseOneSalaryTypeDefault),
+  "salaryMin": zod.number().min(getPublicJobsVacancyResponseOneSalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(getPublicJobsVacancyResponseOneSalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(getPublicJobsVacancyResponseOneSubmitDefault)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "employer": zod.string().optional(),
+  "employerType": zod.enum(['company', 'individual']).optional(),
+  "status": zod.enum(['draft', 'pending_review', 'published', 'rejected', 'paused', 'closed']).optional(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date().nullish()
+}))
+
+
+export const getMyJobsEmployerResponseOneOneDisplayNameMax = 160;
+
+export const getMyJobsEmployerResponseOneOneDescriptionMax = 4000;
+
+export const getMyJobsEmployerResponseOneOneContactPhoneMax = 40;
+
+
+
+export const GetMyJobsEmployerResponse = zod.union([zod.object({
+  "employerType": zod.enum(['company', 'individual']),
+  "displayName": zod.string().min(1).max(getMyJobsEmployerResponseOneOneDisplayNameMax),
+  "description": zod.string().max(getMyJobsEmployerResponseOneOneDescriptionMax).nullish(),
+  "contactEmail": zod.string().email().nullish(),
+  "contactPhone": zod.string().max(getMyJobsEmployerResponseOneOneContactPhoneMax).nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "publicId": zod.string().uuid().optional()
+})),zod.null()])
+
+
+export const saveMyJobsEmployerBodyDisplayNameMax = 160;
+
+export const saveMyJobsEmployerBodyDescriptionMax = 4000;
+
+export const saveMyJobsEmployerBodyContactPhoneMax = 40;
+
+
+
+export const SaveMyJobsEmployerBody = zod.object({
+  "employerType": zod.enum(['company', 'individual']),
+  "displayName": zod.string().min(1).max(saveMyJobsEmployerBodyDisplayNameMax),
+  "description": zod.string().max(saveMyJobsEmployerBodyDescriptionMax).nullish(),
+  "contactEmail": zod.string().email().nullish(),
+  "contactPhone": zod.string().max(saveMyJobsEmployerBodyContactPhoneMax).nullish()
+})
+
+export const saveMyJobsEmployerResponseOneDisplayNameMax = 160;
+
+export const saveMyJobsEmployerResponseOneDescriptionMax = 4000;
+
+export const saveMyJobsEmployerResponseOneContactPhoneMax = 40;
+
+
+
+export const SaveMyJobsEmployerResponse = zod.object({
+  "employerType": zod.enum(['company', 'individual']),
+  "displayName": zod.string().min(1).max(saveMyJobsEmployerResponseOneDisplayNameMax),
+  "description": zod.string().max(saveMyJobsEmployerResponseOneDescriptionMax).nullish(),
+  "contactEmail": zod.string().email().nullish(),
+  "contactPhone": zod.string().max(saveMyJobsEmployerResponseOneContactPhoneMax).nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "publicId": zod.string().uuid().optional()
+}))
+
+
+export const listMyJobsVacanciesResponseOneTitleMin = 3;
+export const listMyJobsVacanciesResponseOneTitleMax = 160;
+
+export const listMyJobsVacanciesResponseOneDescriptionMin = 20;
+export const listMyJobsVacanciesResponseOneDescriptionMax = 12000;
+
+export const listMyJobsVacanciesResponseOneLocationMax = 160;
+
+export const listMyJobsVacanciesResponseOneSalaryTypeDefault = `not_disclosed`;
+export const listMyJobsVacanciesResponseOneSalaryMinMin = 0;
+
+export const listMyJobsVacanciesResponseOneSalaryMaxMin = 0;
+
+export const listMyJobsVacanciesResponseOneSubmitDefault = false;
+
+export const ListMyJobsVacanciesResponseItem = zod.object({
+  "title": zod.string().min(listMyJobsVacanciesResponseOneTitleMin).max(listMyJobsVacanciesResponseOneTitleMax),
+  "description": zod.string().min(listMyJobsVacanciesResponseOneDescriptionMin).max(listMyJobsVacanciesResponseOneDescriptionMax),
+  "location": zod.string().max(listMyJobsVacanciesResponseOneLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(listMyJobsVacanciesResponseOneSalaryTypeDefault),
+  "salaryMin": zod.number().min(listMyJobsVacanciesResponseOneSalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(listMyJobsVacanciesResponseOneSalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(listMyJobsVacanciesResponseOneSubmitDefault)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "employer": zod.string().optional(),
+  "employerType": zod.enum(['company', 'individual']).optional(),
+  "status": zod.enum(['draft', 'pending_review', 'published', 'rejected', 'paused', 'closed']).optional(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date().nullish()
+}))
+export const ListMyJobsVacanciesResponse = zod.array(ListMyJobsVacanciesResponseItem)
+
+
+export const createJobsVacancyBodyTitleMin = 3;
+export const createJobsVacancyBodyTitleMax = 160;
+
+export const createJobsVacancyBodyDescriptionMin = 20;
+export const createJobsVacancyBodyDescriptionMax = 12000;
+
+export const createJobsVacancyBodyLocationMax = 160;
+
+export const createJobsVacancyBodySalaryTypeDefault = `not_disclosed`;
+export const createJobsVacancyBodySalaryMinMin = 0;
+
+export const createJobsVacancyBodySalaryMaxMin = 0;
+
+export const createJobsVacancyBodySubmitDefault = false;
+
+export const CreateJobsVacancyBody = zod.object({
+  "title": zod.string().min(createJobsVacancyBodyTitleMin).max(createJobsVacancyBodyTitleMax),
+  "description": zod.string().min(createJobsVacancyBodyDescriptionMin).max(createJobsVacancyBodyDescriptionMax),
+  "location": zod.string().max(createJobsVacancyBodyLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(createJobsVacancyBodySalaryTypeDefault),
+  "salaryMin": zod.number().min(createJobsVacancyBodySalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(createJobsVacancyBodySalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(createJobsVacancyBodySubmitDefault)
+})
+
+export const createJobsVacancyResponseOneTitleMin = 3;
+export const createJobsVacancyResponseOneTitleMax = 160;
+
+export const createJobsVacancyResponseOneDescriptionMin = 20;
+export const createJobsVacancyResponseOneDescriptionMax = 12000;
+
+export const createJobsVacancyResponseOneLocationMax = 160;
+
+export const createJobsVacancyResponseOneSalaryTypeDefault = `not_disclosed`;
+export const createJobsVacancyResponseOneSalaryMinMin = 0;
+
+export const createJobsVacancyResponseOneSalaryMaxMin = 0;
+
+export const createJobsVacancyResponseOneSubmitDefault = false;
+
+export const CreateJobsVacancyResponse = zod.object({
+  "title": zod.string().min(createJobsVacancyResponseOneTitleMin).max(createJobsVacancyResponseOneTitleMax),
+  "description": zod.string().min(createJobsVacancyResponseOneDescriptionMin).max(createJobsVacancyResponseOneDescriptionMax),
+  "location": zod.string().max(createJobsVacancyResponseOneLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(createJobsVacancyResponseOneSalaryTypeDefault),
+  "salaryMin": zod.number().min(createJobsVacancyResponseOneSalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(createJobsVacancyResponseOneSalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(createJobsVacancyResponseOneSubmitDefault)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "employer": zod.string().optional(),
+  "employerType": zod.enum(['company', 'individual']).optional(),
+  "status": zod.enum(['draft', 'pending_review', 'published', 'rejected', 'paused', 'closed']).optional(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date().nullish()
+}))
+
+
+export const UpdateMyJobsVacancyParams = zod.object({
+  "vacancyId": zod.coerce.string().uuid()
+})
+
+export const updateMyJobsVacancyBodyTitleMin = 3;
+export const updateMyJobsVacancyBodyTitleMax = 160;
+
+export const updateMyJobsVacancyBodyDescriptionMin = 20;
+export const updateMyJobsVacancyBodyDescriptionMax = 12000;
+
+export const updateMyJobsVacancyBodyLocationMax = 160;
+
+export const updateMyJobsVacancyBodySalaryTypeDefault = `not_disclosed`;
+export const updateMyJobsVacancyBodySalaryMinMin = 0;
+
+export const updateMyJobsVacancyBodySalaryMaxMin = 0;
+
+export const updateMyJobsVacancyBodySubmitDefault = false;
+
+export const UpdateMyJobsVacancyBody = zod.object({
+  "title": zod.string().min(updateMyJobsVacancyBodyTitleMin).max(updateMyJobsVacancyBodyTitleMax),
+  "description": zod.string().min(updateMyJobsVacancyBodyDescriptionMin).max(updateMyJobsVacancyBodyDescriptionMax),
+  "location": zod.string().max(updateMyJobsVacancyBodyLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(updateMyJobsVacancyBodySalaryTypeDefault),
+  "salaryMin": zod.number().min(updateMyJobsVacancyBodySalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(updateMyJobsVacancyBodySalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(updateMyJobsVacancyBodySubmitDefault)
+})
+
+export const updateMyJobsVacancyResponseOneTitleMin = 3;
+export const updateMyJobsVacancyResponseOneTitleMax = 160;
+
+export const updateMyJobsVacancyResponseOneDescriptionMin = 20;
+export const updateMyJobsVacancyResponseOneDescriptionMax = 12000;
+
+export const updateMyJobsVacancyResponseOneLocationMax = 160;
+
+export const updateMyJobsVacancyResponseOneSalaryTypeDefault = `not_disclosed`;
+export const updateMyJobsVacancyResponseOneSalaryMinMin = 0;
+
+export const updateMyJobsVacancyResponseOneSalaryMaxMin = 0;
+
+export const updateMyJobsVacancyResponseOneSubmitDefault = false;
+
+export const UpdateMyJobsVacancyResponse = zod.object({
+  "title": zod.string().min(updateMyJobsVacancyResponseOneTitleMin).max(updateMyJobsVacancyResponseOneTitleMax),
+  "description": zod.string().min(updateMyJobsVacancyResponseOneDescriptionMin).max(updateMyJobsVacancyResponseOneDescriptionMax),
+  "location": zod.string().max(updateMyJobsVacancyResponseOneLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(updateMyJobsVacancyResponseOneSalaryTypeDefault),
+  "salaryMin": zod.number().min(updateMyJobsVacancyResponseOneSalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(updateMyJobsVacancyResponseOneSalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(updateMyJobsVacancyResponseOneSubmitDefault)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "employer": zod.string().optional(),
+  "employerType": zod.enum(['company', 'individual']).optional(),
+  "status": zod.enum(['draft', 'pending_review', 'published', 'rejected', 'paused', 'closed']).optional(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date().nullish()
+}))
+
+
+export const TransitionMyJobsVacancyParams = zod.object({
+  "vacancyId": zod.coerce.string().uuid()
+})
+
+export const TransitionMyJobsVacancyBody = zod.object({
+  "action": zod.enum(['pause', 'resume', 'close'])
+})
+
+export const transitionMyJobsVacancyResponseOneTitleMin = 3;
+export const transitionMyJobsVacancyResponseOneTitleMax = 160;
+
+export const transitionMyJobsVacancyResponseOneDescriptionMin = 20;
+export const transitionMyJobsVacancyResponseOneDescriptionMax = 12000;
+
+export const transitionMyJobsVacancyResponseOneLocationMax = 160;
+
+export const transitionMyJobsVacancyResponseOneSalaryTypeDefault = `not_disclosed`;
+export const transitionMyJobsVacancyResponseOneSalaryMinMin = 0;
+
+export const transitionMyJobsVacancyResponseOneSalaryMaxMin = 0;
+
+export const transitionMyJobsVacancyResponseOneSubmitDefault = false;
+
+export const TransitionMyJobsVacancyResponse = zod.object({
+  "title": zod.string().min(transitionMyJobsVacancyResponseOneTitleMin).max(transitionMyJobsVacancyResponseOneTitleMax),
+  "description": zod.string().min(transitionMyJobsVacancyResponseOneDescriptionMin).max(transitionMyJobsVacancyResponseOneDescriptionMax),
+  "location": zod.string().max(transitionMyJobsVacancyResponseOneLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(transitionMyJobsVacancyResponseOneSalaryTypeDefault),
+  "salaryMin": zod.number().min(transitionMyJobsVacancyResponseOneSalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(transitionMyJobsVacancyResponseOneSalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(transitionMyJobsVacancyResponseOneSubmitDefault)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "employer": zod.string().optional(),
+  "employerType": zod.enum(['company', 'individual']).optional(),
+  "status": zod.enum(['draft', 'pending_review', 'published', 'rejected', 'paused', 'closed']).optional(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date().nullish()
+}))
+
+
+export const getMyJobsCandidateResponseOneOneDisplayNameMax = 160;
+
+export const getMyJobsCandidateResponseOneOneSummaryMax = 4000;
+
+export const getMyJobsCandidateResponseOneOneSkillsItemMax = 80;
+
+export const getMyJobsCandidateResponseOneOneSkillsMax = 30;
+
+export const getMyJobsCandidateResponseOneOneExperienceMax = 4000;
+
+export const getMyJobsCandidateResponseOneOneEducationMax = 4000;
+
+export const getMyJobsCandidateResponseOneOnePrivatePhoneMax = 40;
+
+
+
+export const GetMyJobsCandidateResponse = zod.union([zod.object({
+  "displayName": zod.string().min(1).max(getMyJobsCandidateResponseOneOneDisplayNameMax),
+  "summary": zod.string().max(getMyJobsCandidateResponseOneOneSummaryMax).nullish(),
+  "skills": zod.array(zod.string().max(getMyJobsCandidateResponseOneOneSkillsItemMax)).max(getMyJobsCandidateResponseOneOneSkillsMax).optional(),
+  "experience": zod.string().max(getMyJobsCandidateResponseOneOneExperienceMax).nullish(),
+  "education": zod.string().max(getMyJobsCandidateResponseOneOneEducationMax).nullish(),
+  "privateEmail": zod.string().email().nullish(),
+  "privatePhone": zod.string().max(getMyJobsCandidateResponseOneOnePrivatePhoneMax).nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "visibility": zod.literal("private")
+})),zod.null()])
+
+
+export const saveMyJobsCandidateBodyDisplayNameMax = 160;
+
+export const saveMyJobsCandidateBodySummaryMax = 4000;
+
+export const saveMyJobsCandidateBodySkillsItemMax = 80;
+
+export const saveMyJobsCandidateBodySkillsMax = 30;
+
+export const saveMyJobsCandidateBodyExperienceMax = 4000;
+
+export const saveMyJobsCandidateBodyEducationMax = 4000;
+
+export const saveMyJobsCandidateBodyPrivatePhoneMax = 40;
+
+
+
+export const SaveMyJobsCandidateBody = zod.object({
+  "displayName": zod.string().min(1).max(saveMyJobsCandidateBodyDisplayNameMax),
+  "summary": zod.string().max(saveMyJobsCandidateBodySummaryMax).nullish(),
+  "skills": zod.array(zod.string().max(saveMyJobsCandidateBodySkillsItemMax)).max(saveMyJobsCandidateBodySkillsMax).optional(),
+  "experience": zod.string().max(saveMyJobsCandidateBodyExperienceMax).nullish(),
+  "education": zod.string().max(saveMyJobsCandidateBodyEducationMax).nullish(),
+  "privateEmail": zod.string().email().nullish(),
+  "privatePhone": zod.string().max(saveMyJobsCandidateBodyPrivatePhoneMax).nullish()
+})
+
+export const saveMyJobsCandidateResponseOneDisplayNameMax = 160;
+
+export const saveMyJobsCandidateResponseOneSummaryMax = 4000;
+
+export const saveMyJobsCandidateResponseOneSkillsItemMax = 80;
+
+export const saveMyJobsCandidateResponseOneSkillsMax = 30;
+
+export const saveMyJobsCandidateResponseOneExperienceMax = 4000;
+
+export const saveMyJobsCandidateResponseOneEducationMax = 4000;
+
+export const saveMyJobsCandidateResponseOnePrivatePhoneMax = 40;
+
+
+
+export const SaveMyJobsCandidateResponse = zod.object({
+  "displayName": zod.string().min(1).max(saveMyJobsCandidateResponseOneDisplayNameMax),
+  "summary": zod.string().max(saveMyJobsCandidateResponseOneSummaryMax).nullish(),
+  "skills": zod.array(zod.string().max(saveMyJobsCandidateResponseOneSkillsItemMax)).max(saveMyJobsCandidateResponseOneSkillsMax).optional(),
+  "experience": zod.string().max(saveMyJobsCandidateResponseOneExperienceMax).nullish(),
+  "education": zod.string().max(saveMyJobsCandidateResponseOneEducationMax).nullish(),
+  "privateEmail": zod.string().email().nullish(),
+  "privatePhone": zod.string().max(saveMyJobsCandidateResponseOnePrivatePhoneMax).nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "visibility": zod.literal("private")
+}))
+
+
+export const ApplyToJobsVacancyParams = zod.object({
+  "vacancyId": zod.coerce.string().uuid()
+})
+
+export const applyToJobsVacancyBodyCoverNoteMax = 4000;
+
+
+
+export const ApplyToJobsVacancyBody = zod.object({
+  "coverNote": zod.string().max(applyToJobsVacancyBodyCoverNoteMax).nullish(),
+  "shareContactDetails": zod.boolean().describe('Contact details are shared with this employer only when true.')
+})
+
+export const ApplyToJobsVacancyResponse = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.string(),
+  "coverNote": zod.string().nullish(),
+  "candidateName": zod.string().optional(),
+  "summary": zod.string().nullish(),
+  "skills": zod.array(zod.string()).optional(),
+  "contactShared": zod.boolean().optional(),
+  "createdAt": zod.coerce.date().optional(),
+  "vacancyId": zod.string().uuid().optional(),
+  "vacancyTitle": zod.string().optional(),
+  "statusHistory": zod.array(zod.object({
+  "fromStatus": zod.string().nullish(),
+  "toStatus": zod.string(),
+  "note": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "contact": zod.object({
+  "email": zod.string().nullish(),
+  "phone": zod.string().nullish()
+}).nullish()
+})
+
+
+export const ListMyJobsApplicationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.string(),
+  "coverNote": zod.string().nullish(),
+  "candidateName": zod.string().optional(),
+  "summary": zod.string().nullish(),
+  "skills": zod.array(zod.string()).optional(),
+  "contactShared": zod.boolean().optional(),
+  "createdAt": zod.coerce.date().optional(),
+  "vacancyId": zod.string().uuid().optional(),
+  "vacancyTitle": zod.string().optional(),
+  "statusHistory": zod.array(zod.object({
+  "fromStatus": zod.string().nullish(),
+  "toStatus": zod.string(),
+  "note": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "contact": zod.object({
+  "email": zod.string().nullish(),
+  "phone": zod.string().nullish()
+}).nullish()
+})
+export const ListMyJobsApplicationsResponse = zod.array(ListMyJobsApplicationsResponseItem)
+
+
+export const WithdrawJobsApplicationParams = zod.object({
+  "applicationId": zod.coerce.string().uuid()
+})
+
+export const WithdrawJobsApplicationResponse = zod.unknown()
+
+
+export const RevokeJobsApplicationContactConsentParams = zod.object({
+  "applicationId": zod.coerce.string().uuid()
+})
+
+export const RevokeJobsApplicationContactConsentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "contactShared": zod.literal(false)
+})
+
+
+export const ListJobsEmployerApplicationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "status": zod.string(),
+  "coverNote": zod.string().nullish(),
+  "candidateName": zod.string().optional(),
+  "summary": zod.string().nullish(),
+  "skills": zod.array(zod.string()).optional(),
+  "contactShared": zod.boolean().optional(),
+  "createdAt": zod.coerce.date().optional(),
+  "vacancyId": zod.string().uuid().optional(),
+  "vacancyTitle": zod.string().optional(),
+  "statusHistory": zod.array(zod.object({
+  "fromStatus": zod.string().nullish(),
+  "toStatus": zod.string(),
+  "note": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})).optional(),
+  "contact": zod.object({
+  "email": zod.string().nullish(),
+  "phone": zod.string().nullish()
+}).nullish()
+})
+export const ListJobsEmployerApplicationsResponse = zod.array(ListJobsEmployerApplicationsResponseItem)
+
+
+export const UpdateJobsApplicationStatusParams = zod.object({
+  "applicationId": zod.coerce.string().uuid()
+})
+
+export const updateJobsApplicationStatusBodyNoteMax = 1000;
+
+
+
+export const UpdateJobsApplicationStatusBody = zod.object({
+  "status": zod.enum(['under_review', 'shortlisted', 'interview', 'offered', 'hired', 'rejected']),
+  "note": zod.string().max(updateJobsApplicationStatusBodyNoteMax).nullish()
+})
+
+export const UpdateJobsApplicationStatusResponse = zod.unknown()
+
+
+export const CheckJobsAdminAccessResponse = zod.unknown()
+
+
+export const listJobsModerationQueueResponseOneTitleMin = 3;
+export const listJobsModerationQueueResponseOneTitleMax = 160;
+
+export const listJobsModerationQueueResponseOneDescriptionMin = 20;
+export const listJobsModerationQueueResponseOneDescriptionMax = 12000;
+
+export const listJobsModerationQueueResponseOneLocationMax = 160;
+
+export const listJobsModerationQueueResponseOneSalaryTypeDefault = `not_disclosed`;
+export const listJobsModerationQueueResponseOneSalaryMinMin = 0;
+
+export const listJobsModerationQueueResponseOneSalaryMaxMin = 0;
+
+export const listJobsModerationQueueResponseOneSubmitDefault = false;
+
+export const ListJobsModerationQueueResponseItem = zod.object({
+  "title": zod.string().min(listJobsModerationQueueResponseOneTitleMin).max(listJobsModerationQueueResponseOneTitleMax),
+  "description": zod.string().min(listJobsModerationQueueResponseOneDescriptionMin).max(listJobsModerationQueueResponseOneDescriptionMax),
+  "location": zod.string().max(listJobsModerationQueueResponseOneLocationMax).nullish(),
+  "employmentType": zod.enum(['full_time', 'part_time', 'contract', 'temporary', 'internship']),
+  "workplaceType": zod.enum(['onsite', 'hybrid', 'remote']),
+  "salaryType": zod.enum(['fixed', 'range', 'negotiable', 'not_disclosed']).default(listJobsModerationQueueResponseOneSalaryTypeDefault),
+  "salaryMin": zod.number().min(listJobsModerationQueueResponseOneSalaryMinMin).nullish(),
+  "salaryMax": zod.number().min(listJobsModerationQueueResponseOneSalaryMaxMin).nullish(),
+  "submit": zod.boolean().default(listJobsModerationQueueResponseOneSubmitDefault)
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "employer": zod.string().optional(),
+  "employerType": zod.enum(['company', 'individual']).optional(),
+  "status": zod.enum(['draft', 'pending_review', 'published', 'rejected', 'paused', 'closed']).optional(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date().nullish()
+}))
+export const ListJobsModerationQueueResponse = zod.array(ListJobsModerationQueueResponseItem)
+
+
+export const DecideJobsVacancyParams = zod.object({
+  "vacancyId": zod.coerce.string().uuid()
+})
+
+export const decideJobsVacancyBodyReasonMax = 1000;
+
+
+
+export const DecideJobsVacancyBody = zod.object({
+  "decision": zod.enum(['published', 'rejected']),
+  "reason": zod.string().min(1).max(decideJobsVacancyBodyReasonMax)
+})
+
+export const DecideJobsVacancyResponse = zod.unknown()
+
+
+export const ListJobsNotificationsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "kind": zod.string(),
+  "message": zod.string(),
+  "readAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListJobsNotificationsResponse = zod.array(ListJobsNotificationsResponseItem)
+
+
+
+
+
+export const MarkJobsNotificationReadParams = zod.object({
+  "notificationId": zod.coerce.number().int().min(1)
+})
+
+export const MarkJobsNotificationReadResponse = zod.void()
 
 

@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render as renderWithTestingLibrary, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "../src/queryClient.js";
 import WorkersApp from "../src/modules/workers/WorkersApp.jsx";
 import { workersApi } from "../src/modules/workers/workersApi.js";
+
+function render(ui, options) {
+  return renderWithTestingLibrary(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+    options,
+  );
+}
 
 function mockWorkersSession({ account = null, transactionsEnabled = false } = {}) {
   vi.spyOn(workersApi, "getConfig").mockResolvedValue({ transactionsEnabled });
@@ -17,6 +26,8 @@ function mockWorkersSession({ account = null, transactionsEnabled = false } = {}
 }
 
 beforeEach(() => {
+  queryClient.clear();
+  queryClient.setDefaultOptions({ queries: { retry: false } });
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
@@ -24,13 +35,15 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  queryClient.clear();
+  queryClient.setDefaultOptions({});
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.documentElement.removeAttribute("data-theme");
 });
 
 describe("SekayiWorkers side drawer", () => {
-  it("navigates to existing tabs and highlights the active destination", async () => {
+  it("opens Jobs with the shared application QueryClient and highlights the active destination", async () => {
     mockWorkersSession();
     const user = userEvent.setup();
     render(<WorkersApp />);
@@ -39,7 +52,7 @@ describe("SekayiWorkers side drawer", () => {
     expect(screen.getByTestId("workers-destination-discover").getAttribute("aria-current")).toBe("page");
     await user.click(screen.getByTestId("workers-destination-jobs"));
 
-    expect(screen.getByRole("heading", { name: "Local jobs and vacancies in Zimbabwe" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /A better route/ })).toBeTruthy();
     await user.click(screen.getByTestId("button-open-workers-drawer"));
     expect(screen.getByTestId("workers-destination-jobs").getAttribute("aria-current")).toBe("page");
     expect(screen.getByTestId("workers-destination-provider").getAttribute("aria-current")).toBeNull();
@@ -56,7 +69,7 @@ describe("SekayiWorkers side drawer", () => {
       expect(localStorage.getItem("sekayiTheme")).toBe("dark");
     });
     await user.click(screen.getByTestId("workers-destination-jobs"));
-    expect(screen.getByRole("heading", { name: "Local jobs and vacancies in Zimbabwe" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /A better route/ })).toBeTruthy();
     first.unmount();
 
     mockWorkersSession();

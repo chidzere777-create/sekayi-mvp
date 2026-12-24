@@ -22,6 +22,8 @@ tags:
     description: Marketplace order operations
   - name: workers
     description: SekayiWorkers public discovery and provider application operations
+  - name: jobs
+    description: SekayiJobs vacancies, applications and moderation
 paths:
   /riders:
     get:
@@ -168,7 +170,71 @@ paths:
           content:
             application/json:
               schema:
+                $ref: "#/components/schemas/SellerCreateResult"
+  /sellers/recover:
+    post:
+      operationId: recoverSeller
+      tags: [sellers]
+      summary: Recover a seller session with a single-use recovery code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerRecoveryInput"
+      responses:
+        "200":
+          description: Recovered seller and rotated recovery code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellerCreateResult"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /sellers/me:
+    get:
+      operationId: getCurrentSeller
+      tags: [sellers]
+      summary: Get the seller associated with the ownership cookie
+      responses:
+        "200":
+          description: Current seller profile
+          content:
+            application/json:
+              schema:
                 $ref: "#/components/schemas/Seller"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /sellers/me/recovery-code:
+    post:
+      operationId: issueSellerRecoveryCode
+      tags: [sellers]
+      summary: Rotate the signed-in seller's recovery code
+      responses:
+        "200":
+          description: One-time recovery code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodeResult"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /sellers/{sellerId}/shop:
+    get:
+      operationId: getPublicSellerShop
+      tags: [marketplace]
+      summary: Get public storefront details for a seller shop
+      parameters:
+        - $ref: "#/components/parameters/SellerId"
+      responses:
+        "200":
+          description: Public seller storefront
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicSellerStorefront"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /sellers/{sellerId}:
     get:
       operationId: getSeller
@@ -264,7 +330,55 @@ paths:
           content:
             application/json:
               schema:
+                $ref: "#/components/schemas/BuyerCreateResult"
+  /buyers/recover:
+    post:
+      operationId: recoverBuyer
+      tags: [buyers]
+      summary: Recover a buyer session with a single-use recovery code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerRecoveryInput"
+      responses:
+        "200":
+          description: Recovered buyer and rotated recovery code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuyerCreateResult"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /buyers/me:
+    get:
+      operationId: getCurrentBuyer
+      tags: [buyers]
+      summary: Get the buyer associated with the ownership cookie
+      responses:
+        "200":
+          description: Current buyer profile
+          content:
+            application/json:
+              schema:
                 $ref: "#/components/schemas/Buyer"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /buyers/me/recovery-code:
+    post:
+      operationId: issueBuyerRecoveryCode
+      tags: [buyers]
+      summary: Rotate the signed-in buyer's recovery code
+      responses:
+        "200":
+          description: One-time recovery code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodeResult"
+        "401":
+          $ref: "#/components/responses/RiderError"
   /buyers/{buyerId}:
     get:
       operationId: getBuyer
@@ -470,6 +584,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /bulk-listings/ownership-claims:
+    post:
+      operationId: createLegacyOwnershipClaim
+      tags: [sellers, buyers]
+      summary: Issue a recovery code after an administrator verifies a legacy owner
+      security:
+        - ClerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyOwnershipClaimInput"
+      responses:
+        "200":
+          description: One-time recovery code for the verified owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyOwnershipClaimResult"
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "403":
+          $ref: "#/components/responses/RiderError"
+        "409":
+          $ref: "#/components/responses/RiderError"
         "404":
           $ref: "#/components/responses/NotFound"
   /products/{productId}/image:
@@ -1139,18 +1281,352 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [reason]
-              properties:
-                reason:
-                  type: string
-                  minLength: 10
-                  maxLength: 1000
+              $ref: "#/components/schemas/WorkersDisputeReopenInput"
       responses:
         "200":
           description: Existing case reopened without deleting history
         "409":
           $ref: "#/components/responses/RiderError"
+  /jobs/vacancies:
+    get:
+      operationId: listJobVacancies
+      tags: [jobs]
+      summary: List published Jobs vacancies
+      responses:
+        "200":
+          description: Published vacancies only
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsVacancy"
+  /jobs/vacancies/{vacancyId}:
+    get:
+      operationId: getPublicJobsVacancy
+      tags: [jobs]
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      responses:
+        "200":
+          description: Published vacancy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsVacancy"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /jobs/me/employer:
+    get:
+      operationId: getMyJobsEmployer
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Current account employer profile
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/JobsEmployer"
+                  - type: "null"
+    put:
+      operationId: saveMyJobsEmployer
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsEmployerInput"
+      responses:
+        "200":
+          description: Saved employer profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsEmployer"
+  /jobs/me/vacancies:
+    get:
+      operationId: listMyJobsVacancies
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Current employer's vacancies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsVacancy"
+    post:
+      operationId: createJobsVacancy
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsVacancyInput"
+      responses:
+        "201":
+          description: Created draft or submitted vacancy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsVacancy"
+  /jobs/me/vacancies/{vacancyId}:
+    patch:
+      operationId: updateMyJobsVacancy
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsVacancyInput"
+      responses:
+        "200":
+          description: Updated draft, or submitted for moderation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsVacancy"
+  /jobs/me/vacancies/{vacancyId}/lifecycle:
+    patch:
+      operationId: transitionMyJobsVacancy
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsVacancyLifecycleInput"
+      responses:
+        "200":
+          description: Vacancy lifecycle transition recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsVacancy"
+        "409":
+          description: Transition is not allowed from the current vacancy status
+  /jobs/me/candidate:
+    get:
+      operationId: getMyJobsCandidate
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Candidate profile for the current account
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/JobsCandidate"
+                  - type: "null"
+    put:
+      operationId: saveMyJobsCandidate
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsCandidateInput"
+      responses:
+        "200":
+          description: Saved private candidate profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsCandidate"
+  /jobs/vacancies/{vacancyId}/applications:
+    post:
+      operationId: applyToJobsVacancy
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsApplicationInput"
+      responses:
+        "201":
+          description: Application submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsApplication"
+  /jobs/me/applications:
+    get:
+      operationId: listMyJobsApplications
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Applications belonging to the current candidate
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsApplication"
+  /jobs/me/applications/{applicationId}/withdraw:
+    post:
+      operationId: withdrawJobsApplication
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsApplicationId"
+      responses:
+        "200":
+          description: Application withdrawn
+  /jobs/me/applications/{applicationId}/contact-consent:
+    patch:
+      operationId: revokeJobsApplicationContactConsent
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsApplicationId"
+      responses:
+        "200":
+          description: Contact sharing revoked for this application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsContactConsentRevoked"
+        "404":
+          description: Application not found for the current candidate
+  /jobs/me/employer/applications:
+    get:
+      operationId: listJobsEmployerApplications
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Applications to vacancies owned by the current employer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsApplication"
+  /jobs/me/employer/applications/{applicationId}/status:
+    patch:
+      operationId: updateJobsApplicationStatus
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsApplicationId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsApplicationStatusInput"
+      responses:
+        "200":
+          description: Updated application status and history
+  /jobs/admin/access:
+    get:
+      operationId: checkJobsAdminAccess
+      tags: [jobs]
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Current Clerk user passed the verified-email allowlist
+  /jobs/admin/vacancies:
+    get:
+      operationId: listJobsModerationQueue
+      tags: [jobs]
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Vacancies awaiting moderation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsVacancy"
+  /jobs/admin/vacancies/{vacancyId}/decision:
+    patch:
+      operationId: decideJobsVacancy
+      tags: [jobs]
+      security:
+        - ClerkSession: []
+      parameters:
+        - $ref: "#/components/parameters/JobsVacancyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobsModerationInput"
+      responses:
+        "200":
+          description: Moderation decision recorded
+  /jobs/me/notifications:
+    get:
+      operationId: listJobsNotifications
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Current account notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JobsNotification"
+  /jobs/me/notifications/{notificationId}/read:
+    patch:
+      operationId: markJobsNotificationRead
+      tags: [jobs]
+      security:
+        - SekayiAccountSession: []
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Notification marked as read
 components:
   securitySchemes:
     ClerkSession:
@@ -1204,6 +1680,20 @@ components:
       schema:
         type: string
         format: uuid
+    JobsVacancyId:
+      in: path
+      name: vacancyId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    JobsApplicationId:
+      in: path
+      name: applicationId
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     RiderError:
       description: Rider request rejected or rider service unavailable
@@ -1218,6 +1708,130 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    JobsEmployerInput:
+      type: object
+      required: [employerType, displayName]
+      properties:
+        employerType: { type: string, enum: [company, individual] }
+        displayName: { type: string, minLength: 1, maxLength: 160 }
+        description: { type: ["string", "null"], maxLength: 4000 }
+        contactEmail: { type: ["string", "null"], format: email }
+        contactPhone: { type: ["string", "null"], maxLength: 40 }
+    JobsEmployer:
+      allOf:
+        - $ref: "#/components/schemas/JobsEmployerInput"
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+            publicId: { type: string, format: uuid }
+    JobsVacancyInput:
+      type: object
+      required: [title, description, employmentType, workplaceType]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 160 }
+        description: { type: string, minLength: 20, maxLength: 12000 }
+        location: { type: ["string", "null"], maxLength: 160 }
+        employmentType: { type: string, enum: [full_time, part_time, contract, temporary, internship] }
+        workplaceType: { type: string, enum: [onsite, hybrid, remote] }
+        salaryType: { type: string, enum: [fixed, range, negotiable, not_disclosed], default: not_disclosed }
+        salaryMin: { type: ["number", "null"], minimum: 0 }
+        salaryMax: { type: ["number", "null"], minimum: 0 }
+        submit: { type: boolean, default: false }
+    JobsVacancyLifecycleInput:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [pause, resume, close] }
+    JobsVacancy:
+      allOf:
+        - $ref: "#/components/schemas/JobsVacancyInput"
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+            employer: { type: string }
+            employerType: { type: string, enum: [company, individual] }
+            status: { type: string, enum: [draft, pending_review, published, rejected, paused, closed] }
+            publishedAt: { type: ["string", "null"], format: date-time }
+            submittedAt: { type: ["string", "null"], format: date-time }
+    JobsCandidateInput:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 160 }
+        summary: { type: ["string", "null"], maxLength: 4000 }
+        skills: { type: array, maxItems: 30, items: { type: string, maxLength: 80 } }
+        experience: { type: ["string", "null"], maxLength: 4000 }
+        education: { type: ["string", "null"], maxLength: 4000 }
+        privateEmail: { type: ["string", "null"], format: email }
+        privatePhone: { type: ["string", "null"], maxLength: 40 }
+    JobsCandidate:
+      allOf:
+        - $ref: "#/components/schemas/JobsCandidateInput"
+        - type: object
+          required: [id, visibility]
+          properties:
+            id: { type: string, format: uuid }
+            visibility: { type: string, const: private }
+    JobsApplicationInput:
+      type: object
+      required: [shareContactDetails]
+      properties:
+        coverNote: { type: ["string", "null"], maxLength: 4000 }
+        shareContactDetails: { type: boolean, description: Contact details are shared with this employer only when true. }
+    JobsApplication:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string }
+        coverNote: { type: ["string", "null"] }
+        candidateName: { type: string }
+        summary: { type: ["string", "null"] }
+        skills: { type: array, items: { type: string } }
+        contactShared: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        vacancyId: { type: string, format: uuid }
+        vacancyTitle: { type: string }
+        statusHistory:
+          type: array
+          items:
+            type: object
+            required: [toStatus, createdAt]
+            properties:
+              fromStatus: { type: ["string", "null"] }
+              toStatus: { type: string }
+              note: { type: ["string", "null"] }
+              createdAt: { type: string, format: date-time }
+        contact: { type: ["object", "null"], properties: { email: { type: ["string", "null"] }, phone: { type: ["string", "null"] } } }
+    JobsContactConsentRevoked:
+      type: object
+      required: [id, contactShared]
+      properties:
+        id: { type: string, format: uuid }
+        contactShared: { type: boolean, enum: [false] }
+    JobsApplicationStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [under_review, shortlisted, interview, offered, hired, rejected] }
+        note: { type: ["string", "null"], maxLength: 1000 }
+    JobsModerationInput:
+      type: object
+      required: [decision, reason]
+      properties:
+        decision: { type: string, enum: [published, rejected] }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    JobsNotification:
+      type: object
+      required: [id, kind, message, createdAt]
+      properties:
+        id: { type: integer }
+        kind: { type: string }
+        message: { type: string }
+        readAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
     WorkersDisputeStatus:
       type: string
       enum: [awaiting_provider, awaiting_customer, under_review, resolved, dismissed]
@@ -1453,6 +2067,14 @@ components:
           type: string
           minLength: 10
           maxLength: 2000
+    WorkersDisputeReopenInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 1000
     WorkersProviderInput:
       type: object
       required: [publicName]
@@ -1810,6 +2432,22 @@ components:
         productCount:
           type: integer
       required: [id, name, location, product, productCount]
+    PublicSellerStorefront:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        location:
+          type: string
+        product:
+          type: string
+        whatsapp:
+          type: string
+        productCount:
+          type: integer
+      required: [id, name, location, product, whatsapp, productCount]
     SellerInput:
       type: object
       properties:
@@ -1826,6 +2464,15 @@ components:
           type: string
           minLength: 1
       required: [name, whatsapp, location]
+    SellerCreateResult:
+      type: object
+      properties:
+        seller:
+          $ref: "#/components/schemas/Seller"
+        recoveryCode:
+          type: string
+          description: Single-use recovery code; shown only in this response.
+      required: [seller, recoveryCode]
     SellerUpdate:
       type: object
       properties:
@@ -1868,6 +2515,54 @@ components:
           type: string
           minLength: 1
       required: [name, whatsapp, location]
+    BuyerCreateResult:
+      type: object
+      properties:
+        buyer:
+          $ref: "#/components/schemas/Buyer"
+        recoveryCode:
+          type: string
+          description: Single-use recovery code; shown only in this response.
+      required: [buyer, recoveryCode]
+    OwnerRecoveryInput:
+      type: object
+      properties:
+        recoveryCode:
+          type: string
+          minLength: 16
+          maxLength: 128
+      required: [recoveryCode]
+    RecoveryCodeResult:
+      type: object
+      properties:
+        recoveryCode:
+          type: string
+          description: Single-use recovery code; shown only in this response.
+      required: [recoveryCode]
+    LegacyOwnershipClaimInput:
+      type: object
+      properties:
+        recordType:
+          type: string
+          enum: [buyer, seller]
+        recordId:
+          type: integer
+          minimum: 1
+        identityVerified:
+          type: boolean
+      required: [recordType, recordId, identityVerified]
+    LegacyOwnershipClaimResult:
+      type: object
+      properties:
+        recordType:
+          type: string
+          enum: [buyer, seller]
+        recordId:
+          type: integer
+        recoveryCode:
+          type: string
+          description: One-time code to deliver directly to the verified owner.
+      required: [recordType, recordId, recoveryCode]
     BuyerUpdate:
       type: object
       properties:

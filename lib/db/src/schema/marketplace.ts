@@ -18,17 +18,35 @@ export const sellers = pgTable("sellers", {
   whatsapp: text("whatsapp").notNull(),
   location: text("location").notNull(),
   product: text("product").notNull(),
+  ownerCredentialHash: text("owner_credential_hash"),
+  recoveryCodeHash: text("recovery_code_hash"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => ({
+  ownerCredentialUnique: uniqueIndex("sellers_owner_credential_hash_unique")
+    .on(table.ownerCredentialHash)
+    .where(sql`${table.ownerCredentialHash} IS NOT NULL`),
+  recoveryCodeUnique: uniqueIndex("sellers_recovery_code_hash_unique")
+    .on(table.recoveryCodeHash)
+    .where(sql`${table.recoveryCodeHash} IS NOT NULL`),
+}));
 
 export const buyers = pgTable("buyers", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   whatsapp: text("whatsapp").notNull(),
   location: text("location").notNull(),
+  ownerCredentialHash: text("owner_credential_hash"),
+  recoveryCodeHash: text("recovery_code_hash"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => ({
+  ownerCredentialUnique: uniqueIndex("buyers_owner_credential_hash_unique")
+    .on(table.ownerCredentialHash)
+    .where(sql`${table.ownerCredentialHash} IS NOT NULL`),
+  recoveryCodeUnique: uniqueIndex("buyers_recovery_code_hash_unique")
+    .on(table.recoveryCodeHash)
+    .where(sql`${table.recoveryCodeHash} IS NOT NULL`),
+}));
 
 export const products = pgTable("products", {
   id: serial("id").primaryKey(),

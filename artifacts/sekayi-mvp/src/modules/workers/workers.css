@@ -11,12 +11,10 @@
 
 /* Discovery stays within the Workers department; Market's green tokens stay isolated. */
 .workers-app:not([data-active-tab="provider"]) {
-  --workers-deep: #9b3f0b;
   --workers-gold: #c98a12;
 }
 
 :root[data-theme="dark"] .workers-app:not([data-active-tab="provider"]) {
-  --workers-deep: #ffb47a;
   --workers-gold: #e6b34a;
   --workers-hover-ink: #1c2a1f;
 }
