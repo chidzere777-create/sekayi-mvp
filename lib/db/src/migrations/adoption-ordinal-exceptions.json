@@ -1,0 +1,189 @@
+{
+  "formatVersion": 1,
+  "baselineId": "00000000_sekayi_baseline_v1",
+  "baselineSha256": "b13367bf810eabb764a65ceb027044507c055f09b316409e4e74ca1c22e7cf00",
+  "structuralSha256": "561b50015dee04995b4d4482d5e3d721e0bd381de04715f7bed6d46e8f52771a",
+  "reviewStatus": "pending_review",
+  "exceptions": [
+    {
+      "schema": "public",
+      "table": "orders",
+      "column": "checkout_attempt_id",
+      "expectedOrdinal": 3,
+      "observedOrdinal": 8,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "column": "status",
+      "expectedOrdinal": 4,
+      "observedOrdinal": 3,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "column": "total",
+      "expectedOrdinal": 5,
+      "observedOrdinal": 4,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "column": "delivery_location",
+      "expectedOrdinal": 6,
+      "observedOrdinal": 5,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "column": "created_at",
+      "expectedOrdinal": 7,
+      "observedOrdinal": 6,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "column": "updated_at",
+      "expectedOrdinal": 8,
+      "observedOrdinal": 7,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "products",
+      "column": "images",
+      "expectedOrdinal": 10,
+      "observedOrdinal": 12,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "products",
+      "column": "bulk_import_key",
+      "expectedOrdinal": 11,
+      "observedOrdinal": 13,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "products",
+      "column": "created_at",
+      "expectedOrdinal": 12,
+      "observedOrdinal": 10,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "products",
+      "column": "updated_at",
+      "expectedOrdinal": 13,
+      "observedOrdinal": 11,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "public_phone",
+      "expectedOrdinal": 15,
+      "observedOrdinal": 20,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "public_whatsapp",
+      "expectedOrdinal": 16,
+      "observedOrdinal": 21,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "public_contact_opt_in",
+      "expectedOrdinal": 17,
+      "observedOrdinal": 22,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "public_contact_consented_at",
+      "expectedOrdinal": 18,
+      "observedOrdinal": 23,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "public_contact_pending_review",
+      "expectedOrdinal": 19,
+      "observedOrdinal": 24,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "status",
+      "expectedOrdinal": 20,
+      "observedOrdinal": 15,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "submitted_at",
+      "expectedOrdinal": 21,
+      "observedOrdinal": 16,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "reviewed_at",
+      "expectedOrdinal": 22,
+      "observedOrdinal": 17,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "created_at",
+      "expectedOrdinal": 23,
+      "observedOrdinal": 18,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    },
+    {
+      "schema": "public",
+      "table": "workers_providers",
+      "column": "updated_at",
+      "expectedOrdinal": 24,
+      "observedOrdinal": 19,
+      "reason": "Stage 2 catalog evidence records this column-order difference; structural properties require independent exact comparison.",
+      "reviewStatus": "pending_review"
+    }
+  ]
+}

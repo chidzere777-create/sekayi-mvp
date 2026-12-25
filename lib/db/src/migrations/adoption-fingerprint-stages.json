@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "postgresMajorVersion": 16,
+  "baselineSha256": "b13367bf810eabb764a65ceb027044507c055f09b316409e4e74ca1c22e7cf00",
+  "migrationSha256": {
+    "20261222_add_marketplace_owner_credentials": "64a59c9c318730abde4f82bb70bc228027ce833325694b8ae1242dbb4a109dd1",
+    "20261222_sekayijobs_foundation": "3eacf39e22d1a7ce24db3e3673c5c49710badeecde83f3247ccc5a12d81cbe07"
+  },
+  "fingerprints": {
+    "marketplace": "acf4cbba90adfd12c6c9599fdfed2346be2570a593e24794854dab10d37aa3c5",
+    "jobs": "3ed6f0f78e66335aa3b3d17e6e73cf147a3d027fe0905479456484ccc85dfae1"
+  }
+}

@@ -11,7 +11,9 @@
     "migrations:plan": "node ./src/migrations/plan.mjs",
     "migrations:verify-baseline": "node ./src/migrations/verify-baseline.mjs",
     "migrations:apply": "node ./src/migrations/runner.mjs",
-    "migrations:test-postgres": "node ./tests/postgres-migrations.integration.mjs",
+    "migrations:adopt-existing": "node ./src/migrations/adopt-existing.mjs",
+    "migrations:continue-adoption": "node ./src/migrations/continue-adoption.mjs",
+    "migrations:test-postgres": "node ./tests/postgres-migrations.integration.mjs && node ./tests/postgres-adoption.integration.mjs",
     "push": "drizzle-kit push --config ./drizzle.config.ts",
     "push-force": "drizzle-kit push --force --config ./drizzle.config.ts"
   },

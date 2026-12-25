@@ -16,7 +16,7 @@ export const jobsEmployerProfiles = pgTable("jobs_employer_profiles", {
   contactPhone: text("contact_phone"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [check("jobs_employer_type_check", sql`${t.employerType} IN ('company','individual')`)]);
+}, (t) => [check("jobs_employer_profiles_employer_type_check", sql`${t.employerType} IN ('company','individual')`)]);
 
 export const jobsCandidateProfiles = pgTable("jobs_candidate_profiles", {
   id: serial("id").primaryKey(),
@@ -32,7 +32,7 @@ export const jobsCandidateProfiles = pgTable("jobs_candidate_profiles", {
   visibility: text("visibility").notNull().default("private"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [check("jobs_candidate_visibility_check", sql`${t.visibility} = 'private'`)]);
+}, (t) => [check("jobs_candidate_profiles_visibility_check", sql`${t.visibility} = 'private'`)]);
 
 export const jobsCategories = pgTable("jobs_categories", {
   id: serial("id").primaryKey(),
@@ -63,10 +63,10 @@ export const jobsVacancies = pgTable("jobs_vacancies", {
 }, (t) => [
   index("jobs_vacancies_public_idx").on(t.status, t.publishedAt),
   index("jobs_vacancies_employer_idx").on(t.employerId, t.updatedAt),
-  check("jobs_vacancy_status_check", sql`${t.status} IN ('draft','pending_review','published','rejected','paused','closed')`),
-  check("jobs_vacancy_employment_type_check", sql`${t.employmentType} IN ('full_time','part_time','contract','temporary','internship')`),
-  check("jobs_vacancy_workplace_type_check", sql`${t.workplaceType} IN ('onsite','hybrid','remote')`),
-  check("jobs_vacancy_salary_check", sql`${t.salaryMin} IS NULL OR ${t.salaryMax} IS NULL OR ${t.salaryMin} <= ${t.salaryMax}`),
+  check("jobs_vacancies_status_check", sql`${t.status} IN ('draft','pending_review','published','rejected','paused','closed')`),
+  check("jobs_vacancies_employment_type_check", sql`${t.employmentType} IN ('full_time','part_time','contract','temporary','internship')`),
+  check("jobs_vacancies_workplace_type_check", sql`${t.workplaceType} IN ('onsite','hybrid','remote')`),
+  check("jobs_vacancies_check", sql`${t.salaryMin} IS NULL OR ${t.salaryMax} IS NULL OR ${t.salaryMin} <= ${t.salaryMax}`),
 ]);
 
 export const jobsApplications = pgTable("jobs_applications", {
@@ -81,10 +81,10 @@ export const jobsApplications = pgTable("jobs_applications", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
-  unique("jobs_application_vacancy_candidate_unique").on(t.vacancyId, t.candidateId),
+  unique("jobs_applications_vacancy_id_candidate_id_key").on(t.vacancyId, t.candidateId),
   index("jobs_applications_vacancy_idx").on(t.vacancyId, t.createdAt),
-  check("jobs_application_status_check", sql`${t.status} IN ('submitted','under_review','shortlisted','interview','offered','hired','rejected','withdrawn')`),
-  check("jobs_application_contact_consent_check", sql`(${t.contactShared} = false AND ${t.contactSharedAt} IS NULL) OR (${t.contactShared} = true AND ${t.contactSharedAt} IS NOT NULL)`),
+  check("jobs_applications_status_check", sql`${t.status} IN ('submitted','under_review','shortlisted','interview','offered','hired','rejected','withdrawn')`),
+  check("jobs_applications_check", sql`(${t.contactShared} = false AND ${t.contactSharedAt} IS NULL) OR (${t.contactShared} = true AND ${t.contactSharedAt} IS NOT NULL)`),
 ]);
 
 export const jobsApplicationStatusHistory = pgTable("jobs_application_status_history", {
