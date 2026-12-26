@@ -18,7 +18,7 @@ import ShopCard from './components/market/ShopCard.jsx'
 import StorefrontPage from './components/market/StorefrontPage.jsx'
 import WelcomeSplash, { shouldShowWelcomeSplash } from './components/market/WelcomeSplash.jsx'
 import {
-  Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, HardHat, Home, LayoutGrid, Menu, MapPin, MessageCircle,
+  Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
   Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
   Share2, Sun, Trash2, Trees, User, UtensilsCrossed, X, ZoomIn, ZoomOut, ArrowLeft, Briefcase,
 } from 'lucide-react'
@@ -1224,15 +1224,6 @@ function App() {
   return (
     <div className="app">
       <header className={`header${shopRouteId === null ? ' home-header' : ''}${headerSearchOpen && shopRouteId === null ? ' search-open' : ''}`}>
-        <a
-          className="market-home-link"
-          href={getHomeHref(import.meta.env.BASE_URL)}
-          aria-label="Sekayi homepage"
-          title="Sekayi homepage"
-          data-testid="link-sekayi-home"
-        >
-          <Home size={19} aria-hidden="true" />
-        </a>
         <div className="logo">
           <img className="bear" src={`${import.meta.env.BASE_URL}sekayi-logo.png`} alt="Sekayi" />
           <p className="tagline">Simple • Local • Trusted</p>
@@ -1664,16 +1655,6 @@ function App() {
         </div>
       </footer>
       {showWelcomeSplash && <WelcomeSplash onComplete={() => setShowWelcomeSplash(false)} />}
-
-      <a
-        className="workers-quick-fab"
-        href={getWorkersHref(import.meta.env.BASE_URL)}
-        aria-label="Go to SekayiWorkers"
-        data-testid="link-sekayi-workers-shortcut"
-      >
-        <HardHat size={16} strokeWidth={2.2} aria-hidden="true" />
-        <span>SekayiWorkers</span>
-      </a>
 
       <nav className={`bottom-nav${shopRouteId === null ? ' home-bottom-nav' : ''}`} aria-label="Primary">
         <button type="button" className="nav-item active" onClick={goHome}><Home size={20} /><span>Home</span></button>

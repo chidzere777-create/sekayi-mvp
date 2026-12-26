@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import { ApplyToJobsVacancyBody } from "@workspace/api-zod";
 import { canTransitionJobsApplication, formatEmployerApplication } from "../src/lib/jobsDomain";
@@ -44,6 +44,14 @@ vi.mock("@clerk/express", () => ({
 }));
 
 import jobsRouter from "../src/routes/jobs";
+
+beforeEach(() => {
+  vi.stubEnv("SEKAYI_JOBS_ENABLED", "true");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 function app() {
   const server = express();

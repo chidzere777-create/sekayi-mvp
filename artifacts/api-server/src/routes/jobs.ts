@@ -29,6 +29,7 @@ import {
 import { requireBulkPhotoAdmin } from "../lib/bulkPhotoAdminAuth";
 import { requireSameOriginWorkersRequest, requireSekayiAccount } from "../lib/sekayiAccountAuth";
 import { canTransitionJobsApplication, formatEmployerApplication, nextJobsVacancyStatus } from "../lib/jobsDomain";
+import { areJobsEnabled } from "../lib/jobsFeatureGate";
 
 const router: IRouter = Router();
 const fail = (res: any, error: unknown) => {
@@ -81,7 +82,13 @@ async function attachApplicationHistory<T extends { applicationInternalId: numbe
   }));
 }
 
-router.use((_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  if (!areJobsEnabled()) {
+    return res.status(503).json({ error: "SekayiJobs is currently unavailable." });
+  }
+  next();
+});
 
 router.get("/jobs/vacancies", async (_req, res) => {
   try {

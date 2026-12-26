@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import { expressRequest } from "./support/express-request";
 
@@ -6,6 +6,7 @@ const memory = vi.hoisted(() => ({
   rows: {} as Record<string, any[]>,
   writes: [] as any[],
   sessionChecks: 0,
+  databaseSelects: 0,
 }));
 
 vi.mock("@clerk/express", () => ({ getAuth: () => ({ userId: "test-admin" }) }));
@@ -81,7 +82,10 @@ vi.mock("@workspace/db", () => {
     return builder;
   };
   const db: any = {
-    select: () => query("select"),
+    select: () => {
+      memory.databaseSelects += 1;
+      return query("select");
+    },
     update: (source: any) => query("update", source),
     insert: (source: any) => query("insert", source),
     transaction: (callback: (tx: any) => unknown) => callback(db),
@@ -99,10 +103,13 @@ vi.mock("drizzle-orm", () => ({
 }));
 
 import jobsRouter from "../src/routes/jobs";
+import featuresRouter from "../src/routes/features";
+import { resolveJobsEnabled } from "../src/lib/jobsFeatureGate";
 
 function app() {
   const server = express();
   server.use(express.json());
+  server.use(featuresRouter);
   server.use(jobsRouter);
   return server;
 }
@@ -117,9 +124,15 @@ const application = {
 };
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   memory.rows = {};
   memory.writes = [];
   memory.sessionChecks = 0;
+  memory.databaseSelects = 0;
+});
+
+beforeEach(() => {
+  vi.stubEnv("SEKAYI_JOBS_ENABLED", "true");
 });
 
 const sameOriginHeaders = {
@@ -131,6 +144,54 @@ const sameOriginHeaders = {
 };
 
 describe("Jobs routes without PostgreSQL", () => {
+  it("accepts only the exact string true and fails closed for other configuration", () => {
+    expect(resolveJobsEnabled("true")).toBe(true);
+    expect(resolveJobsEnabled(undefined)).toBe(false);
+    expect(resolveJobsEnabled("")).toBe(false);
+    expect(resolveJobsEnabled("false")).toBe(false);
+    expect(resolveJobsEnabled("TRUE")).toBe(false);
+    expect(resolveJobsEnabled("yes")).toBe(false);
+  });
+
+  it("warns about invalid configuration without printing the value", () => {
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(resolveJobsEnabled("sensitive-invalid-setting")).toBe(false);
+    expect(warning).toHaveBeenCalledWith(
+      "Invalid SEKAYI_JOBS_ENABLED configuration; SekayiJobs remains disabled.",
+    );
+    expect(warning.mock.calls.flat().join(" ")).not.toContain("sensitive-invalid-setting");
+  });
+
+  it("exposes feature availability without database or account-session work", async () => {
+    const enabled = await expressRequest(app(), "GET", "/features");
+    expect(enabled.status).toBe(200);
+    expect(enabled.body).toEqual({ jobsEnabled: true });
+    expect(enabled.headers["cache-control"]).toBe("no-store");
+
+    vi.stubEnv("SEKAYI_JOBS_ENABLED", "false");
+    const disabled = await expressRequest(app(), "GET", "/features");
+    expect(disabled.body).toEqual({ jobsEnabled: false });
+    expect(memory.databaseSelects).toBe(0);
+    expect(memory.sessionChecks).toBe(0);
+  });
+
+  it("rejects disabled Jobs routes before authentication or database handlers", async () => {
+    vi.stubEnv("SEKAYI_JOBS_ENABLED", "false");
+    const response = await expressRequest(app(), "POST", "/jobs/me/vacancies", {});
+    expect(response.status).toBe(503);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body).toEqual({ error: "SekayiJobs is currently unavailable." });
+    expect(memory.sessionChecks).toBe(0);
+    expect(memory.databaseSelects).toBe(0);
+    expect(memory.writes).toHaveLength(0);
+  });
+
+  it("keeps authenticated Jobs routes available when explicitly enabled", async () => {
+    const response = await expressRequest(app(), "GET", "/jobs/me/employer");
+    expect(response.status).toBe(200);
+    expect(memory.sessionChecks).toBe(1);
+  });
+
   it("lets only the application owner revoke contact sharing and records the decision", async () => {
     memory.rows.jobsCandidateProfiles = [candidate];
     memory.rows.jobsApplications = [{ ...application }];

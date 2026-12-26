@@ -94,26 +94,15 @@ describe("SekayiWorkers initial shell", () => {
     expect(accessCheck).toHaveBeenCalledTimes(2);
   });
 
-  it("hides the floating Market link when it overlaps the Admin footer link", async () => {
+  it("keeps Market available in the Workers header without a duplicate floating shortcut", async () => {
     vi.spyOn(workersApi, "checkAdminAccess").mockResolvedValue({
       authorized: true,
     });
     render(<WorkersApp />);
 
-    const fab = screen.getByTestId("link-sekayi-market-shortcut");
-    const adminLink = await screen.findByTestId("link-workers-admin");
-    fab.getBoundingClientRect = () => ({
-      left: 220, right: 310, top: 600, bottom: 640, width: 90, height: 40,
-    });
-    adminLink.getBoundingClientRect = () => ({
-      left: 230, right: 270, top: 610, bottom: 630, width: 40, height: 20,
-    });
-
-    window.dispatchEvent(new Event("scroll"));
-
-    await waitFor(() => {
-      expect(fab.getAttribute("data-occluded")).toBe("true");
-    });
+    const headerLink = screen.getByRole("link", { name: "Return to SekayiMarket" });
+    expect(headerLink.getAttribute("href")).toBe("/market");
+    expect(document.querySelector(".workers-market-fab")).toBeNull();
   });
 
   it("shows the approved About footer and verified Market support contacts", () => {
@@ -823,11 +812,6 @@ describe("SekayiWorkers initial shell", () => {
     });
     expect(headerMarketLink.getAttribute("href")).toBe("/market");
     expect(screen.getByRole("link", { name: "Sekayi homepage" }).getAttribute("href")).toBe("/");
-    const marketShortcut = screen.getByRole("link", {
-      name: "Go to Sekayi Market",
-    });
-    expect(marketShortcut.getAttribute("href")).toBe("/market");
-
     const themeToggle = screen.getByRole("button", {
       name: "Switch to dark mode",
     });

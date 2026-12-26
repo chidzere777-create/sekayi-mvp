@@ -174,11 +174,11 @@ const openHeaderSearch = async (user) => {
 }
 
 describe('catalogue rendered by the real App and API client', () => {
-  it('keeps the Market module metadata and a separate route back to the Sekayi homepage', () => {
+  it('keeps the Market module metadata while shared navigation owns the homepage control', () => {
     render(<App />)
 
     expect(document.title).toBe('SekayiMarket | Shop Local, Support Local')
-    expect(screen.getByRole('link', { name: 'Sekayi homepage' }).getAttribute('href')).toBe('/')
+    expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy()
   })
 
   it('offers SekayiWorkers from the existing marketplace side menu', async () => {
