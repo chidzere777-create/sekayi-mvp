@@ -144,15 +144,6 @@ const sameOriginHeaders = {
 };
 
 describe("Jobs routes without PostgreSQL", () => {
-  it("accepts only the exact string true and fails closed for other configuration", () => {
-    expect(resolveJobsEnabled("true")).toBe(true);
-    expect(resolveJobsEnabled(undefined)).toBe(false);
-    expect(resolveJobsEnabled("")).toBe(false);
-    expect(resolveJobsEnabled("false")).toBe(false);
-    expect(resolveJobsEnabled("TRUE")).toBe(false);
-    expect(resolveJobsEnabled("yes")).toBe(false);
-  });
-
   it("warns about invalid configuration without printing the value", () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(resolveJobsEnabled("sensitive-invalid-setting")).toBe(false);
@@ -160,6 +151,15 @@ describe("Jobs routes without PostgreSQL", () => {
       "Invalid SEKAYI_JOBS_ENABLED configuration; SekayiJobs remains disabled.",
     );
     expect(warning.mock.calls.flat().join(" ")).not.toContain("sensitive-invalid-setting");
+  });
+
+  it("accepts only the exact string true and fails closed for other configuration", () => {
+    expect(resolveJobsEnabled("true")).toBe(true);
+    expect(resolveJobsEnabled(undefined)).toBe(false);
+    expect(resolveJobsEnabled("")).toBe(false);
+    expect(resolveJobsEnabled("false")).toBe(false);
+    expect(resolveJobsEnabled("TRUE")).toBe(false);
+    expect(resolveJobsEnabled("yes")).toBe(false);
   });
 
   it("exposes feature availability without database or account-session work", async () => {
@@ -184,6 +184,23 @@ describe("Jobs routes without PostgreSQL", () => {
     expect(memory.sessionChecks).toBe(0);
     expect(memory.databaseSelects).toBe(0);
     expect(memory.writes).toHaveLength(0);
+
+    const publicRead = await expressRequest(app(), "GET", "/jobs/vacancies");
+    expect(publicRead.status).toBe(503);
+    expect(publicRead.headers["cache-control"]).toBe("no-store");
+    expect(memory.databaseSelects).toBe(0);
+  });
+
+  it("keeps sibling Market and Workers paths outside the Jobs-only gate", async () => {
+    vi.stubEnv("SEKAYI_JOBS_ENABLED", "false");
+    const server = express();
+    server.get("/products", (_req, res) => res.json({ available: true }));
+    server.get("/workers/providers", (_req, res) => res.json({ available: true }));
+    server.use(featuresRouter);
+    server.use(jobsRouter);
+
+    expect((await expressRequest(server, "GET", "/products")).status).toBe(200);
+    expect((await expressRequest(server, "GET", "/workers/providers")).status).toBe(200);
   });
 
   it("keeps authenticated Jobs routes available when explicitly enabled", async () => {

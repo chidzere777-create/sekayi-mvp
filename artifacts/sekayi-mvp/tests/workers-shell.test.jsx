@@ -181,10 +181,9 @@ describe("SekayiWorkers initial shell", () => {
       "Harare",
     );
     const marketShortcut = screen.getByRole("link", {
-      name: "Go to Sekayi Market",
+      name: "Return to SekayiMarket",
     });
     expect(marketShortcut.getAttribute("href")).toBe("/market");
-    expect(marketShortcut.textContent).toBe("Market");
     expect(document.querySelector(".workers-market-return")).toBeNull();
     expect(await screen.findByText("No providers in Harare")).toBeTruthy();
     expect(

@@ -12,6 +12,7 @@ import {
   getClerkProxyHost,
 } from "./middlewares/clerkProxyMiddleware";
 import { logger } from "./lib/logger";
+import { requireJobsEnabled } from "./lib/jobsFeatureGate";
 
 export function createApp(): Express {
   const app: Express = express();
@@ -38,6 +39,7 @@ export function createApp(): Express {
 
   app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
   app.use(cors());
+  app.use("/api/jobs", requireJobsEnabled);
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
   app.use(cookieParser());

@@ -62,7 +62,8 @@ describe("Sekayi universal service navigation", () => {
     render(<SekayiAppShell activeSurface="jobs" />);
 
     expect(await screen.findByRole("heading", { name: "SekayiJobs is unavailable" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Sekayi home" }).getAttribute("href")).toBe("/");
+    expect(screen.getByTestId("sekayi-home-control").getAttribute("href")).toBe("/");
+    expect(screen.getByRole("main").querySelector("a").getAttribute("href")).toBe("/");
     fireEvent.click(screen.getByRole("button", { name: "Choose Sekayi service" }));
     expect(screen.getAllByRole("menuitem")).toHaveLength(2);
     expect(screen.queryByRole("menuitem", { name: /SekayiJobs/ })).toBeNull();

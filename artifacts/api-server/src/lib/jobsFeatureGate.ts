@@ -1,3 +1,5 @@
+import type { RequestHandler } from "express";
+
 let invalidConfigurationWarningShown = false;
 
 export function resolveJobsEnabled(value: string | undefined): boolean {
@@ -14,3 +16,11 @@ export function resolveJobsEnabled(value: string | undefined): boolean {
 export function areJobsEnabled(): boolean {
   return resolveJobsEnabled(process.env.SEKAYI_JOBS_ENABLED);
 }
+
+export const requireJobsEnabled: RequestHandler = (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  if (!areJobsEnabled()) {
+    return res.status(503).json({ error: "SekayiJobs is currently unavailable." });
+  }
+  return next();
+};
