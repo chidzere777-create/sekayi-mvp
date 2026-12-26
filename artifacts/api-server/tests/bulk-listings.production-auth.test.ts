@@ -102,6 +102,7 @@ describe("production bulk-listing authorization and publish routes", () => {
 
   beforeEach(() => {
     vi.stubEnv("SEKAYI_ADMIN_EMAILS", "admin@example.com");
+    vi.stubEnv("SEKAYI_JOBS_ENABLED", "false");
     dbMock.select.mockReset();
     dbMock.insert.mockReset();
     dbMock.update.mockReset();
@@ -132,6 +133,17 @@ describe("production bulk-listing authorization and publish routes", () => {
     expect(publish.status).toBe(401);
     expect(dbMock.select).not.toHaveBeenCalled();
     expect(dbMock.insert).not.toHaveBeenCalled();
+  });
+
+  it("keeps Market bulk-listing authentication active when Jobs is disabled or unset", async () => {
+    for (const setting of ["false", undefined]) {
+      if (setting === undefined) delete process.env.SEKAYI_JOBS_ENABLED;
+      else vi.stubEnv("SEKAYI_JOBS_ENABLED", setting);
+
+      const response = await fetch(`${baseUrl}/bulk-listings/sellers`);
+      expect(response.status).toBe(401);
+    }
+    expect(dbMock.select).not.toHaveBeenCalled();
   });
 
   it("denies signed-in users whose verified email is not allowlisted", async () => {

@@ -29,7 +29,6 @@ import {
 import { requireBulkPhotoAdmin } from "../lib/bulkPhotoAdminAuth";
 import { requireSameOriginWorkersRequest, requireSekayiAccount } from "../lib/sekayiAccountAuth";
 import { canTransitionJobsApplication, formatEmployerApplication, nextJobsVacancyStatus } from "../lib/jobsDomain";
-import { requireJobsEnabled } from "../lib/jobsFeatureGate";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -107,8 +106,6 @@ async function attachApplicationHistory<T extends { applicationInternalId: numbe
     statusHistory: (byApplication.get(applicationInternalId) || []).map(({ fromStatus, toStatus, note, createdAt }) => ({ fromStatus, toStatus, note, createdAt })),
   }));
 }
-
-router.use(requireJobsEnabled);
 
 router.get("/jobs/vacancies", async (_req, res) => {
   try {

@@ -111,7 +111,7 @@ vi.mock("drizzle-orm", () => ({
 
 import jobsRouter from "../src/routes/jobs";
 import featuresRouter from "../src/routes/features";
-import { resolveJobsEnabled } from "../src/lib/jobsFeatureGate";
+import { requireJobsEnabled, resolveJobsEnabled } from "../src/lib/jobsFeatureGate";
 import { logger } from "../src/lib/logger";
 
 function app() {
@@ -121,6 +121,7 @@ function app() {
     next();
   });
   server.use(express.json());
+  server.use("/jobs", requireJobsEnabled);
   server.use(featuresRouter);
   server.use(jobsRouter);
   return server;
@@ -264,11 +265,19 @@ describe("Jobs routes without PostgreSQL", () => {
     const server = express();
     server.get("/products", (_req, res) => res.json({ available: true }));
     server.get("/workers/providers", (_req, res) => res.json({ available: true }));
+    server.use("/jobs", requireJobsEnabled);
     server.use(featuresRouter);
     server.use(jobsRouter);
 
     expect((await expressRequest(server, "GET", "/products")).status).toBe(200);
     expect((await expressRequest(server, "GET", "/workers/providers")).status).toBe(200);
+  });
+
+  it("lets enabled public vacancy discovery pass the application-level feature gate", async () => {
+    const response = await expressRequest(app(), "GET", "/jobs/vacancies");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+    expect(memory.databaseSelects).toBe(1);
   });
 
   it("keeps authenticated Jobs routes available when explicitly enabled", async () => {
