@@ -46,3 +46,6 @@ channel = "stable-25_05"
 
 [userenv.shared]
 SEKAYI_ADMIN_EMAILS = "chidzere777@gmail.com"
+
+[userenv.development]
+SEKAYI_JOBS_ENABLED = "true"
