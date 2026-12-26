@@ -126,6 +126,7 @@ jobs:
           MARKETPLACE_TEST_DATABASE_URL: postgresql://sekayi_test@127.0.0.1:55432/sekayi_test
           MARKETPLACE_TEST_DATABASE_KIND: disposable-development
           MARKETPLACE_POSTGRES_TESTS: "1"
+          SEKAYI_JOBS_ENABLED: "true"
 
       - name: Run database-free marketplace and safety-guard tests
         run: pnpm run test:marketplace
