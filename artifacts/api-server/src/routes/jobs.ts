@@ -30,8 +30,26 @@ import { requireBulkPhotoAdmin } from "../lib/bulkPhotoAdminAuth";
 import { requireSameOriginWorkersRequest, requireSekayiAccount } from "../lib/sekayiAccountAuth";
 import { canTransitionJobsApplication, formatEmployerApplication, nextJobsVacancyStatus } from "../lib/jobsDomain";
 import { requireJobsEnabled } from "../lib/jobsFeatureGate";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
+const safeErrorTypes = new Set([
+  "Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError",
+  "DatabaseError", "PostgresError",
+]);
+const safeRequestId = (value: unknown) => {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
+  if (
+    typeof value === "string" &&
+    (/^\d{1,10}$/.test(value) || /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value))
+  ) return value;
+  return undefined;
+};
+const safeErrorType = (error: unknown) => {
+  if (!(error instanceof Error)) return error === null ? "null" : typeof error;
+  const name = error.constructor?.name;
+  return name && safeErrorTypes.has(name) ? name : "OtherError";
+};
 const fail = (res: any, error: unknown) => {
   if (error instanceof z.ZodError || (error as { name?: string } | null)?.name === "ZodError") {
     return res.status(400).json({ error: "Check the submitted fields." });
@@ -42,6 +60,14 @@ const fail = (res: any, error: unknown) => {
   const code = pgError?.code || pgError?.cause?.code;
   if (code === "23505") return res.status(409).json({ error: "This application or profile already exists." });
   if (code === "23503" || code === "23514") return res.status(400).json({ error: "The submitted reference or value is not allowed." });
+  const requestId = safeRequestId(res.req?.id);
+  const sqlState = typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
+  logger.error({
+    ...(requestId === undefined ? {} : { requestId }),
+    route: "jobs.fail",
+    errorType: safeErrorType(error),
+    ...(sqlState ? { sqlState } : {}),
+  }, "Jobs handler failed");
   return res.status(503).json({ error: "SekayiJobs is temporarily unavailable." });
 };
 const owner = (req: any) => req.sekayiAccount?.id as number;

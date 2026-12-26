@@ -7,6 +7,7 @@ const memory = vi.hoisted(() => ({
   writes: [] as any[],
   sessionChecks: 0,
   databaseSelects: 0,
+  selectError: null as unknown,
 }));
 
 vi.mock("@clerk/express", () => ({ getAuth: () => ({ userId: "test-admin" }) }));
@@ -24,6 +25,7 @@ vi.mock("../src/lib/sekayiAccountAuth", async (importOriginal) => {
 vi.mock("../src/lib/bulkPhotoAdminAuth", () => ({
   requireBulkPhotoAdmin: (_req: any, _res: any, next: any) => next(),
 }));
+vi.mock("../src/lib/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("@workspace/db", () => {
   const table = (name: string) => new Proxy({ tableName: name }, {
     get(target, property: string) {
@@ -49,8 +51,13 @@ vi.mock("@workspace/db", () => {
     let changes: any;
     const builder: any = {
       from(tableValue: any) { source = tableValue; return builder; },
+      innerJoin() { return builder; },
       where(value: any) { condition = value; return builder; },
-      limit: async (count: number) => (memory.rows[source.tableName] || []).filter((row) => matches(condition, row)).slice(0, count),
+      orderBy() { return builder; },
+      limit: async (count: number) => {
+        if (memory.selectError) throw memory.selectError;
+        return (memory.rows[source.tableName] || []).filter((row) => matches(condition, row)).slice(0, count);
+      },
       set(value: any) { changes = value; return builder; },
       values(value: any) {
         changes = value;
@@ -105,9 +112,14 @@ vi.mock("drizzle-orm", () => ({
 import jobsRouter from "../src/routes/jobs";
 import featuresRouter from "../src/routes/features";
 import { resolveJobsEnabled } from "../src/lib/jobsFeatureGate";
+import { logger } from "../src/lib/logger";
 
 function app() {
   const server = express();
+  server.use((req: any, _res, next) => {
+    req.id = 17;
+    next();
+  });
   server.use(express.json());
   server.use(featuresRouter);
   server.use(jobsRouter);
@@ -129,6 +141,8 @@ afterEach(() => {
   memory.writes = [];
   memory.sessionChecks = 0;
   memory.databaseSelects = 0;
+  memory.selectError = null;
+  vi.mocked(logger.error).mockClear();
 });
 
 beforeEach(() => {
@@ -189,6 +203,60 @@ describe("Jobs routes without PostgreSQL", () => {
     expect(publicRead.status).toBe(503);
     expect(publicRead.headers["cache-control"]).toBe("no-store");
     expect(memory.databaseSelects).toBe(0);
+  });
+
+  it("logs only sanitized metadata for a Jobs handler failure and keeps the generic response", async () => {
+    const privateMessage = "do-not-log-sensitive-database-message";
+    const privateDetail = "do-not-log-private-detail";
+    memory.selectError = Object.assign(new Error(privateMessage), {
+      code: "42P01",
+      detail: privateDetail,
+      query: "SELECT private candidate data",
+    });
+
+    const response = await expressRequest(app(), "GET", "/jobs/vacancies");
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "SekayiJobs is temporarily unavailable." });
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith({
+      requestId: 17,
+      route: "jobs.fail",
+      errorType: "Error",
+      sqlState: "42P01",
+    }, "Jobs handler failed");
+    const logged = JSON.stringify(vi.mocked(logger.error).mock.calls);
+    expect(logged).not.toContain(privateMessage);
+    expect(logged).not.toContain(privateDetail);
+    expect(logged).not.toContain("SELECT private candidate data");
+    expect(response.bytes.toString()).not.toContain(privateMessage);
+    expect(response.bytes.toString()).not.toContain(privateDetail);
+  });
+
+  it("omits an invalid SQLSTATE and untrusted request ID from sanitized logs", async () => {
+    memory.selectError = Object.assign(new Error("private"), {
+      code: "secret-token-not-sqlstate",
+    });
+    const server = express();
+    server.use((req: any, _res, next) => {
+      req.id = "secret-token-not-a-request-id";
+      next();
+    });
+    server.use(express.json());
+    server.use(featuresRouter);
+    server.use(jobsRouter);
+
+    const response = await expressRequest(server, "GET", "/jobs/vacancies");
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "SekayiJobs is temporarily unavailable." });
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith({
+      route: "jobs.fail",
+      errorType: "Error",
+    }, "Jobs handler failed");
+    const logged = JSON.stringify(vi.mocked(logger.error).mock.calls);
+    expect(logged).not.toContain("secret-token-not");
+    expect(logged).not.toContain("private");
+    expect(response.bytes.toString()).not.toContain("private");
   });
 
   it("keeps sibling Market and Workers paths outside the Jobs-only gate", async () => {
