@@ -194,7 +194,7 @@ describe("SekayiWorkers initial shell", () => {
     const marketShortcut = screen.getByRole("link", {
       name: "Go to Sekayi Market",
     });
-    expect(marketShortcut.getAttribute("href")).toBe("/");
+    expect(marketShortcut.getAttribute("href")).toBe("/market");
     expect(marketShortcut.textContent).toBe("Market");
     expect(document.querySelector(".workers-market-return")).toBeNull();
     expect(await screen.findByText("No providers in Harare")).toBeTruthy();
@@ -821,11 +821,12 @@ describe("SekayiWorkers initial shell", () => {
     const headerMarketLink = screen.getByRole("link", {
       name: "Return to SekayiMarket",
     });
-    expect(headerMarketLink.getAttribute("href")).toBe("/");
+    expect(headerMarketLink.getAttribute("href")).toBe("/market");
+    expect(screen.getByRole("link", { name: "Sekayi homepage" }).getAttribute("href")).toBe("/");
     const marketShortcut = screen.getByRole("link", {
       name: "Go to Sekayi Market",
     });
-    expect(marketShortcut.getAttribute("href")).toBe("/");
+    expect(marketShortcut.getAttribute("href")).toBe("/market");
 
     const themeToggle = screen.getByRole("button", {
       name: "Switch to dark mode",

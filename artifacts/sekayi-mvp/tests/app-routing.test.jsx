@@ -1,19 +1,26 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { getMarketHref, getWorkersHref, resolveSekayiSurface } from '../src/appRouting.js'
+import { getHomeHref, getJobsHref, getMarketHref, getWorkersHref, resolveSekayiSurface } from '../src/appRouting.js'
 
 describe('Sekayi application route selection', () => {
-  it('keeps the Market as the default route', () => {
-    expect(resolveSekayiSurface('/')).toBe('market')
-    expect(resolveSekayiSurface(new URL('/?product=42', 'https://sekayi.test').pathname)).toBe('market')
-    expect(resolveSekayiSurface(new URL('/?shop=18', 'https://sekayi.test').pathname)).toBe('market')
+  it('selects the public homepage by default and preserves legacy Market detail links', () => {
+    expect(resolveSekayiSurface('/')).toBe('home')
+    expect(resolveSekayiSurface('/', '', '?product=42')).toBe('market')
+    expect(resolveSekayiSurface('/', '', '?shop=18')).toBe('market')
+    expect(resolveSekayiSurface('/market')).toBe('market')
   })
 
   it('selects Workers only for its root route with or without a trailing slash', () => {
     expect(resolveSekayiSurface('/workers')).toBe('workers')
     expect(resolveSekayiSurface('/workers/')).toBe('workers')
-    expect(resolveSekayiSurface('/workers/requests')).toBe('market')
+    expect(resolveSekayiSurface('/workers/requests')).toBe('not-found')
+  })
+
+  it('reserves the future standalone Jobs route and does not send unknown routes to Market', () => {
+    expect(resolveSekayiSurface('/jobs')).toBe('jobs-reserved')
+    expect(resolveSekayiSurface('/jobs/')).toBe('jobs-reserved')
+    expect(resolveSekayiSurface('/anything-else')).toBe('not-found')
   })
 
   it('preserves administrator and authentication route precedence', () => {
@@ -27,8 +34,12 @@ describe('Sekayi application route selection', () => {
     expect(resolveSekayiSurface('/sekayi/workers', '/sekayi/')).toBe('workers')
     expect(resolveSekayiSurface('/sekayi/workers/', '/sekayi/')).toBe('workers')
     expect(resolveSekayiSurface('/sekayi/admin/', '/sekayi/')).toBe('admin-auth')
+    expect(resolveSekayiSurface('/sekayi/', '/sekayi/')).toBe('home')
+    expect(resolveSekayiSurface('/sekayi/', '/sekayi/', '?product=42')).toBe('market')
+    expect(getHomeHref('/sekayi/')).toBe('/sekayi/')
     expect(getWorkersHref('/sekayi/')).toBe('/sekayi/workers')
-    expect(getMarketHref('/sekayi/')).toBe('/sekayi/')
+    expect(getMarketHref('/sekayi/')).toBe('/sekayi/market')
+    expect(getJobsHref('/sekayi/')).toBe('/sekayi/jobs')
   })
 
   it('wires the Market floating SekayiWorkers shortcut to the existing Workers route while preserving dropdown access', () => {
@@ -68,5 +79,15 @@ describe('Sekayi application route selection', () => {
     expect(workersCss).toMatch(/@media \(min-width: 701px\)[\s\S]*?\.workers-market-fab/)
     expect(workersCss).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.workers-market-fab \{[\s\S]*?animation: none;/)
     expect(workersSource).toContain('data-testid="link-sekayi-market-shortcut"')
+  })
+
+  it('adds a separate homepage link while preserving the Market return shortcut', () => {
+    const appSource = fs.readFileSync(path.resolve(__dirname, '../src/App.jsx'), 'utf8')
+    const workersSource = fs.readFileSync(path.resolve(__dirname, '../src/modules/workers/WorkersHome.jsx'), 'utf8')
+
+    expect(appSource).toContain('href={getHomeHref(import.meta.env.BASE_URL)}')
+    expect(appSource).toContain('getMarketHref(import.meta.env.BASE_URL)')
+    expect(workersSource).toContain('href={getHomeHref(import.meta.env.BASE_URL)}')
+    expect(workersSource).toContain('href={marketHref}')
   })
 })

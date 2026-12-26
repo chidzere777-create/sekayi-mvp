@@ -23,7 +23,7 @@ import {
   RotateCcw,
   ShoppingBag,
 } from "lucide-react";
-import { getMarketHref } from "../../appRouting.js";
+import { getHomeHref, getMarketHref } from "../../appRouting.js";
 import { SERVICE_CATEGORIES } from "./serviceCategories.js";
 import { PROVIDERS } from "./providerData.js";
 import { workersApi } from "./workersApi.js";
@@ -452,8 +452,8 @@ export default function WorkersHome({ theme, onThemeChange }) {
       <header className="workers-header">
         <a
           className="workers-brand"
-          href={marketHref}
-          aria-label="SekayiMarket home"
+          href={getHomeHref(import.meta.env.BASE_URL)}
+          aria-label="Sekayi homepage"
         >
           <img
             className="workers-bear"

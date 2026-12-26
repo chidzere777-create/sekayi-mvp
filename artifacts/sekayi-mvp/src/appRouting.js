@@ -1,25 +1,44 @@
 const normalizedBasePath = (basePath = '') => String(basePath).replace(/\/+$/, '')
+const normalizedPathname = (pathname = '') => {
+  const path = String(pathname).replace(/\/+$/, '')
+  return path || '/'
+}
 
 export const getWorkersHref = (basePath = '') => `${normalizedBasePath(basePath)}/workers`
 
-export const getMarketHref = (basePath = '') => `${normalizedBasePath(basePath)}/`
+export const getMarketHref = (basePath = '') => `${normalizedBasePath(basePath)}/market`
 
-export function resolveSekayiSurface(pathname, basePath = '') {
+export const getJobsHref = (basePath = '') => `${normalizedBasePath(basePath)}/jobs`
+
+export const getHomeHref = (basePath = '') => `${normalizedBasePath(basePath)}/`
+
+export function resolveSekayiSurface(pathname, basePath = '', search = '') {
   const base = normalizedBasePath(basePath)
-  const adminAuthPrefixes = [
-    `${base}/admin/`,
-    `${base}/sign-in`,
-    `${base}/sign-up`,
-  ]
+  const path = normalizedPathname(pathname)
+  const homePath = `${base}/` || '/'
+  const adminAuthPrefixes = [`${base}/admin`, `${base}/sign-in`, `${base}/sign-up`]
 
-  if (adminAuthPrefixes.some((prefix) => pathname.startsWith(prefix))) {
+  if (adminAuthPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
     return 'admin-auth'
   }
 
-  const workersPath = getWorkersHref(base)
-  if (pathname === workersPath || pathname === `${workersPath}/`) {
+  if (path === homePath.replace(/\/+$/, '') || path === homePath) {
+    const searchParams = new URLSearchParams(String(search).replace(/^\?/, ''))
+    if (searchParams.has('product') || searchParams.has('shop')) return 'market'
+    return 'home'
+  }
+
+  if (path === getMarketHref(base)) {
+    return 'market'
+  }
+
+  if (path === getWorkersHref(base)) {
     return 'workers'
   }
 
-  return 'market'
+  if (path === getJobsHref(base)) {
+    return 'jobs-reserved'
+  }
+
+  return 'not-found'
 }

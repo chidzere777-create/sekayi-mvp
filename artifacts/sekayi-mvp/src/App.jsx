@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './App.css'
-import { getWorkersHref } from './appRouting.js'
+import { getHomeHref, getMarketHref, getWorkersHref } from './appRouting.js'
 import { cartItemsFromResponse, marketplaceApi, productImageSrc } from './api.js'
 import {
   clearCheckoutAttempt,
@@ -42,11 +42,23 @@ export const CATEGORIES = [
 const EMPTY_PRODUCT = { name: '', price: '', category: '', description: '', location: '', image: '', images: [] }
 const EMPTY_RIDER = { name: '', whatsapp: '', location: '', vehicle: '' }
 const EMPTY_PERSON = { name: '', whatsapp: '', location: '' }
+const MARKET_METADATA = {
+  title: 'SekayiMarket | Shop Local, Support Local',
+  canonical: 'https://sekayi.co.zw/market',
+  metas: {
+    'og:title': 'SekayiMarket | Shop Local, Support Local',
+    'og:description': "Discover products from Zimbabwean sellers on SekayiMarket.",
+    'og:url': 'https://sekayi.co.zw/market',
+    'og:image': 'https://sekayi.co.zw/sekayi-logo.png',
+    'og:image:alt': 'SekayiMarket',
+    'twitter:title': 'SekayiMarket | Shop Local, Support Local',
+    'twitter:description': "Discover products from Zimbabwean sellers on SekayiMarket.",
+    'twitter:image': 'https://sekayi.co.zw/sekayi-logo.png',
+  },
+}
 
 const productShareUrl = (productId) => {
-  const url = new URL(window.location.href)
-  url.search = ''
-  url.hash = ''
+  const url = new URL(getMarketHref(import.meta.env.BASE_URL), window.location.origin)
   url.searchParams.set('product', String(productId))
   return url.toString()
 }
@@ -59,9 +71,7 @@ const productIdFromLocation = () => {
 }
 
 const sellerShopUrl = (sellerId) => {
-  const url = new URL(window.location.href)
-  url.search = ''
-  url.hash = ''
+  const url = new URL(getMarketHref(import.meta.env.BASE_URL), window.location.origin)
   url.searchParams.set('shop', String(sellerId))
   return url.toString()
 }
@@ -634,14 +644,13 @@ function App() {
       }
     }
 
-    const defaults = originalMetadataRef.current
     const isShopPage = !selectedProduct && Boolean(shopRouteId && shop)
     if (!selectedProduct && !isShopPage) {
-      document.title = defaults.title
-      if (canonical && defaults.canonical) canonical.setAttribute('href', defaults.canonical)
-      for (const [key, value] of Object.entries(defaults.metas)) {
+      document.title = MARKET_METADATA.title
+      if (canonical) canonical.setAttribute('href', MARKET_METADATA.canonical)
+      for (const [key, value] of Object.entries(MARKET_METADATA.metas)) {
         const meta = document.querySelector(`meta[property="${key}"], meta[name="${key}"]`)
-        if (meta && value) meta.setAttribute('content', value)
+        if (meta) meta.setAttribute('content', value)
       }
       return
     }
@@ -1123,14 +1132,14 @@ function App() {
     setAllCategoriesOpen(next)
   }
   const goHome = () => {
-    if (shopRouteId !== null) {
-      const url = new URL(window.location.href)
-      url.searchParams.delete('shop')
-      url.searchParams.delete('product')
-      window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`)
-      setShopRouteId(null)
-      setShopPage(0)
-    }
+    const marketUrl = new URL(getMarketHref(import.meta.env.BASE_URL), window.location.origin)
+    window.history.pushState({}, '', marketUrl.pathname)
+    setShopRouteId(null)
+    setShopPage(0)
+    setSelectedProduct(null)
+    setDetailLoading(false)
+    setDetailError('')
+    setShareTarget(null)
     clearBrowse()
   }
 
@@ -1204,6 +1213,7 @@ function App() {
 
   const menuItems = [
     [Home, 'Marketplace', () => goHome()],
+    [Home, 'Sekayi homepage', () => window.location.assign(getHomeHref(import.meta.env.BASE_URL))],
     [User, 'My Account', () => setShowAccount(true)],
     [ShoppingCart, 'My Cart', () => setShowCart(true)],
     [Bike, 'Rider', () => setShowRiderForm(true)],
@@ -1214,6 +1224,15 @@ function App() {
   return (
     <div className="app">
       <header className={`header${shopRouteId === null ? ' home-header' : ''}${headerSearchOpen && shopRouteId === null ? ' search-open' : ''}`}>
+        <a
+          className="market-home-link"
+          href={getHomeHref(import.meta.env.BASE_URL)}
+          aria-label="Sekayi homepage"
+          title="Sekayi homepage"
+          data-testid="link-sekayi-home"
+        >
+          <Home size={19} aria-hidden="true" />
+        </a>
         <div className="logo">
           <img className="bear" src={`${import.meta.env.BASE_URL}sekayi-logo.png`} alt="Sekayi" />
           <p className="tagline">Simple • Local • Trusted</p>

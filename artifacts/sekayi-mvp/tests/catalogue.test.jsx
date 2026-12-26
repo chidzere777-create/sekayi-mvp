@@ -174,6 +174,13 @@ const openHeaderSearch = async (user) => {
 }
 
 describe('catalogue rendered by the real App and API client', () => {
+  it('keeps the Market module metadata and a separate route back to the Sekayi homepage', () => {
+    render(<App />)
+
+    expect(document.title).toBe('SekayiMarket | Shop Local, Support Local')
+    expect(screen.getByRole('link', { name: 'Sekayi homepage' }).getAttribute('href')).toBe('/')
+  })
+
   it('offers SekayiWorkers from the existing marketplace side menu', async () => {
     const user = userEvent.setup()
     render(<App />)
@@ -639,7 +646,7 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(whatsappText).toContain('Harare')
     expect(whatsappText).toContain('?shop=2')
     await user.click(within(dialog).getByRole('button', { name: 'Copy link' }))
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?shop=2`)
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/market?shop=2`)
     expect(within(dialog).getByText('Shop link copied.')).toBeTruthy()
   })
 
@@ -711,7 +718,7 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(whatsappText).toContain(`?product=${product.id}`)
 
     await user.click(within(shareDialog).getByRole('button', { name: 'Copy link' }))
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?product=${product.id}`)
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/market?product=${product.id}`)
     expect(within(shareDialog).getByText('Product link copied.')).toBeTruthy()
   })
 
@@ -736,7 +743,7 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(share.mock.calls[0][0]).toMatchObject({
       title: `${product.name} | Sekayi`,
       text: `${product.name} — $25.00 on Sekayi`,
-      url: `${window.location.origin}/?product=${product.id}`,
+      url: `${window.location.origin}/market?product=${product.id}`,
     })
     expect(share.mock.calls[0][0].files[0].type).toBe('image/png')
   })
@@ -752,7 +759,7 @@ describe('catalogue rendered by the real App and API client', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Share Product' }))
     const shareDialog = await screen.findByRole('dialog', { name: 'Share product' })
     expect(within(shareDialog).getByLabelText('Product link').value)
-      .toBe(`${window.location.origin}/?product=${productId}`)
+      .toBe(`${window.location.origin}/market?product=${productId}`)
   })
   it('uses one random product request for featured and popular sections, not the entire inventory', async () => {
     render(<App />)
