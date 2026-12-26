@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   BriefcaseBusiness,
-  Building2,
   CircleHelp,
   ClipboardList,
   Compass,
@@ -50,7 +49,6 @@ export default function WorkersDrawer({
 
   const destinations = [
     { label: "Discover Services", icon: Compass, tab: "discover", section: "discover" },
-    { label: "Sekayi Jobs", icon: Building2, tab: "jobs", section: "jobs" },
     { label: "Provider Studio", icon: BriefcaseBusiness, tab: "provider", section: "provider" },
     ...(account && transactionsEnabled
       ? [

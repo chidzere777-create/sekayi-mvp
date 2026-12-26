@@ -839,15 +839,12 @@ describe("SekayiWorkers initial shell", () => {
     });
   });
 
-  it("lets visitors navigate between Discover, Sekayi Jobs, Account, and Provider Studio", async () => {
+  it("lets visitors navigate between Discover, Account, and Provider Studio without a Jobs tab", async () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
 
-    await user.click(screen.getByTestId("tab-workers-jobs"));
-    expect(
-      screen.getByRole("heading", { name: /A better route/ }),
-    ).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Jobs areas" })).toBeTruthy();
+    expect(screen.queryByTestId("tab-workers-jobs")).toBeNull();
+    expect(screen.queryByTestId("section-sekayi-jobs")).toBeNull();
 
     await user.click(screen.getByTestId("tab-workers-customer"));
     expect(screen.getByRole("heading", { name: "Sekayi Account" })).toBeTruthy();
@@ -866,12 +863,22 @@ describe("SekayiWorkers initial shell", () => {
     ).toBeTruthy();
   });
 
+  it("opens the shared Sekayi account directly from the Jobs account link", () => {
+    window.history.replaceState({}, "", "/workers?section=account");
+    render(<WorkersApp />);
+
+    expect(screen.getByRole("heading", { name: "Sekayi Account" })).toBeTruthy();
+    expect(screen.getByTestId("bottom-nav-account").getAttribute("aria-current")).toBe("page");
+    cleanup();
+    window.history.replaceState({}, "", "/workers");
+  });
+
   it("offers the existing individual and business provider registration flow from the discovery hero", async () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
 
     expect(screen.getByTestId("button-find-workers")).toBeTruthy();
-    expect(screen.getByTestId("tab-workers-jobs")).toBeTruthy();
+    expect(screen.queryByTestId("tab-workers-jobs")).toBeNull();
     expect(
       screen.getByText(
         "Skilled professionals and businesses can join SekayiWorkers and list their services.",
@@ -904,17 +911,13 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByTestId("bottom-nav-workers").getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("heading", { name: "Service providers" })).toBeTruthy();
 
-    await user.click(screen.getByTestId("bottom-nav-jobs"));
-    expect(screen.getByRole("navigation", { name: "Jobs areas" })).toBeTruthy();
-    expect(screen.getByTestId("bottom-nav-jobs").getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByTestId("bottom-nav-jobs")).toBeNull();
 
     await user.click(screen.getByTestId("bottom-nav-account"));
     expect(screen.getByRole("heading", { name: "Sekayi Account" })).toBeTruthy();
     expect(screen.getByTestId("bottom-nav-account").getAttribute("aria-current")).toBe("page");
     expect(screen.queryByTestId("bottom-nav-messages")).toBeNull();
 
-    await user.click(screen.getByTestId("tab-workers-jobs"));
-    expect(screen.getByTestId("bottom-nav-jobs").getAttribute("aria-current")).toBe("page");
     await user.click(screen.getByTestId("tab-workers-provider"));
     expect(
       screen.queryByRole("navigation", {
@@ -1715,7 +1718,6 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.queryByRole("button", { name: /Accept quote/i })).toBeNull();
   });
 });
-
 describe("Workers dispute screens", () => {
   it("submits a customer dispute for an eligible booking", async () => {
     const user = userEvent.setup();
@@ -1813,15 +1815,5 @@ describe("Workers dispute screens", () => {
       body: "I will return and inspect the repair.",
     }));
     expect(await screen.findByText("Your response was added to the dispute.")).toBeTruthy();
-  });
-});
-
-describe("Sekayi Jobs screens", () => {
-  it("renders the live Jobs module inside Workers", async () => {
-    const user = userEvent.setup();
-    render(<WorkersApp />);
-    await user.click(screen.getByTestId("tab-workers-jobs"));
-    expect(screen.getByRole("heading", { name: /A better route/ })).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Jobs areas" })).toBeTruthy();
   });
 });

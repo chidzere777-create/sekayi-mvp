@@ -184,8 +184,8 @@ function VacancyForm({ initial, busy, onCancel, onSave }) {
   </form>;
 }
 
-/** @param {{ locations?: Array<{ slug: string; name: string; locationType: string }>; onBrowseServices?: () => void; onOpenAccount?: () => void; account?: unknown }} props */
-export default function SekayiJobs({ locations = [], onBrowseServices, onOpenAccount, account = null }) {
+/** @param {{ locations?: Array<{ slug: string; name: string; locationType: string }>; workersHref?: string; accountHref?: string; account?: unknown }} props */
+export default function SekayiJobs({ locations = [], workersHref, accountHref, account = null }) {
   const queryClient = useQueryClient();
   /** @type {[JobsSection, (value: JobsSection) => void]} */
   const [section, setSection] = useState("vacancies");
@@ -343,7 +343,7 @@ export default function SekayiJobs({ locations = [], onBrowseServices, onOpenAcc
   /** @type {JobsVacancy[]} */
   const myVacancies = Array.isArray(vacancyQuery.data) ? vacancyQuery.data : [];
 
-  return <section className="workers-section workers-jobs-module sekayi-jobs" aria-labelledby="workers-jobs-title" data-testid="section-sekayi-jobs">
+  return <section className="sekayi-jobs" aria-labelledby="workers-jobs-title" data-testid="section-sekayi-jobs">
     <header className="jobs-hero">
       <div className="jobs-hero-copy">
         <span className="jobs-eyebrow"><span className="jobs-live-dot" /> SEKAYI / EMPLOYMENT</span>
@@ -375,7 +375,7 @@ export default function SekayiJobs({ locations = [], onBrowseServices, onOpenAcc
         : <div className="jobs-vacancy-list">{visibleVacancies.map((job) => <button type="button" className="jobs-vacancy-row" key={job.id} onClick={() => setSelectedId(String(job.id))}>
           <span className="jobs-vacancy-monogram">{(job.employer || "S").slice(0,1).toUpperCase()}</span><span className="jobs-vacancy-main"><small>{job.employer || "Employer"} <i>·</i> {pretty(job.employmentType)}</small><strong>{job.title}</strong><span className="jobs-vacancy-meta">{job.location && <span><MapPin size={14} />{job.location}</span>}{salary(job) && <span>{salary(job)}</span>}</span></span><ChevronRight size={18} className="jobs-row-arrow" />
         </button>)}</div>}
-      {onBrowseServices && <button type="button" className="jobs-text-link" onClick={onBrowseServices}>Looking for a service provider instead? Browse SekayiWorkers</button>}
+      {workersHref && <a className="jobs-text-link" href={workersHref}>Looking for a service provider instead? Browse SekayiWorkers</a>}
     </div>}
 
     {section === "vacancies" && chosen && <div className="jobs-content">
@@ -383,7 +383,7 @@ export default function SekayiJobs({ locations = [], onBrowseServices, onOpenAcc
       {selectedQuery.isLoading ? <div className="jobs-skeleton" /> : selectedQuery.isError ? <State title="Vacancy details unavailable" error action="Back to vacancies" onAction={() => setSelectedId("")}>{errorMessage(selectedQuery.error)}</State> : <div className="jobs-detail-layout">
         <article className="jobs-detail"><span className="jobs-kicker">VACANCY / {pretty(chosen.employmentType)}</span><h2>{chosen.title}</h2><p className="jobs-employer-line">{chosen.employer}</p><div className="jobs-detail-facts">{chosen.location && <span><MapPin size={15} />{chosen.location}</span>}<span>{pretty(chosen.workplaceType)}</span>{salary(chosen) && <span>{salary(chosen)}</span>}</div><div className="jobs-description"><h3>About the role</h3><p>{chosen.description}</p></div><p className="jobs-review-note"><ShieldCheck size={16} /> This vacancy has been reviewed by Sekayi Jobs.</p></article>
         <aside className="jobs-apply-panel"><div className="jobs-apply-icon"><ClipboardList size={19} /></div><span className="jobs-kicker">YOUR NEXT STEP</span><h3>Apply for this role</h3>
-          {!account ? <><p>Sign in to your Sekayi account to apply and keep track of your application.</p><button type="button" className="jobs-button primary" onClick={onOpenAccount}>Open Sekayi account</button><small>Account sign-in is managed by the existing Sekayi session.</small></>
+          {!account ? <><p>Sign in to your Sekayi account to apply and keep track of your application.</p>{accountHref && <a className="jobs-button primary jobs-button-link" href={accountHref}>Open Sekayi account</a>}<small>Account sign-in is managed by the existing Sekayi session.</small></>
           : candidateQuery.isLoading ? <div className="jobs-skeleton" aria-label="Loading candidate profile" />
           : !candidate ? <><p>Set up your private candidate profile before applying. Your details are never publicly searchable.</p><button type="button" className="jobs-button primary" onClick={() => selectSection("candidate")}>Create candidate profile</button></>
           : <form onSubmit={submitApplication}><label className="jobs-field"><span>Note to the employer <em>Optional</em></span><textarea rows="5" maxLength="4000" placeholder="Share why this role interests you…" value={coverNote} onChange={(e) => setCoverNote(e.target.value)} /></label><label className="jobs-consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span><strong>Share my contact details with this employer</strong><small>Your private email and phone are only shared for this application when you choose this.</small></span></label><button className="jobs-button primary" disabled={apply.isPending}>{apply.isPending ? "Sending…" : "Submit application"}</button></form>}

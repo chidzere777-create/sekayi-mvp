@@ -6,6 +6,8 @@ const normalizedPathname = (pathname = '') => {
 
 export const getWorkersHref = (basePath = '') => `${normalizedBasePath(basePath)}/workers`
 
+export const getWorkersAccountHref = (basePath = '') => `${getWorkersHref(basePath)}?section=account`
+
 export const getMarketHref = (basePath = '') => `${normalizedBasePath(basePath)}/market`
 
 export const getJobsHref = (basePath = '') => `${normalizedBasePath(basePath)}/jobs`
@@ -37,7 +39,7 @@ export function resolveSekayiSurface(pathname, basePath = '', search = '') {
   }
 
   if (path === getJobsHref(base)) {
-    return 'jobs-reserved'
+    return 'jobs'
   }
 
   return 'not-found'

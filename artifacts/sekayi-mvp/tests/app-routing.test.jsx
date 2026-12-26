@@ -17,9 +17,9 @@ describe('Sekayi application route selection', () => {
     expect(resolveSekayiSurface('/workers/requests')).toBe('not-found')
   })
 
-  it('reserves the future standalone Jobs route and does not send unknown routes to Market', () => {
-    expect(resolveSekayiSurface('/jobs')).toBe('jobs-reserved')
-    expect(resolveSekayiSurface('/jobs/')).toBe('jobs-reserved')
+  it('selects the standalone Jobs application and does not send unknown routes to Market', () => {
+    expect(resolveSekayiSurface('/jobs')).toBe('jobs')
+    expect(resolveSekayiSurface('/jobs/')).toBe('jobs')
     expect(resolveSekayiSurface('/anything-else')).toBe('not-found')
   })
 
@@ -40,6 +40,7 @@ describe('Sekayi application route selection', () => {
     expect(getWorkersHref('/sekayi/')).toBe('/sekayi/workers')
     expect(getMarketHref('/sekayi/')).toBe('/sekayi/market')
     expect(getJobsHref('/sekayi/')).toBe('/sekayi/jobs')
+    expect(resolveSekayiSurface('/sekayi/jobs', '/sekayi/')).toBe('jobs')
   })
 
   it('wires the Market floating SekayiWorkers shortcut to the existing Workers route while preserving dropdown access', () => {
@@ -89,5 +90,15 @@ describe('Sekayi application route selection', () => {
     expect(appSource).toContain('getMarketHref(import.meta.env.BASE_URL)')
     expect(workersSource).toContain('href={getHomeHref(import.meta.env.BASE_URL)}')
     expect(workersSource).toContain('href={marketHref}')
+  })
+
+  it('loads Jobs in its own lazy application without importing it into WorkersHome', () => {
+    const mainSource = fs.readFileSync(path.resolve(__dirname, '../src/main.jsx'), 'utf8')
+    const workersSource = fs.readFileSync(path.resolve(__dirname, '../src/modules/workers/WorkersHome.jsx'), 'utf8')
+
+    expect(mainSource).toContain("lazy(() => import('./modules/jobs/SekayiJobsApp.jsx'))")
+    expect(mainSource).toContain("activeSurface === 'jobs'")
+    expect(workersSource).not.toContain('import SekayiJobs')
+    expect(workersSource).not.toContain('activeTab === "jobs"')
   })
 })

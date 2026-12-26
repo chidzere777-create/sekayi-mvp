@@ -43,22 +43,22 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers side drawer", () => {
-  it("opens Jobs with the shared application QueryClient and highlights the active destination", async () => {
+  it("keeps Jobs out of the Workers drawer while preserving its other destinations", async () => {
     mockWorkersSession();
     const user = userEvent.setup();
     render(<WorkersApp />);
 
     await user.click(screen.getByTestId("button-open-workers-drawer"));
     expect(screen.getByTestId("workers-destination-discover").getAttribute("aria-current")).toBe("page");
-    await user.click(screen.getByTestId("workers-destination-jobs"));
-
-    expect(screen.getByRole("heading", { name: /A better route/ })).toBeTruthy();
+    expect(screen.queryByTestId("workers-destination-jobs")).toBeNull();
+    expect(screen.getByTestId("workers-destination-provider")).toBeTruthy();
+    await user.click(screen.getByTestId("workers-destination-provider"));
+    expect(screen.getByRole("heading", { name: "Register as a service provider" })).toBeTruthy();
     await user.click(screen.getByTestId("button-open-workers-drawer"));
-    expect(screen.getByTestId("workers-destination-jobs").getAttribute("aria-current")).toBe("page");
-    expect(screen.getByTestId("workers-destination-provider").getAttribute("aria-current")).toBeNull();
+    expect(screen.getByTestId("workers-destination-provider").getAttribute("aria-current")).toBe("page");
   });
 
-  it("toggles Night Mode, preserves shared theme storage through a tab change and remount", async () => {
+  it("toggles Night Mode and preserves shared theme storage through remount", async () => {
     mockWorkersSession();
     const user = userEvent.setup();
     const first = render(<WorkersApp />);
@@ -68,8 +68,7 @@ describe("SekayiWorkers side drawer", () => {
       expect(document.documentElement.dataset.theme).toBe("dark");
       expect(localStorage.getItem("sekayiTheme")).toBe("dark");
     });
-    await user.click(screen.getByTestId("workers-destination-jobs"));
-    expect(screen.getByRole("heading", { name: /A better route/ })).toBeTruthy();
+    await user.click(screen.getByTestId("button-close-workers-drawer"));
     first.unmount();
 
     mockWorkersSession();

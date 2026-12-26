@@ -2,8 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import SekayiJobs from "../src/modules/workers/SekayiJobs.jsx";
+import SekayiJobsApp from "../src/modules/jobs/SekayiJobsApp.jsx";
+import { workersApi } from "../src/modules/workers/workersApi.js";
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const mocks = vi.hoisted(() => ({
   apply: vi.fn(),
@@ -18,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
+  QueryClientProvider: ({ children }) => children,
 }));
 vi.mock("@workspace/api-client-react", () => {
   const query = (data = []) => ({ data, isLoading: false, isError: false, refetch: vi.fn() });
@@ -153,5 +159,39 @@ describe("SekayiJobs vacancy lifecycle", () => {
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ title: "Office assistant", submit: false }),
     }));
+  });
+});
+
+describe("standalone SekayiJobs application", () => {
+  it("loads public Jobs content and discovers the existing shared account session", async () => {
+    vi.spyOn(workersApi, "getAccountMe").mockResolvedValue({
+      account: { publicId: "shared-account-1", roles: ["customer"] },
+    });
+    vi.spyOn(workersApi, "listLocations").mockResolvedValue([
+      { slug: "harare", name: "Harare", locationType: "city" },
+    ]);
+
+    render(<SekayiJobsApp />);
+
+    expect(await screen.findByRole("heading", { name: /A better route/ })).toBeTruthy();
+    expect(screen.getByTestId("sekayi-jobs-app")).toBeTruthy();
+    expect(workersApi.getAccountMe).toHaveBeenCalledOnce();
+    expect(workersApi.listLocations).toHaveBeenCalledOnce();
+    expect(screen.getByRole("link", { name: "Workers" }).getAttribute("href")).toBe("/workers");
+    expect(screen.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("option", { name: "Harare" })).toBeTruthy();
+  });
+
+  it("routes account access to the existing Workers account screen for the same session", async () => {
+    vi.spyOn(workersApi, "getAccountMe").mockResolvedValue({ account: null });
+    vi.spyOn(workersApi, "listLocations").mockResolvedValue([]);
+
+    render(<SekayiJobsApp />);
+    expect(screen.getByRole("link", { name: /Browse SekayiWorkers/ }).getAttribute("href"))
+      .toBe("/workers");
+    fireEvent.click(await screen.findByRole("button", { name: /Office assistant/i }));
+
+    expect(screen.getByRole("link", { name: "Open Sekayi account" }).getAttribute("href"))
+      .toBe("/workers?section=account");
   });
 });

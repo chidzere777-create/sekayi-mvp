@@ -33,7 +33,6 @@ import WorkersAccountBar from "./WorkersAccountBar.jsx";
 import CustomerDashboard from "./CustomerDashboard.jsx";
 import WorkersDrawer from "./WorkersDrawer.jsx";
 import ProviderDashboard from "./ProviderDashboard.jsx";
-import SekayiJobs from "./SekayiJobs.jsx";
 import ServiceRequestModal from "./ServiceRequestModal.jsx";
 import WorkersBottomNav from "./WorkersBottomNav.jsx";
 import "./workers.css";
@@ -59,9 +58,10 @@ const PROVIDER_PAGE_SIZE = 50;
 export default function WorkersHome({ theme, onThemeChange }) {
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
   const marketHref = getMarketHref(basePath);
-  const [activeTab, setActiveTab] = useState("discover");
+  const accountEntry = new URLSearchParams(window.location.search).get("section") === "account";
+  const [activeTab, setActiveTab] = useState(() => accountEntry ? "customer" : "discover");
   const [activeCustomerSection, setActiveCustomerSection] = useState("account");
-  const [customerDestination, setCustomerDestination] = useState("home");
+  const [customerDestination, setCustomerDestination] = useState(() => accountEntry ? "account" : "home");
   const [customerNavRequest, setCustomerNavRequest] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerTriggerRef = useRef(null);
@@ -342,7 +342,6 @@ export default function WorkersHome({ theme, onThemeChange }) {
       setActiveCustomerSection(customerSection);
       setCustomerDestination("account");
     }
-    if (tab === "jobs") setCustomerDestination("jobs");
     if (tab === "provider") setCustomerDestination("provider");
     if (tab === "discover") {
       setCustomerDestination("home");
@@ -362,11 +361,6 @@ export default function WorkersHome({ theme, onThemeChange }) {
         setDirectoryRefreshKey((current) => current + 1);
       }
       closeProviderProfile();
-      return;
-    }
-    if (destination === "jobs") {
-      navigateToTab("jobs");
-      setCustomerDestination("jobs");
       return;
     }
     navigateToTab("customer", "account");
@@ -630,14 +624,7 @@ export default function WorkersHome({ theme, onThemeChange }) {
           transactionsEnabled={transactionsEnabled}
         />
 
-        {activeTab === "jobs" ? (
-          <SekayiJobs
-            locations={locations}
-            account={account}
-            onOpenAccount={() => navigateToTab("customer", "account")}
-            onBrowseServices={() => navigateToTab("discover")}
-          />
-        ) : activeTab === "customer" ? (
+        {activeTab === "customer" ? (
           <CustomerDashboard
             account={account}
             latestRecoveryCode={latestRecoveryCode}

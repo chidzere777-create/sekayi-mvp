@@ -1,9 +1,8 @@
-import { BriefcaseBusiness, House, UserRound, UsersRound } from "lucide-react";
+import { House, UserRound, UsersRound } from "lucide-react";
 
 const destinations = [
   { id: "home", label: "Home", icon: House },
   { id: "workers", label: "Workers", icon: UsersRound },
-  { id: "jobs", label: "Jobs", icon: BriefcaseBusiness },
   { id: "account", label: "Account", icon: UserRound },
 ];
 
