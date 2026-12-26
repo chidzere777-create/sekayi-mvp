@@ -151,6 +151,37 @@ function State({ title, children, action, onAction, error = false }) {
   </div>;
 }
 
+/** @param {{ status: string; accountHref?: string; onRetry?: () => void }} props */
+function AccountAccessState({ status, accountHref, onRetry }) {
+  if (status === "loading") {
+    return <div className="jobs-skeleton" role="status" aria-label="Checking your Sekayi account" />;
+  }
+
+  const failed = status === "error";
+  const expired = status === "expired";
+  const title = failed
+    ? "Account check unavailable"
+    : expired
+      ? "Your Sekayi session expired or is invalid"
+      : "Sign in to your Sekayi account";
+  const message = failed
+    ? "We couldn't check your account right now. Your session has not been changed."
+    : expired
+      ? "Continue to your Sekayi account to sign in again or recover access."
+      : "Use your existing Sekayi account to continue.";
+
+  return <div className={`jobs-state${failed ? " is-error" : ""}`} role={failed ? "alert" : "status"}>
+    <span className="jobs-state-mark"><LockKeyhole size={20} /></span>
+    <div>
+      <h3>{title}</h3>
+      <p>{message}</p>
+      {failed
+        ? <button type="button" className="jobs-button secondary" onClick={onRetry}>Retry account check</button>
+        : accountHref && <a className="jobs-button primary jobs-button-link" href={accountHref}>Open Sekayi account</a>}
+    </div>
+  </div>;
+}
+
 /** @param {{ label: string; children?: import("react").ReactNode; wide?: boolean }} props */
 function Field({ label, children, wide = false }) {
   return <label className={`jobs-field${wide ? " is-wide" : ""}`}><span>{label}</span>{children}</label>;
@@ -184,8 +215,17 @@ function VacancyForm({ initial, busy, onCancel, onSave }) {
   </form>;
 }
 
-/** @param {{ locations?: Array<{ slug: string; name: string; locationType: string }>; workersHref?: string; accountHref?: string; account?: unknown }} props */
-export default function SekayiJobs({ locations = [], workersHref, accountHref, account = null }) {
+/** @param {{ locations?: Array<{ slug: string; name: string; locationType: string }>; locationsStatus?: string; onRetryLocations?: () => void; workersHref?: string; accountHref?: string; account?: unknown; accountStatus?: string; onRetryAccount?: () => void }} props */
+export default function SekayiJobs({
+  locations = [],
+  locationsStatus = "ready",
+  onRetryLocations,
+  workersHref,
+  accountHref,
+  account = null,
+  accountStatus = account ? "authenticated" : "anonymous",
+  onRetryAccount,
+}) {
   const queryClient = useQueryClient();
   /** @type {[JobsSection, (value: JobsSection) => void]} */
   const [section, setSection] = useState("vacancies");
@@ -366,9 +406,10 @@ export default function SekayiJobs({ locations = [], workersHref, accountHref, a
       <div className="jobs-section-title"><div><span className="jobs-kicker">The opportunity board</span><h2>Open vacancies</h2></div><span className="jobs-count">{jobsQuery.isLoading ? "…" : `${visibleVacancies.length} roles`}</span></div>
       <div className="jobs-filters">
         <label className="jobs-search"><Search size={17} /><input aria-label="Search roles" placeholder="Role, employer or keyword" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-        <label><span className="sr-only">Location</span><MapPin size={16} /><select aria-label="Filter by location" value={location} onChange={(e) => setLocation(e.target.value)}><option value="">All locations</option>{locations.filter((item) => item.locationType === "city").map((item) => <option key={item.slug} value={item.name}>{item.name}</option>)}</select></label>
+        <label><span className="sr-only">Location</span><MapPin size={16} /><select aria-label="Filter by location" value={location} disabled={locationsStatus === "loading"} onChange={(e) => setLocation(e.target.value)}><option value="">{locationsStatus === "loading" ? "Loading locations…" : "All locations"}</option>{locations.filter((item) => item.locationType === "city").map((item) => <option key={item.slug} value={item.name}>{item.name}</option>)}</select></label>
         <label><span className="sr-only">Employment type</span><select aria-label="Filter by employment type" value={type} onChange={(e) => setType(e.target.value)}><option value="all">All work types</option>{EMPLOYMENT.map((item) => <option value={item} key={item}>{pretty(item)}</option>)}</select></label>
       </div>
+      {locationsStatus === "error" && <State title="Locations unavailable" error action="Retry locations" onAction={onRetryLocations}>The location list could not be loaded. You can still search vacancies by text.</State>}
       {jobsQuery.isLoading ? <div className="jobs-skeleton-list" aria-label="Loading vacancies">{[1,2,3].map((n) => <div className="jobs-skeleton" key={n} />)}</div>
         : jobsQuery.isError ? <State title="Vacancies could not load" error action="Try again" onAction={() => jobsQuery.refetch()}>{errorMessage(jobsQuery.error)}</State>
         : visibleVacancies.length === 0 ? <State title={publicVacancies.length ? "No roles match those filters" : "No published vacancies yet"}>{publicVacancies.length ? "Adjust the search or location and try again." : "Only reviewed, real employer vacancies appear here. Check back soon."}</State>
@@ -383,7 +424,7 @@ export default function SekayiJobs({ locations = [], workersHref, accountHref, a
       {selectedQuery.isLoading ? <div className="jobs-skeleton" /> : selectedQuery.isError ? <State title="Vacancy details unavailable" error action="Back to vacancies" onAction={() => setSelectedId("")}>{errorMessage(selectedQuery.error)}</State> : <div className="jobs-detail-layout">
         <article className="jobs-detail"><span className="jobs-kicker">VACANCY / {pretty(chosen.employmentType)}</span><h2>{chosen.title}</h2><p className="jobs-employer-line">{chosen.employer}</p><div className="jobs-detail-facts">{chosen.location && <span><MapPin size={15} />{chosen.location}</span>}<span>{pretty(chosen.workplaceType)}</span>{salary(chosen) && <span>{salary(chosen)}</span>}</div><div className="jobs-description"><h3>About the role</h3><p>{chosen.description}</p></div><p className="jobs-review-note"><ShieldCheck size={16} /> This vacancy has been reviewed by Sekayi Jobs.</p></article>
         <aside className="jobs-apply-panel"><div className="jobs-apply-icon"><ClipboardList size={19} /></div><span className="jobs-kicker">YOUR NEXT STEP</span><h3>Apply for this role</h3>
-          {!account ? <><p>Sign in to your Sekayi account to apply and keep track of your application.</p>{accountHref && <a className="jobs-button primary jobs-button-link" href={accountHref}>Open Sekayi account</a>}<small>Account sign-in is managed by the existing Sekayi session.</small></>
+          {!account ? <AccountAccessState status={accountStatus} accountHref={accountHref} onRetry={onRetryAccount} />
           : candidateQuery.isLoading ? <div className="jobs-skeleton" aria-label="Loading candidate profile" />
           : !candidate ? <><p>Set up your private candidate profile before applying. Your details are never publicly searchable.</p><button type="button" className="jobs-button primary" onClick={() => selectSection("candidate")}>Create candidate profile</button></>
           : <form onSubmit={submitApplication}><label className="jobs-field"><span>Note to the employer <em>Optional</em></span><textarea rows="5" maxLength="4000" placeholder="Share why this role interests you…" value={coverNote} onChange={(e) => setCoverNote(e.target.value)} /></label><label className="jobs-consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span><strong>Share my contact details with this employer</strong><small>Your private email and phone are only shared for this application when you choose this.</small></span></label><button className="jobs-button primary" disabled={apply.isPending}>{apply.isPending ? "Sending…" : "Submit application"}</button></form>}
@@ -393,7 +434,7 @@ export default function SekayiJobs({ locations = [], workersHref, accountHref, a
 
     {section === "employer" && <div className="jobs-content">
       <div className="jobs-section-title"><div><span className="jobs-kicker">Employer workspace</span><h2>Build your team</h2></div></div>
-      {!account ? <State title="Sign in to manage hiring">Use your existing Sekayi account session to create an employer profile and manage vacancies.</State>
+       {!account ? <AccountAccessState status={accountStatus} accountHref={accountHref} onRetry={onRetryAccount} />
       : employerQuery.isLoading ? <div className="jobs-skeleton" />
       : employerQuery.isError ? <State title="Employer profile unavailable" error action="Try again" onAction={() => employerQuery.refetch()}>{errorMessage(employerQuery.error)}</State>
       : <div className="jobs-dashboard-grid">
@@ -423,7 +464,7 @@ export default function SekayiJobs({ locations = [], workersHref, accountHref, a
 
     {section === "candidate" && <div className="jobs-content">
       <div className="jobs-section-title"><div><span className="jobs-kicker">Candidate space</span><h2>Your profile, kept private.</h2></div></div>
-      {!account ? <State title="Sign in to manage your profile">Use your existing Sekayi account session to save a candidate profile and view your applications.</State>
+       {!account ? <AccountAccessState status={accountStatus} accountHref={accountHref} onRetry={onRetryAccount} />
       : candidateQuery.isLoading ? <div className="jobs-skeleton" />
       : candidateQuery.isError ? <State title="Candidate profile unavailable" error action="Retry" onAction={() => candidateQuery.refetch()}>{errorMessage(candidateQuery.error)}</State>
       : <div className="jobs-dashboard-grid">

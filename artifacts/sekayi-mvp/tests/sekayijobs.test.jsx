@@ -178,8 +178,9 @@ describe("standalone SekayiJobs application", () => {
     expect(workersApi.getAccountMe).toHaveBeenCalledOnce();
     expect(workersApi.listLocations).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: "Workers" }).getAttribute("href")).toBe("/workers");
+    expect(screen.getByRole("link", { name: "Account" }).getAttribute("href")).toBe("/workers?section=account");
     expect(screen.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/");
-    expect(screen.getByRole("option", { name: "Harare" })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: "Harare" })).toBeTruthy();
   });
 
   it("routes account access to the existing Workers account screen for the same session", async () => {
@@ -191,7 +192,105 @@ describe("standalone SekayiJobs application", () => {
       .toBe("/workers");
     fireEvent.click(await screen.findByRole("button", { name: /Office assistant/i }));
 
+    expect((await screen.findByRole("link", { name: "Open Sekayi account" })).getAttribute("href"))
+      .toBe("/workers?section=account");
+  });
+
+  it("shows account loading until shared session discovery completes", async () => {
+    let resolveAccount;
+    vi.spyOn(workersApi, "getAccountMe").mockReturnValue(new Promise((resolve) => {
+      resolveAccount = resolve;
+    }));
+    vi.spyOn(workersApi, "listLocations").mockResolvedValue([]);
+
+    render(<SekayiJobsApp />);
+    fireEvent.click(screen.getByRole("button", { name: /For employers/i }));
+    expect(screen.getByRole("status", { name: "Checking your Sekayi account" })).toBeTruthy();
+
+    resolveAccount({ account: null });
+    expect(await screen.findByText("Sign in to your Sekayi account")).toBeTruthy();
+  });
+
+  it("shows a disabled location filter until location discovery completes", async () => {
+    let resolveLocations;
+    vi.spyOn(workersApi, "getAccountMe").mockResolvedValue({ account: null });
+    vi.spyOn(workersApi, "listLocations").mockReturnValue(new Promise((resolve) => {
+      resolveLocations = resolve;
+    }));
+
+    render(<SekayiJobsApp />);
+    const filter = screen.getByRole("combobox", { name: "Filter by location" });
+    expect(filter.disabled).toBe(true);
+    expect(screen.getByRole("option", { name: "Loading locations…" })).toBeTruthy();
+
+    resolveLocations([]);
+    await waitFor(() => expect(filter.disabled).toBe(false));
+  });
+
+  it("treats a successful null account response as genuinely anonymous", async () => {
+    vi.spyOn(workersApi, "getAccountMe").mockResolvedValue({ account: null });
+    vi.spyOn(workersApi, "listLocations").mockResolvedValue([]);
+
+    render(<SekayiJobsApp />);
+    fireEvent.click(screen.getByRole("button", { name: /For employers/i }));
+    await screen.findByText("Sign in to your Sekayi account");
+    expect(screen.queryByText("Account check unavailable")).toBeNull();
+  });
+
+  it("routes expired or invalid sessions to the shared account recovery screen", async () => {
+    vi.spyOn(workersApi, "getAccountMe").mockRejectedValue(
+      Object.assign(new Error("internal account lookup detail"), { status: 401 }),
+    );
+    vi.spyOn(workersApi, "listLocations").mockResolvedValue([]);
+
+    render(<SekayiJobsApp />);
+    fireEvent.click(screen.getByRole("button", { name: /My profile/i }));
+    expect(await screen.findByText("Your Sekayi session expired or is invalid")).toBeTruthy();
+    expect(screen.queryByText("internal account lookup detail")).toBeNull();
     expect(screen.getByRole("link", { name: "Open Sekayi account" }).getAttribute("href"))
       .toBe("/workers?section=account");
+  });
+
+  it("shows a generic account error and retries session discovery", async () => {
+    const accountRequest = vi.spyOn(workersApi, "getAccountMe")
+      .mockRejectedValueOnce(Object.assign(new Error("private backend detail"), { status: 503 }))
+      .mockResolvedValueOnce({ account: null });
+    vi.spyOn(workersApi, "listLocations").mockResolvedValue([]);
+
+    render(<SekayiJobsApp />);
+    fireEvent.click(screen.getByRole("button", { name: /For employers/i }));
+    expect(await screen.findByText("Account check unavailable")).toBeTruthy();
+    expect(screen.queryByText("private backend detail")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry account check" }));
+    expect(await screen.findByText("Sign in to your Sekayi account")).toBeTruthy();
+    expect(accountRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows location failure and retries the location request", async () => {
+    const locationRequest = vi.spyOn(workersApi, "listLocations")
+      .mockRejectedValueOnce(new Error("private location service detail"))
+      .mockResolvedValueOnce([{ slug: "harare", name: "Harare", locationType: "city" }]);
+    vi.spyOn(workersApi, "getAccountMe").mockResolvedValue({ account: null });
+
+    render(<SekayiJobsApp />);
+    expect(await screen.findByText("Locations unavailable")).toBeTruthy();
+    expect(screen.queryByText("private location service detail")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry locations" }));
+    expect(await screen.findByRole("option", { name: "Harare" })).toBeTruthy();
+    expect(locationRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers shared account access from both employer and candidate sections", async () => {
+    vi.spyOn(workersApi, "getAccountMe").mockResolvedValue({ account: null });
+    vi.spyOn(workersApi, "listLocations").mockResolvedValue([]);
+
+    render(<SekayiJobsApp />);
+
+    for (const section of ["For employers", "My profile"]) {
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(section, "i") }));
+      await screen.findByText("Sign in to your Sekayi account");
+      expect(screen.getByRole("link", { name: "Open Sekayi account" }).getAttribute("href"))
+        .toBe("/workers?section=account");
+    }
   });
 });

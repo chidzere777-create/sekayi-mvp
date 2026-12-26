@@ -2,16 +2,24 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import { expressRequest } from "./support/express-request";
 
-const memory = vi.hoisted(() => ({ rows: {} as Record<string, any[]>, writes: [] as any[] }));
+const memory = vi.hoisted(() => ({
+  rows: {} as Record<string, any[]>,
+  writes: [] as any[],
+  sessionChecks: 0,
+}));
 
 vi.mock("@clerk/express", () => ({ getAuth: () => ({ userId: "test-admin" }) }));
-vi.mock("../src/lib/sekayiAccountAuth", () => ({
-  requireSekayiAccount: (req: any, _res: any, next: any) => {
-    req.sekayiAccount = { id: Number(req.header("x-test-account") || 1) };
-    next();
-  },
-  requireSameOriginWorkersRequest: (_req: any, _res: any, next: any) => next(),
-}));
+vi.mock("../src/lib/sekayiAccountAuth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/lib/sekayiAccountAuth")>();
+  return {
+    ...actual,
+    requireSekayiAccount: (req: any, _res: any, next: any) => {
+      memory.sessionChecks += 1;
+      req.sekayiAccount = { id: Number(req.header("x-test-account") || 1) };
+      next();
+    },
+  };
+});
 vi.mock("../src/lib/bulkPhotoAdminAuth", () => ({
   requireBulkPhotoAdmin: (_req: any, _res: any, next: any) => next(),
 }));
@@ -24,7 +32,8 @@ vi.mock("@workspace/db", () => {
   const names = [
     "jobsApplications", "jobsApplicationStatusHistory", "jobsAuditEvents",
     "jobsCandidateProfiles", "jobsEmployerProfiles", "jobsNotifications",
-    "jobsVacancyModerationEvents", "jobsVacancies",
+    "jobsVacancyModerationEvents", "jobsVacancies", "sekayiAccounts",
+    "sekayiAccountRoles", "sekayiAccountSessions",
   ];
   const tables = Object.fromEntries(names.map((name) => [name, table(name)]));
   const value = (column: any, row: any) => column?.tableName ? row[column.key] : column;
@@ -83,7 +92,10 @@ vi.mock("drizzle-orm", () => ({
   and: (...conditions: any[]) => ({ kind: "and", conditions }),
   desc: (value: any) => value,
   eq: (left: any, right: any) => ({ kind: "eq", left, right }),
+  gt: (left: any, right: any) => ({ kind: "gt", left, right }),
   inArray: () => null,
+  isNull: (value: any) => ({ kind: "isNull", value }),
+  lt: (left: any, right: any) => ({ kind: "lt", left, right }),
 }));
 
 import jobsRouter from "../src/routes/jobs";
@@ -107,7 +119,16 @@ const application = {
 afterEach(() => {
   memory.rows = {};
   memory.writes = [];
+  memory.sessionChecks = 0;
 });
+
+const sameOriginHeaders = {
+  host: "sekayi.test",
+  origin: "https://sekayi.test",
+  "x-forwarded-host": "sekayi.test",
+  "x-forwarded-proto": "https",
+  "sec-fetch-site": "same-origin",
+};
 
 describe("Jobs routes without PostgreSQL", () => {
   it("lets only the application owner revoke contact sharing and records the decision", async () => {
@@ -118,6 +139,7 @@ describe("Jobs routes without PostgreSQL", () => {
       "PATCH",
       `/jobs/me/applications/${application.publicId}/contact-consent`,
       {},
+      sameOriginHeaders,
     );
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ id: application.publicId, contactShared: false });
@@ -134,7 +156,7 @@ describe("Jobs routes without PostgreSQL", () => {
       "PATCH",
       `/jobs/me/applications/${application.publicId}/contact-consent`,
       {},
-      { "x-test-account": "2" },
+      { ...sameOriginHeaders, "x-test-account": "2" },
     );
     expect(denied.status).toBe(404);
     expect(memory.rows.jobsApplications[0].contactShared).toBe(true);
@@ -144,17 +166,42 @@ describe("Jobs routes without PostgreSQL", () => {
     const publicId = "22222222-2222-4222-8222-222222222222";
     memory.rows.jobsEmployerProfiles = [{ id: 4, accountId: 1 }];
     memory.rows.jobsVacancies = [{ id: 5, publicId, employerId: 4, status: "published", publishedAt: null }];
-    const paused = await expressRequest(app(), "PATCH", `/jobs/me/vacancies/${publicId}/lifecycle`, { action: "pause" });
+    const paused = await expressRequest(app(), "PATCH", `/jobs/me/vacancies/${publicId}/lifecycle`, { action: "pause" }, sameOriginHeaders);
     expect(paused.status).toBe(200);
+    expect(memory.sessionChecks).toBe(1);
     expect(memory.rows.jobsVacancies[0].status).toBe("paused");
     expect(memory.writes).toContainEqual(expect.objectContaining({
       table: "jobsAuditEvents",
       values: expect.objectContaining({ action: "vacancy_pause" }),
     }));
 
-    const invalid = await expressRequest(app(), "PATCH", `/jobs/me/vacancies/${publicId}/lifecycle`, { action: "pause" });
+    const invalid = await expressRequest(app(), "PATCH", `/jobs/me/vacancies/${publicId}/lifecycle`, { action: "pause" }, sameOriginHeaders);
     expect(invalid.status).toBe(409);
-    const otherOwner = await expressRequest(app(), "PATCH", `/jobs/me/vacancies/${publicId}/lifecycle`, { action: "close" }, { "x-test-account": "2" });
+    const otherOwner = await expressRequest(app(), "PATCH", `/jobs/me/vacancies/${publicId}/lifecycle`, { action: "close" }, { ...sameOriginHeaders, "x-test-account": "2" });
     expect(otherOwner.status).toBe(404);
+  });
+
+  it("rejects cross-origin mutations before checking the Sekayi account session", async () => {
+    const publicId = "33333333-3333-4333-8333-333333333333";
+    memory.rows.jobsEmployerProfiles = [{ id: 4, accountId: 1 }];
+    memory.rows.jobsVacancies = [{ id: 5, publicId, employerId: 4, status: "published", publishedAt: null }];
+
+    const response = await expressRequest(
+      app(),
+      "PATCH",
+      `/jobs/me/vacancies/${publicId}/lifecycle`,
+      { action: "pause" },
+      {
+        ...sameOriginHeaders,
+        origin: "https://attacker.invalid",
+        "sec-fetch-site": "cross-site",
+        cookie: "sekayi_account_session=present",
+      },
+    );
+
+    expect(response.status).toBe(403);
+    expect(memory.sessionChecks).toBe(0);
+    expect(memory.writes).toHaveLength(0);
+    expect(memory.rows.jobsVacancies[0].status).toBe("published");
   });
 });

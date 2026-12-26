@@ -135,7 +135,7 @@ router.get("/jobs/me/vacancies", requireSekayiAccount, async (req, res) => {
     res.json(rows.map(vacancyDto));
   } catch (e) { return fail(res, e); }
 });
-router.patch("/jobs/me/vacancies/:vacancyId", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.patch("/jobs/me/vacancies/:vacancyId", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const { vacancyId } = UpdateMyJobsVacancyParams.parse(req.params);
     const input = UpdateMyJobsVacancyBody.parse(req.body);
@@ -156,7 +156,7 @@ router.patch("/jobs/me/vacancies/:vacancyId", requireSekayiAccount, requireSameO
     res.json(vacancyDto(updated));
   } catch (e) { return fail(res, e); }
 });
-router.patch("/jobs/me/vacancies/:vacancyId/lifecycle", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.patch("/jobs/me/vacancies/:vacancyId/lifecycle", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const { vacancyId } = TransitionMyJobsVacancyParams.parse(req.params);
     const { action } = TransitionMyJobsVacancyBody.parse(req.body);
@@ -183,7 +183,7 @@ router.patch("/jobs/me/vacancies/:vacancyId/lifecycle", requireSekayiAccount, re
     res.json(vacancyDto(saved));
   } catch (e) { return fail(res, e); }
 });
-router.put("/jobs/me/employer", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.put("/jobs/me/employer", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const input = SaveMyJobsEmployerBody.parse(req.body);
     const row = await db.transaction(async (tx) => {
@@ -195,7 +195,7 @@ router.put("/jobs/me/employer", requireSekayiAccount, requireSameOriginWorkersRe
     res.json(employerDto(row));
   } catch (e) { return fail(res, e); }
 });
-router.post("/jobs/me/vacancies", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.post("/jobs/me/vacancies", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const input = CreateJobsVacancyBody.parse(req.body);
     const [employer] = await db.select().from(jobsEmployerProfiles).where(eq(jobsEmployerProfiles.accountId, owner(req))).limit(1);
@@ -213,7 +213,7 @@ router.post("/jobs/me/vacancies", requireSekayiAccount, requireSameOriginWorkers
     res.status(201).json(vacancyDto(row));
   } catch (e) { return fail(res, e); }
 });
-router.put("/jobs/me/candidate", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.put("/jobs/me/candidate", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const input = SaveMyJobsCandidateBody.parse(req.body);
     const row = await db.transaction(async (tx) => {
@@ -231,7 +231,7 @@ router.get("/jobs/me/candidate", requireSekayiAccount, async (req, res) => {
     res.json(row ? candidateDto(row) : null);
   } catch (e) { return fail(res, e); }
 });
-router.post("/jobs/vacancies/:vacancyId/applications", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.post("/jobs/vacancies/:vacancyId/applications", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const { vacancyId } = ApplyToJobsVacancyParams.parse(req.params);
     const input = ApplyToJobsVacancyBody.parse(req.body);
@@ -288,7 +288,7 @@ router.get("/jobs/me/applications", requireSekayiAccount, async (req, res) => {
     res.json(await attachApplicationHistory(rows));
   } catch (e) { return fail(res, e); }
 });
-router.post("/jobs/me/applications/:applicationId/withdraw", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.post("/jobs/me/applications/:applicationId/withdraw", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const { applicationId } = WithdrawJobsApplicationParams.parse(req.params);
     const [candidate] = await db.select({ id: jobsCandidateProfiles.id }).from(jobsCandidateProfiles).where(eq(jobsCandidateProfiles.accountId, owner(req))).limit(1);
@@ -311,7 +311,7 @@ router.post("/jobs/me/applications/:applicationId/withdraw", requireSekayiAccoun
     res.json({ id: app.publicId, status: "withdrawn" });
   } catch (e) { return fail(res, e); }
 });
-router.patch("/jobs/me/applications/:applicationId/contact-consent", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.patch("/jobs/me/applications/:applicationId/contact-consent", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const { applicationId } = RevokeJobsApplicationContactConsentParams.parse(req.params);
     const [candidate] = await db.select({ id: jobsCandidateProfiles.id }).from(jobsCandidateProfiles)
@@ -336,7 +336,7 @@ router.patch("/jobs/me/applications/:applicationId/contact-consent", requireSeka
     res.json({ id: application.publicId, contactShared: false });
   } catch (e) { return fail(res, e); }
 });
-router.patch("/jobs/me/employer/applications/:applicationId/status", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.patch("/jobs/me/employer/applications/:applicationId/status", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const { applicationId } = UpdateJobsApplicationStatusParams.parse(req.params);
     const input = UpdateJobsApplicationStatusBody.parse(req.body);
@@ -379,7 +379,7 @@ router.get("/jobs/admin/vacancies", requireBulkPhotoAdmin, async (_req, res) => 
   } catch (e) { return fail(res, e); }
 });
 router.get("/jobs/admin/access", requireBulkPhotoAdmin, (_req, res) => res.json({ authorized: true }));
-router.patch("/jobs/admin/vacancies/:vacancyId/decision", requireBulkPhotoAdmin, requireSameOriginWorkersRequest, async (req, res) => {
+router.patch("/jobs/admin/vacancies/:vacancyId/decision", requireSameOriginWorkersRequest, requireBulkPhotoAdmin, async (req, res) => {
   try {
     const { vacancyId } = DecideJobsVacancyParams.parse(req.params);
     const input = DecideJobsVacancyBody.parse(req.body);
@@ -402,7 +402,7 @@ router.get("/jobs/me/notifications", requireSekayiAccount, async (req, res) => {
   try { res.json(await db.select().from(jobsNotifications).where(eq(jobsNotifications.accountId, owner(req))).orderBy(desc(jobsNotifications.createdAt)).limit(100)); }
   catch (e) { fail(res, e); }
 });
-router.patch("/jobs/me/notifications/:notificationId/read", requireSekayiAccount, requireSameOriginWorkersRequest, async (req, res) => {
+router.patch("/jobs/me/notifications/:notificationId/read", requireSameOriginWorkersRequest, requireSekayiAccount, async (req, res) => {
   try {
     const { notificationId } = MarkJobsNotificationReadParams.parse(req.params);
     const [row] = await db.update(jobsNotifications).set({ readAt: new Date() })
