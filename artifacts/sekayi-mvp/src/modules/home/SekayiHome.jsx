@@ -1,138 +1,117 @@
+import { useEffect, useRef, useState } from 'react'
+import { BriefcaseBusiness, ChevronRight, ShoppingCart, Wrench } from 'lucide-react'
 import './SekayiHome.css'
 import { getHomeHref, getJobsHref, getMarketHref, getWorkersHref } from '../../appRouting.js'
 
-const destinations = (basePath) => [
+const services = (basePath) => [
   {
-    name: 'SekayiMarket',
-    description: 'Discover products from local Zimbabwean sellers.',
+    name: 'Market',
     href: getMarketHref(basePath),
     className: 'market',
-    number: '01',
-    action: 'Explore the market',
-    mark: (
-      <svg viewBox="0 0 48 48" aria-hidden="true">
-        <path d="M8 19h32l-3 22H11L8 19Z" />
-        <path d="M16 20v-5a8 8 0 0 1 16 0v5M17 28c2 2 4 2 7 0s5-2 7 0" />
-      </svg>
-    ),
+    image: `${basePath}sekayi-market-mascot.webp`,
+    alt: 'Sekayi bear with a shopping trolley',
+    Icon: ShoppingCart,
   },
   {
-    name: 'SekayiWorkers',
-    description: 'Find local service providers and professionals.',
+    name: 'Workers',
     href: getWorkersHref(basePath),
     className: 'workers',
-    number: '02',
-    action: 'Meet local talent',
-    mark: (
-      <svg viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="24" cy="16" r="8" />
-        <path d="M9 41c1-9 6-14 15-14s14 5 15 14M10 12l3-3m25 3-3-3" />
-      </svg>
-    ),
+    image: `${basePath}sekayi-workers-mascot.webp`,
+    alt: 'Sekayi bear ready to help with tools',
+    Icon: Wrench,
   },
   {
-    name: 'SekayiJobs',
-    description: 'Discover employment opportunities and careers.',
+    name: 'Jobs',
     href: getJobsHref(basePath),
     className: 'jobs',
-    number: '03',
-    action: 'See opportunities',
-    mark: (
-      <svg viewBox="0 0 48 48" aria-hidden="true">
-        <rect x="7" y="15" width="34" height="25" rx="3" />
-        <path d="M17 15v-4a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M7 24h34M20 24v4h8v-4" />
-      </svg>
-    ),
+    image: `${basePath}sekayi-jobs-mascot.webp`,
+    alt: 'Sekayi bear carrying a briefcase',
+    Icon: BriefcaseBusiness,
   },
 ]
 
-function ArrowIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4.5 12h14m-6-6 6 6-6 6" />
-    </svg>
-  )
-}
-
-export default function SekayiHome() {
+export default function SekayiHome({ navigate }) {
   const basePath = import.meta.env.BASE_URL
+  const [selected, setSelected] = useState(null)
+  const timerRef = useRef(null)
+  const pendingHrefRef = useRef(null)
+
+  useEffect(() => {
+    const cancelPending = (event) => {
+      if (event.key === 'Escape' && pendingHrefRef.current) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+        pendingHrefRef.current = null
+        setSelected(null)
+      }
+    }
+    window.addEventListener('keydown', cancelPending)
+    return () => {
+      window.removeEventListener('keydown', cancelPending)
+      window.clearTimeout(timerRef.current)
+    }
+  }, [])
+
+  const handleServiceClick = (event, href) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) return
+
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reducedMotion) {
+      event.preventDefault()
+      if (navigate) navigate(href)
+      else window.location.assign(href)
+      return
+    }
+
+    event.preventDefault()
+    window.clearTimeout(timerRef.current)
+    pendingHrefRef.current = href
+    setSelected(href)
+    timerRef.current = window.setTimeout(() => {
+      pendingHrefRef.current = null
+      if (navigate) navigate(href)
+      else window.location.assign(href)
+    }, 1600)
+  }
 
   return (
-    <main className="sekayi-home">
-      <header className="sekayi-header">
+    <main className={`sekayi-home ${selected ? 'has-selection' : ''}`} data-testid="sekayi-welcome">
+      <div className="sekayi-welcome-content">
         <a className="sekayi-brand" href={getHomeHref(basePath)} aria-label="Sekayi home" data-testid="link-sekayi-home">
           <img src={`${basePath}sekayi-logo.png`} alt="Sekayi" />
         </a>
-        <span className="sekayi-header-note">Made for everyday Zimbabwe</span>
-      </header>
+        <h1 className="sekayi-welcome-heading" data-testid="text-welcome">Welcome</h1>
 
-      <section className="sekayi-hero" aria-labelledby="sekayi-heading">
-        <div className="sekayi-hero-copy">
-          <p className="sekayi-eyebrow"><span /> A little closer to home</p>
-          <h1 id="sekayi-heading">Good things<br />grow <em>locally.</em></h1>
-          <p className="sekayi-intro">
-            Find the people, products and possibilities that make our communities thrive.
-          </p>
-          <p className="sekayi-tagline">Simple <i>•</i> Local <i>•</i> Trusted</p>
-          <a className="sekayi-start-link" href="#find-your-way" data-testid="link-find-your-way">
-            Find your way around <span><ArrowIcon /></span>
-          </a>
-        </div>
-        <div className="sekayi-hero-art" aria-label="Sekayi's friendly bear mascot" role="img">
-          <div className="sekayi-art-sun" />
-          <div className="sekayi-art-ring sekayi-art-ring-one" />
-          <div className="sekayi-art-ring sekayi-art-ring-two" />
-          <div className="sekayi-art-caption"><span>From here,</span><br />for everyone.</div>
-          <img src="/sekayi-waving-bear.webp" alt="" className="sekayi-bear" />
-          <span className="sekayi-art-stamp">HELLO<br />NEIGHBOUR</span>
-        </div>
-        <div className="sekayi-hero-foot">
-          <span>Rooted in Zimbabwe</span>
-          <span className="sekayi-foot-rule" />
-          <span>Open to everyone</span>
-        </div>
-      </section>
-
-      <section className="sekayi-destinations" id="find-your-way" aria-labelledby="sekayi-destinations-title">
-        <div className="sekayi-section-heading">
-          <div>
-            <p className="sekayi-eyebrow"><span /> One home, many ways in</p>
-            <h2 id="sekayi-destinations-title">Where would you<br className="sekayi-mobile-break" /> like to begin?</h2>
-          </div>
-          <p className="sekayi-section-aside">A good connection can start<br />with one small discovery.</p>
-        </div>
-
-        <div className="sekayi-destination-list">
-          {destinations(basePath).map((destination) => (
+        <nav className="sekayi-service-grid" aria-label="Choose a Sekayi service">
+          {services(basePath).map(({ name, href, className, image, alt, Icon }) => (
             <a
-              className={`sekayi-destination ${destination.className}`}
-              href={destination.href}
-              key={destination.name}
-              data-testid={`link-${destination.className}`}
+              className={`sekayi-service-card ${className}${selected === href ? ' is-selected' : ''}`}
+              href={href}
+              key={className}
+              data-testid={`link-${className}`}
+              aria-label={name}
+              aria-busy={selected === href || undefined}
+              onClick={(event) => handleServiceClick(event, href)}
             >
-              <span className="sekayi-destination-number">{destination.number}</span>
-              <span className="sekayi-destination-mark">{destination.mark}</span>
-              <span className="sekayi-destination-copy">
-                <span className="sekayi-destination-name">{destination.name}</span>
-                <span className="sekayi-destination-description">{destination.description}</span>
+              <span className="sekayi-service-art">
+                <img className="sekayi-service-mascot" src={image} alt={alt} />
               </span>
-              <span className="sekayi-destination-action">{destination.action}<ArrowIcon /></span>
+              <span className="sekayi-service-label">
+                <Icon aria-hidden="true" className="sekayi-service-icon" strokeWidth={2.5} />
+                <span>{name}</span>
+                <ChevronRight aria-hidden="true" className="sekayi-service-arrow" strokeWidth={2.5} />
+              </span>
             </a>
           ))}
-        </div>
-      </section>
-
-      <section className="sekayi-note" aria-label="A note from Sekayi">
-        <span className="sekayi-note-mark" aria-hidden="true">S</span>
-        <p>There’s talent on your street, good work in your neighbourhood, and opportunity all around. <strong>Let’s make it easier to find.</strong></p>
-        <span className="sekayi-note-signoff">Your community, connected.</span>
-      </section>
-
-      <footer className="sekayi-footer">
-        <a className="sekayi-footer-brand" href={getHomeHref(basePath)} data-testid="link-footer-home">Sekayi</a>
-        <span>Simple <i>•</i> Local <i>•</i> Trusted</span>
-        <span>Zimbabwe, together.</span>
-      </footer>
+        </nav>
+      </div>
     </main>
   )
 }
