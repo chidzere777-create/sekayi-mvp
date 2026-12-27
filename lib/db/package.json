@@ -13,7 +13,9 @@
     "migrations:apply": "node ./src/migrations/runner.mjs",
     "migrations:test-postgres": "node ./tests/postgres-migrations.integration.mjs",
     "push": "drizzle-kit push --config ./drizzle.config.ts",
-    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts"
+    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts",
+    "test:adoption": "vitest run ./tests/adoption-plan.test.mjs ./tests/adoption-executor.test.mjs ./tests/schema-verification.test.mjs",
+    "migrations:test-adoption-postgres": "node ./tests/postgres-adoption.integration.mjs"
   },
   "dependencies": {
     "drizzle-orm": "catalog:",
