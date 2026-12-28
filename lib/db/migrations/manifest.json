@@ -44,7 +44,10 @@
       "transactional": true,
       "transactionOwner": "runner",
       "kind": "migration",
-      "requires": ["00000000_sekayi_baseline_v1"]
+      "requires": [
+        "00000000_sekayi_baseline_v1",
+        "20261222_add_marketplace_owner_credentials"
+      ]
     }
   ]
 }
