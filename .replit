@@ -5,7 +5,7 @@ router = "application"
 deploymentTarget = "autoscale"
 
 [deployment.database]
-replitManagedMigrations = false
+replitManagedMigrations = true
 
 [deployment.postBuild]
 args = ["pnpm", "store", "prune"]
