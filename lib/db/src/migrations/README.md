@@ -124,6 +124,40 @@ design before they can be run. The existing `postgresTestTarget` guard remains
 unchanged and is only a test-target guard, not a production authorization
 mechanism.
 
+### Replit Development-only adoption mode
+
+The existing-database adoption CLI now has an opt-in `--development` mode.
+It uses the Replit workspace `DATABASE_URL` directly (not a separately
+selectable adoption URL) and fails closed unless all of these checks pass:
+
+- `REPLIT_DEPLOYMENT` is unset or `0`; `NODE_ENV=production` is rejected.
+- The selected endpoint matches the workspace `DATABASE_URL` endpoint.
+- `SEKAYI_DEVELOPMENT_DATABASE_IDENTITY` matches that endpoint.
+- `SEKAYI_PRODUCTION_DATABASE_IDENTITY` is configured and differs from it.
+- The existing executor independently verifies database name, PostgreSQL 16,
+  and primary status after connecting.
+
+Configure the two identity pins as non-secret `host:port/database` values,
+copied independently from Replit Database > Development and Replit Database >
+Production settings. Do not copy usernames, passwords, or full connection
+strings into these pins. The values are not inferred from `DATABASE_URL`:
+they are independent allow/deny pins. If the two Replit settings do not expose
+a stable endpoint identity, do not configure this mode or run adoption.
+
+Examples after the pins have been independently verified:
+
+```sh
+pnpm --filter @workspace/db exec node ./src/migrations/adopt-existing.mjs --development
+pnpm --filter @workspace/db exec node ./src/migrations/continue-adoption.mjs --development --plan
+```
+
+The baseline adoption command performs writes after its complete preflight.
+The continuation command supports read-only `--plan`, state-token-protected
+`--continue`, and Jobs recovery. This guard is not proof supplied by a
+user-entered environment label alone: it combines Replit deployment status,
+the workspace connection endpoint, and independently pinned Development and
+Production endpoint identities. It does not authorize Production or Preview.
+
 ## Verification boundary
 
 These modules are testable without PostgreSQL using supplied metadata only.
