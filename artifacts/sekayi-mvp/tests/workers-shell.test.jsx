@@ -720,6 +720,12 @@ describe("SekayiWorkers initial shell", () => {
     ).toBeNull();
     expect(screen.queryByText("Invalid rating should not render.")).toBeNull();
     expect(screen.queryByText("0 reviews")).toBeNull();
+
+    cleanup();
+    render(<ProviderProfile provider={PROFILE_PREVIEW} />);
+    expect(
+      screen.queryByRole("region", { name: "Ratings and reviews" }),
+    ).toBeNull();
   });
 
   it("keeps the mobile reading sequence clear and contact keyboard-accessible", async () => {
