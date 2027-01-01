@@ -893,7 +893,93 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/WorkersPublicProvider"
+  /workers/categories:
+    get:
+      operationId: listWorkersCategories
+      tags: [workers]
+      summary: List active provider categories and subcategories
+      responses:
+        "200":
+          description: Active taxonomy in display order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkersCategory"
+  /workers/locations:
+    get:
+      operationId: listWorkersLocations
+      tags: [workers]
+      summary: List active service locations
+      responses:
+        "200":
+          description: Active locations with parent hierarchy
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkersLocation"
+  /workers/providers/{providerId}:
+    get:
+      operationId: getPublicWorkersProvider
+      tags: [workers]
+      summary: Get a published provider profile
+      parameters:
+        - $ref: "#/components/parameters/WorkersProviderId"
+      responses:
+        "200":
+          description: Public profile and published reviews when the review feature is enabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersPublicProviderProfile"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /workers/me/provider:
+    get:
+      operationId: getMyWorkersProvider
+      tags: [workers]
+      summary: Get the signed-in owner's provider profile
+      security:
+        - SekayiAccountSession: []
+      responses:
+        "200":
+          description: Owner profile, including private fields and skill subcategory IDs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersProviderOwnerResponse"
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateMyWorkersProvider
+      tags: [workers]
+      summary: Update the signed-in owner's provider profile
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkersProviderPatch"
+      responses:
+        "200":
+          description: Updated owner profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersProviderOwnerResponse"
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "401":
+          $ref: "#/components/responses/RiderError"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       operationId: createWorkersProviderApplication
       tags: [workers]
@@ -920,6 +1006,70 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkersProviderOwnerResponse"
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /workers/me/provider/skills:
+    put:
+      operationId: replaceMyWorkersProviderSkills
+      tags: [workers]
+      summary: Replace the signed-in owner's provider skills
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceWorkersProviderSkillsInput"
+      responses:
+        "200":
+          description: Saved skills; subcategory IDs are returned only to the owner
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [skills]
+                properties:
+                  skills:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorkersProviderOwnerSkill"
+        "400":
+          $ref: "#/components/responses/RiderError"
+        "401":
+          $ref: "#/components/responses/RiderError"
+  /workers/me/provider/service-areas:
+    put:
+      operationId: replaceMyWorkersProviderServiceAreas
+      tags: [workers]
+      summary: Replace the signed-in owner's provider service areas
+      security:
+        - SekayiAccountSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceWorkersProviderServiceAreasInput"
+      responses:
+        "200":
+          description: Saved areas in the existing public presentation shape
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [serviceAreas, serviceAreaDetails]
+                properties:
+                  serviceAreas:
+                    type: array
+                    items:
+                      type: string
+                  serviceAreaDetails:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorkersServiceArea"
         "400":
           $ref: "#/components/responses/RiderError"
         "401":
@@ -2082,6 +2232,224 @@ components:
           type: string
           minLength: 10
           maxLength: 1000
+    WorkersCategory:
+      type: object
+      required: [id, numericId, name, displayOrder, subcategories]
+      properties:
+        id:
+          type: string
+          description: Category slug used by provider discovery.
+        numericId:
+          type: integer
+        name:
+          type: string
+        displayOrder:
+          type: integer
+        subcategories:
+          type: array
+          items:
+            type: object
+            required: [id, slug, name]
+            properties:
+              id:
+                type: integer
+              slug:
+                type: string
+              name:
+                type: string
+    WorkersLocation:
+      type: object
+      required: [id, parentId, slug, name, locationType, countryCode]
+      properties:
+        id:
+          type: integer
+        parentId:
+          type: ["integer", "null"]
+        slug:
+          type: string
+        name:
+          type: string
+        locationType:
+          type: string
+        countryCode:
+          type: string
+    WorkersServiceArea:
+      type: object
+      required: [locationId, slug, name, coverageType]
+      properties:
+        locationId:
+          type: integer
+        slug:
+          type: string
+        name:
+          type: string
+        coverageType:
+          type: string
+          enum: [primary, serves]
+    WorkersProviderPublicSkill:
+      type: object
+      required: [categoryId, categoryName, subcategory, serviceName, experienceYears]
+      properties:
+        categoryId:
+          type: string
+        categoryName:
+          type: string
+        subcategory:
+          type: ["string", "null"]
+        serviceName:
+          type: string
+        experienceYears:
+          type: ["integer", "null"]
+    WorkersProviderOwnerSkill:
+      allOf:
+        - $ref: "#/components/schemas/WorkersProviderPublicSkill"
+        - type: object
+          required: [subcategoryId]
+          properties:
+            subcategoryId:
+              type: ["integer", "null"]
+              description: Private taxonomy reference returned only by owner-only endpoints.
+    WorkersProviderReview:
+      type: object
+      required: [id, rating, comment, createdAt]
+      properties:
+        id:
+          type: integer
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+    WorkersPublicProviderProfile:
+      allOf:
+        - $ref: "#/components/schemas/WorkersPublicProvider"
+        - type: object
+          required: [reviews]
+          properties:
+            reviews:
+              type: array
+              description: Published reviews; empty when review features are disabled.
+              items:
+                $ref: "#/components/schemas/WorkersProviderReview"
+    WorkersProviderPatch:
+      type: object
+      description: Partial owner-only update. Public contact changes remain subject to consent and review rules.
+      properties:
+        providerType:
+          type: string
+          enum: [individual, business]
+        publicName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        businessName:
+          type: ["string", "null"]
+          maxLength: 120
+        introduction:
+          type: string
+          maxLength: 1500
+        businessInformation:
+          type: string
+          maxLength: 1000
+        availability:
+          type: string
+          maxLength: 300
+        deliveryModes:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+        qualifications:
+          type: array
+          maxItems: 15
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+        generalLocationSlug:
+          type: string
+          minLength: 1
+          maxLength: 80
+        generalLocationId:
+          type: integer
+          minimum: 1
+        privatePhone:
+          type: ["string", "null"]
+          maxLength: 40
+        privateEmail:
+          type: ["string", "null"]
+          format: email
+          maxLength: 160
+        publicPhone:
+          type: ["string", "null"]
+          maxLength: 40
+        publicWhatsApp:
+          type: ["string", "null"]
+          maxLength: 40
+        publicContactOptIn:
+          type: boolean
+        website:
+          type: string
+          maxLength: 0
+        status:
+          type: string
+          enum: [draft, pending_review, published, paused]
+    ReplaceWorkersProviderSkillsInput:
+      type: object
+      required: [skills]
+      properties:
+        skills:
+          type: array
+          maxItems: 25
+          items:
+            type: object
+            required: [skillName]
+            properties:
+              categorySlug:
+                type: string
+                minLength: 1
+                maxLength: 80
+              categoryId:
+                type: integer
+                minimum: 1
+              subcategoryId:
+                type: ["integer", "null"]
+                minimum: 1
+              skillName:
+                type: string
+                minLength: 2
+                maxLength: 120
+              experienceYears:
+                type: ["integer", "null"]
+                minimum: 0
+                maximum: 80
+    ReplaceWorkersProviderServiceAreasInput:
+      type: object
+      required: [areas]
+      properties:
+        areas:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            properties:
+              locationSlug:
+                type: string
+                minLength: 1
+                maxLength: 80
+              locationId:
+                type: integer
+                minimum: 1
+              coverageType:
+                type: string
+                enum: [primary, serves]
+                default: serves
     WorkersProviderInput:
       type: object
       required: [publicName]
@@ -2153,13 +2521,21 @@ components:
       allOf:
         - $ref: "#/components/schemas/WorkersPublicProvider"
         - type: object
-          required: [status, publicContactOptIn, publicContactPendingReview, replayed]
+          required: [status, publicContactOptIn, publicContactPendingReview]
           properties:
             status:
               type: string
               enum: [draft, pending_review, published, changes_requested, rejected, paused, suspended]
+            submittedAt:
+              type: ["string", "null"]
+              format: date-time
+            reviewedAt:
+              type: ["string", "null"]
+              format: date-time
             generalLocationId:
               type: ["integer", "null"]
+            generalLocationSlug:
+              type: ["string", "null"]
             privatePhone:
               type: ["string", "null"]
             privateEmail:
@@ -2172,8 +2548,16 @@ components:
               type: boolean
             publicContactPendingReview:
               type: boolean
+            skills:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkersProviderOwnerSkill"
             replayed:
               type: boolean
+            verificationCases:
+              type: array
+              items:
+                type: object
     WorkersPublicProvider:
       type: object
       required: [id, providerType, providerTypeCode, identity, businessName, introduction, generalLocation, primaryLocation, serviceAreas, serviceAreaDetails, skills, deliveryModes, qualifications, verificationStatus, reviewSummary, publicContact]
@@ -2225,19 +2609,7 @@ components:
         skills:
           type: array
           items:
-            type: object
-            required: [categoryId, categoryName, subcategory, serviceName, experienceYears]
-            properties:
-              categoryId:
-                type: string
-              categoryName:
-                type: string
-              subcategory:
-                type: ["string", "null"]
-              serviceName:
-                type: string
-              experienceYears:
-                type: ["integer", "null"]
+            $ref: "#/components/schemas/WorkersProviderPublicSkill"
         deliveryModes:
           type: array
           items:

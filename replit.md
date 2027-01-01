@@ -4,13 +4,14 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run test:marketplace` — isolated catalogue/pagination/photo regression checks; see `tests/README.md` (no database or running server needed)
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- Database schema changes use the guarded migration workflow documented in `lib/db/src/migrations/README.md`. Do not use Drizzle push or push-force to bypass migration safeguards.
 - Required env: `DATABASE_URL` — Postgres connection string
+- SekayiJobs API routes are disabled unless `SEKAYI_JOBS_API_ENABLED=true` is explicitly set for a separately approved release. The public Jobs UI remains Coming Soon.
 
 ## Stack
 
@@ -20,6 +21,8 @@ _Replace the heading above with the project's name, and this line with one sente
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
+
+Workers frontend calls use the handwritten `workersApi` in `artifacts/sekayi-mvp/src/modules/workers/workersApi.js`. Keep its request paths and response handling aligned with `lib/api-spec/openapi.yaml`; the Orval-generated clients are not the Workers UI client.
 
 ## Where things live
 

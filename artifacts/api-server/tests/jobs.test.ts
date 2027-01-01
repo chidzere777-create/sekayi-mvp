@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import { ApplyToJobsVacancyBody } from "@workspace/api-zod";
 import { canTransitionJobsApplication, formatEmployerApplication } from "../src/lib/jobsDomain";
+import { createJobsApiGate, isJobsApiEnabled } from "../src/lib/jobsApiGate";
 import { expressRequest } from "./support/express-request";
 
 const mocks = vi.hoisted(() => ({
@@ -52,6 +53,14 @@ function app() {
   return server;
 }
 
+function gatedApp() {
+  const server = express();
+  server.use(express.json());
+  server.use(createJobsApiGate());
+  server.use(jobsRouter);
+  return server;
+}
+
 describe("SekayiJobs API contract and public privacy", () => {
   beforeEach(() => mocks.select.mockReset());
 
@@ -80,6 +89,34 @@ describe("SekayiJobs API contract and public privacy", () => {
     expect(canTransitionJobsApplication("submitted", "under_review")).toBe(true);
     expect(canTransitionJobsApplication("submitted", "hired")).toBe(false);
     expect(canTransitionJobsApplication("withdrawn", "offered")).toBe(false);
+  });
+
+  it("blocks every Jobs endpoint by default before route handlers or database access", async () => {
+    const previousFlag = process.env.SEKAYI_JOBS_API_ENABLED;
+    delete process.env.SEKAYI_JOBS_API_ENABLED;
+    try {
+      expect(isJobsApiEnabled({})).toBe(false);
+      const server = gatedApp();
+      for (const [method, path] of [
+        ["GET", "/jobs/vacancies"],
+        ["GET", "/jobs/admin/access"],
+        ["POST", "/jobs/me/employer"],
+      ] as const) {
+        const response = await expressRequest(server, method, path);
+        expect(response.status).toBe(404);
+        expect(response.body).toEqual({ error: "Not found." });
+      }
+      expect(mocks.select).not.toHaveBeenCalled();
+    } finally {
+      if (previousFlag === undefined) delete process.env.SEKAYI_JOBS_API_ENABLED;
+      else process.env.SEKAYI_JOBS_API_ENABLED = previousFlag;
+    }
+  });
+
+  it("requires the exact true value to enable the Jobs API", () => {
+    expect(isJobsApiEnabled({ SEKAYI_JOBS_API_ENABLED: "true" })).toBe(true);
+    expect(isJobsApiEnabled({ SEKAYI_JOBS_API_ENABLED: "1" })).toBe(false);
+    expect(isJobsApiEnabled({ SEKAYI_JOBS_API_ENABLED: "TRUE" })).toBe(false);
   });
 
   it("projects only public vacancy fields and rejects access to the Jobs admin queue", async () => {
