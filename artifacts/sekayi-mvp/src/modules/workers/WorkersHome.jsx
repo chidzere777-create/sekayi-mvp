@@ -33,7 +33,7 @@ import WorkersAccountBar from "./WorkersAccountBar.jsx";
 import CustomerDashboard from "./CustomerDashboard.jsx";
 import WorkersDrawer from "./WorkersDrawer.jsx";
 import ProviderDashboard from "./ProviderDashboard.jsx";
-import SekayiJobs from "./SekayiJobs.jsx";
+import SekayiJobsComingSoon from "../../SekayiJobsComingSoon.jsx";
 import ServiceRequestModal from "./ServiceRequestModal.jsx";
 import WorkersBottomNav from "./WorkersBottomNav.jsx";
 import "./workers.css";
@@ -586,12 +586,7 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
         />
 
         {activeTab === "jobs" ? (
-          <SekayiJobs
-            locations={locations}
-            account={account}
-            onOpenAccount={() => navigateToTab("customer", "account")}
-            onBrowseServices={() => navigateToTab("discover")}
-          />
+          <SekayiJobsComingSoon embedded />
         ) : activeTab === "customer" ? (
           <CustomerDashboard
             account={account}

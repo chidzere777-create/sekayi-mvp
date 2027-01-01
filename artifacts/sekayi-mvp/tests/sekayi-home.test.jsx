@@ -7,7 +7,7 @@ import ServiceSwitcher from "../src/components/ServiceSwitcher.jsx";
 afterEach(cleanup);
 
 describe("Sekayi super-app entry", () => {
-  it("shows the original brand mark and direct service destinations", () => {
+  it("shows the original brand mark and illustrated direct service destinations", () => {
     render(<SekayiWelcomeHome />);
 
     expect(screen.getByRole("heading", { name: "Welcome" })).toBeTruthy();
@@ -15,6 +15,9 @@ describe("Sekayi super-app entry", () => {
     expect(screen.getByTestId("service-card-market").getAttribute("href")).toBe("/market");
     expect(screen.getByTestId("service-card-workers").getAttribute("href")).toBe("/workers");
     expect(screen.getByTestId("service-card-jobs").getAttribute("href")).toBe("/jobs");
+    expect(screen.getByTestId("service-card-market").querySelector("img").getAttribute("src")).toContain("sekayi-market-card.png");
+    expect(screen.getByTestId("service-card-workers").querySelector("img").getAttribute("src")).toContain("sekayi-workers-card.png");
+    expect(screen.getByTestId("service-card-jobs").querySelector("img").getAttribute("src")).toContain("sekayi-jobs-card.png");
   });
 
   it("exposes accessible destinations and marks the current service", () => {

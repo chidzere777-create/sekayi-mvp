@@ -1,182 +1,82 @@
 .sekayi-welcome {
-  display: grid;
+  display: flex;
   min-height: 100svh;
-  place-items: center;
-  padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+  justify-content: center;
+  align-items: flex-start;
+  padding: max(0px, env(safe-area-inset-top)) 12px max(28px, env(safe-area-inset-bottom));
   background: #fff;
   color: #202522;
   font-family: var(--font-body, Inter, system-ui, sans-serif);
 }
 
 .sekayi-welcome-content {
-  width: min(100%, 1000px);
+  width: min(100%, 1120px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 0;
 }
 
 .sekayi-welcome-logo {
   display: block;
-  width: clamp(126px, 20vw, 176px);
+  width: min(52vw, 624px);
   height: auto;
   object-fit: contain;
 }
 
 .sekayi-welcome h1 {
-  margin: 0 0 8px;
-  color: #222724;
-  font-size: clamp(28px, 4vw, 38px);
+  margin: -2px 0 clamp(8px, 2vw, 24px);
+  color: #656565;
+  font-size: clamp(24px, 5.2vw, 58px);
   font-weight: 700;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
   line-height: 1.1;
 }
 
 .sekayi-service-cards {
   display: grid;
-  width: 100%;
+  width: min(100%, 1120px);
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 2vw, 22px);
+  gap: clamp(7px, 1.2vw, 16px);
 }
 
 .sekayi-service-card {
-  --service-color: #246b43;
-  --service-tint: #eff7f1;
-  position: relative;
-  display: flex;
+  display: block;
   min-width: 0;
-  min-height: 228px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 11px;
-  padding: 22px 16px;
   overflow: hidden;
-  border: 1px solid #e4e9e5;
-  border-radius: 22px;
-  background: linear-gradient(155deg, #fff 30%, var(--service-tint));
-  color: #242a26;
-  text-align: center;
-  text-decoration: none;
-  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  border-radius: clamp(12px, 2.4vw, 28px);
+  line-height: 0;
+  box-shadow: 0 7px 18px rgb(24 40 30 / 10%);
+  transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
-.sekayi-service-card--market {
-  --service-color: #287448;
-  --service-tint: #edf7ef;
-}
-
-.sekayi-service-card--workers {
-  --service-color: #c65a16;
-  --service-tint: #fff3e9;
-}
-
-.sekayi-service-card--jobs {
-  --service-color: #0f766e;
-  --service-tint: #eaf7f5;
+.sekayi-service-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 365 / 489;
+  object-fit: cover;
 }
 
 .sekayi-service-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--service-color) 34%, #e4e9e5);
-  box-shadow: 0 12px 30px rgb(25 44 32 / 9%);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgb(24 40 30 / 14%);
 }
 
 .sekayi-service-card:focus-visible {
-  outline: 3px solid var(--service-color);
+  outline: 3px solid #222;
   outline-offset: 3px;
-}
-
-.sekayi-service-art {
-  display: grid;
-  width: 82px;
-  height: 82px;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--service-color) 15%, white);
-  border-radius: 25px;
-  background: color-mix(in srgb, var(--service-color) 10%, white);
-  color: var(--service-color);
-}
-
-.sekayi-service-name {
-  color: #222724;
-  font-size: 20px;
-  font-weight: 750;
-  line-height: 1.1;
-}
-
-.sekayi-service-label {
-  color: #505a53;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.sekayi-service-arrow {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  color: var(--service-color);
 }
 
 @media (max-width: 640px) {
   .sekayi-welcome {
-    padding-right: 18px;
-    padding-left: 18px;
-  }
-
-  .sekayi-welcome-content {
-    gap: 12px;
-  }
-
-  .sekayi-welcome-logo {
-    width: 116px;
-  }
-
-  .sekayi-welcome h1 {
-    margin-bottom: 6px;
+    padding-right: 10px;
+    padding-left: 10px;
   }
 
   .sekayi-service-cards {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .sekayi-service-card {
-    min-height: 92px;
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 14px;
-    padding: 12px 18px;
-    border-radius: 17px;
-    text-align: left;
-  }
-
-  .sekayi-service-art {
-    width: 58px;
-    height: 58px;
-    flex: none;
-    border-radius: 18px;
-  }
-
-  .sekayi-service-art svg {
-    width: 30px;
-    height: 30px;
-  }
-
-  .sekayi-service-name {
-    font-size: 18px;
-  }
-
-  .sekayi-service-label {
-    margin-left: auto;
-    margin-right: 22px;
-    text-align: right;
-  }
-
-  .sekayi-service-arrow {
-    top: 50%;
-    right: 14px;
-    transform: translateY(-50%);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
 }
 

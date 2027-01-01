@@ -9,7 +9,6 @@ import ProviderCard from "../src/modules/workers/ProviderCard.jsx";
 import ProviderProfile from "../src/modules/workers/ProviderProfile.jsx";
 import ProviderDashboard from "../src/modules/workers/ProviderDashboard.jsx";
 import CustomerDashboard from "../src/modules/workers/CustomerDashboard.jsx";
-import SekayiJobs from "../src/modules/workers/SekayiJobs.jsx";
 import { workersApi } from "../src/modules/workers/workersApi.js";
 import {
   PROFILE_PREVIEW,
@@ -54,11 +53,27 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers initial shell", () => {
-  it("opens the existing Jobs module immediately for the direct Jobs route", () => {
+  it("shows Coming Soon for an embedded Jobs route instead of mounting the Jobs module", () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
     render(<WorkersApp initialTab="jobs" />);
 
-    expect(screen.getByTestId("section-sekayi-jobs")).toBeTruthy();
+    expect(screen.getByTestId("sekayi-jobs-coming-soon")).toBeTruthy();
+    expect(screen.getByText("Coming soon")).toBeTruthy();
     expect(screen.getByTestId("tab-workers-jobs").getAttribute("aria-selected")).toBe("true");
+    expect(fetch.mock.calls.filter(([url]) => String(url).includes("/api/jobs/"))).toHaveLength(0);
+  });
+
+  it("keeps the Workers Jobs tab in Coming Soon without Jobs requests", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const user = userEvent.setup();
+    render(<WorkersApp />);
+
+    await user.click(screen.getByTestId("tab-workers-jobs"));
+
+    expect(screen.getByTestId("sekayi-jobs-coming-soon")).toBeTruthy();
+    expect(fetch.mock.calls.filter(([url]) => String(url).includes("/api/jobs/"))).toHaveLength(0);
   });
 
   it("does not show the Admin footer link unless the server confirms administrator access", async () => {
@@ -834,13 +849,13 @@ describe("SekayiWorkers initial shell", () => {
 
   it("lets visitors navigate between Discover, Sekayi Jobs, Account, and Provider Studio", async () => {
     const user = userEvent.setup();
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
     render(<WorkersApp />);
 
     await user.click(screen.getByTestId("tab-workers-jobs"));
-    expect(
-      screen.getByRole("heading", { name: /A better route/ }),
-    ).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Jobs areas" })).toBeTruthy();
+    expect(screen.getByTestId("sekayi-jobs-coming-soon")).toBeTruthy();
+    expect(fetch.mock.calls.filter(([url]) => String(url).includes("/api/jobs/"))).toHaveLength(0);
 
     await user.click(screen.getByTestId("tab-workers-customer"));
     expect(screen.getByRole("heading", { name: "Sekayi Account" })).toBeTruthy();
@@ -898,7 +913,7 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByRole("heading", { name: "Service providers" })).toBeTruthy();
 
     await user.click(screen.getByTestId("bottom-nav-jobs"));
-    expect(screen.getByRole("navigation", { name: "Jobs areas" })).toBeTruthy();
+    expect(screen.getByTestId("sekayi-jobs-coming-soon")).toBeTruthy();
     expect(screen.getByTestId("bottom-nav-jobs").getAttribute("aria-current")).toBe("page");
 
     await user.click(screen.getByTestId("bottom-nav-account"));
@@ -1810,11 +1825,14 @@ describe("Workers dispute screens", () => {
 });
 
 describe("Sekayi Jobs screens", () => {
-  it("renders the live Jobs module inside Workers", async () => {
+  it("renders only the Coming Soon notice inside Workers", async () => {
     const user = userEvent.setup();
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
     render(<WorkersApp />);
     await user.click(screen.getByTestId("tab-workers-jobs"));
-    expect(screen.getByRole("heading", { name: /A better route/ })).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Jobs areas" })).toBeTruthy();
+    expect(screen.getByTestId("sekayi-jobs-coming-soon")).toBeTruthy();
+    expect(screen.queryByTestId("section-sekayi-jobs")).toBeNull();
+    expect(fetch.mock.calls.filter(([url]) => String(url).includes("/api/jobs/"))).toHaveLength(0);
   });
 });

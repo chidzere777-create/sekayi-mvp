@@ -40,10 +40,12 @@ describe('Sekayi application route selection', () => {
     expect(getHomeHref('/sekayi/')).toBe('/sekayi/')
   })
 
-  it('mounts Market and direct Jobs surfaces from the selected URL', () => {
+  it('mounts Market separately and routes Jobs directly to its safe landing surface', () => {
     const mainSource = fs.readFileSync(path.resolve(__dirname, '../src/main.jsx'), 'utf8')
     expect(mainSource).toContain("activeSurface === 'market'")
-    expect(mainSource).toContain("activeSurface === 'jobs' ? 'jobs' : 'discover'")
+    expect(mainSource).toContain("activeSurface === 'jobs'")
+    expect(mainSource).toContain('<SekayiJobsComingSoon />')
+    expect(mainSource).toContain('<WorkersApp initialTab="discover" />')
   })
 
   it('provides one service switcher in both existing service shells', () => {

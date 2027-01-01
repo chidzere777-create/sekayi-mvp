@@ -1,0 +1,119 @@
+.sekayi-jobs-coming-soon {
+  min-height: 100svh;
+  padding: max(14px, env(safe-area-inset-top)) 16px 40px;
+  background: #fff;
+  color: #173f3b;
+  font-family: var(--font-body, Inter, system-ui, sans-serif);
+}
+
+.sekayi-jobs-coming-soon > .sekayi-service-switcher {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.sekayi-jobs-coming-soon-card {
+  display: flex;
+  width: min(100%, 480px);
+  min-height: 390px;
+  margin: clamp(36px, 9vh, 90px) auto 0;
+  padding: 34px 26px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #c8e7e2;
+  border-radius: 24px;
+  background: #f2fbf9;
+  text-align: center;
+}
+
+.sekayi-jobs-coming-soon-mark {
+  display: block;
+  width: 112px;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 5px 14px rgb(14 116 106 / 12%);
+}
+
+.sekayi-jobs-coming-soon-mark img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sekayi-jobs-coming-soon-kicker {
+  margin: 20px 0 8px;
+  color: #167c70;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.sekayi-jobs-coming-soon-card h1 {
+  margin: 0;
+  color: #123f3b;
+  font-size: clamp(30px, 8vw, 42px);
+  line-height: 1.1;
+}
+
+.sekayi-jobs-coming-soon-status {
+  margin: 12px 0 4px;
+  color: #14796e;
+  font-size: 20px;
+  font-weight: 750;
+}
+
+.sekayi-jobs-coming-soon-copy {
+  max-width: 34ch;
+  margin: 4px 0 22px;
+  color: #4e6662;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.sekayi-jobs-coming-soon-home {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #08796f;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sekayi-jobs-coming-soon-home:focus-visible {
+  outline: 3px solid #123f3b;
+  outline-offset: 3px;
+}
+
+.sekayi-jobs-coming-soon.is-embedded {
+  min-height: 300px;
+  padding: 24px 16px;
+  background: transparent;
+}
+
+.sekayi-jobs-coming-soon.is-embedded .sekayi-jobs-coming-soon-card {
+  min-height: 280px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.sekayi-jobs-coming-soon.is-embedded .sekayi-jobs-coming-soon-mark {
+  width: 76px;
+}
+
+.sekayi-jobs-coming-soon.is-embedded .sekayi-jobs-coming-soon-kicker {
+  margin-top: 12px;
+}
+
+@media (max-width: 420px) {
+  .sekayi-jobs-coming-soon-card {
+    min-height: 340px;
+    padding: 24px 18px;
+  }
+}

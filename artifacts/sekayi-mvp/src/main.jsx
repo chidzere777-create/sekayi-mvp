@@ -8,6 +8,7 @@ import { queryClient } from './queryClient.js'
 
 const MarketApp = lazy(() => import('./App.jsx'))
 const SekayiWelcomeHome = lazy(() => import('./SekayiWelcomeHome.jsx'))
+const SekayiJobsComingSoon = lazy(() => import('./SekayiJobsComingSoon.jsx'))
 const AdminAuthApp = lazy(() => import('./AdminAuthApp.jsx'))
 const WorkersApp = lazy(() => import('./modules/workers/WorkersApp.jsx'))
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '')
@@ -45,8 +46,10 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           ? <Suspense fallback={<p className="admin-auth-loading">Loading administrator access…</p>}><AdminAuthApp /></Suspense>
           : activeSurface === 'home'
             ? <Suspense fallback={<p className="market-loading">Loading Sekayi…</p>}><SekayiWelcomeHome /></Suspense>
-          : activeSurface === 'workers' || activeSurface === 'jobs'
-            ? <Suspense fallback={<p className="workers-loading">Loading SekayiWorkers…</p>}><WorkersApp initialTab={activeSurface === 'jobs' ? 'jobs' : 'discover'} /></Suspense>
+          : activeSurface === 'jobs'
+            ? <Suspense fallback={<p className="jobs-soon-loading">Loading SekayiJobs…</p>}><SekayiJobsComingSoon /></Suspense>
+            : activeSurface === 'workers'
+              ? <Suspense fallback={<p className="workers-loading">Loading SekayiWorkers…</p>}><WorkersApp initialTab="discover" /></Suspense>
             : activeSurface === 'market'
               ? <Suspense fallback={<p className="market-loading">Loading SekayiMarket…</p>}><MarketApp /></Suspense>
               : <Suspense fallback={<p className="market-loading">Loading page…</p>}><main className="sekayi-not-found"><h1>Page not found</h1><a href={`${basePath || ''}/`}>Return to Sekayi home</a></main></Suspense>}

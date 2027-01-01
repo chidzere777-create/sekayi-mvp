@@ -1,4 +1,3 @@
-import { ArrowUpRight, BriefcaseBusiness, ShoppingBasket, Wrench } from "lucide-react";
 import "./SekayiWelcomeHome.css";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -6,24 +5,21 @@ const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const services = [
   {
     name: "Market",
-    label: "SekayiMarket",
     href: `${basePath}/market`,
-    icon: ShoppingBasket,
     tone: "market",
+    image: `${import.meta.env.BASE_URL}sekayi-market-card.png`,
   },
   {
     name: "Workers",
-    label: "SekayiWorkers",
     href: `${basePath}/workers`,
-    icon: Wrench,
     tone: "workers",
+    image: `${import.meta.env.BASE_URL}sekayi-workers-card.png`,
   },
   {
     name: "Jobs",
-    label: "SekayiJobs",
     href: `${basePath}/jobs`,
-    icon: BriefcaseBusiness,
     tone: "jobs",
+    image: `${import.meta.env.BASE_URL}sekayi-jobs-card.png`,
   },
 ];
 
@@ -40,19 +36,15 @@ export default function SekayiWelcomeHome() {
         />
         <h1 id="sekayi-welcome-title">Welcome</h1>
         <nav className="sekayi-service-cards" aria-label="Sekayi services">
-          {services.map(({ name, label, href, icon: Icon, tone }) => (
+          {services.map(({ name, href, tone, image }) => (
             <a
               className={`sekayi-service-card sekayi-service-card--${tone}`}
               href={href}
+              aria-label={`${name}${name === "Jobs" ? ", coming soon" : ""}`}
               key={name}
               data-testid={`service-card-${tone}`}
             >
-              <span className="sekayi-service-art" aria-hidden="true">
-                <Icon size={44} strokeWidth={1.8} />
-              </span>
-              <span className="sekayi-service-name">{name}</span>
-              <span className="sekayi-service-label">{label}</span>
-              <ArrowUpRight className="sekayi-service-arrow" size={19} aria-hidden="true" />
+              <img src={image} alt="" aria-hidden="true" />
             </a>
           ))}
         </nav>
