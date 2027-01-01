@@ -828,10 +828,13 @@ describe("SekayiWorkers initial shell", () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
 
-    const headerMarketLink = screen.getByRole("link", {
-      name: "Return to SekayiMarket",
+    expect(screen.queryByRole("link", { name: "Return to SekayiMarket" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "SekayiMarket home" })).toBeNull();
+    const bottomNav = screen.getByRole("navigation", {
+      name: "SekayiWorkers customer navigation",
     });
-    expect(headerMarketLink.getAttribute("href")).toBe("/market");
+    expect(bottomNav.querySelectorAll("button")).toHaveLength(4);
+    expect(bottomNav.querySelector('[data-testid="bottom-nav-market"]')).toBeNull();
     await user.click(screen.getByTestId("services-toggle-workers-floating"));
     expect(screen.getByTestId("service-switcher-market").getAttribute("href")).toBe("/market");
     expect(screen.getByTestId("service-switcher-workers").getAttribute("aria-current")).toBe("page");

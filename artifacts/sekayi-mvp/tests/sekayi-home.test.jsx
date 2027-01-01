@@ -6,6 +6,7 @@ import ServiceSwitcher from "../src/components/ServiceSwitcher.jsx";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -21,6 +22,26 @@ describe("Sekayi super-app entry", () => {
     expect(screen.getByTestId("service-card-market").querySelector("img").getAttribute("src")).toContain("sekayi-market-card.png");
     expect(screen.getByTestId("service-card-workers").querySelector("img").getAttribute("src")).toContain("sekayi-workers-card.png");
     expect(screen.getByTestId("service-card-jobs").querySelector("img").getAttribute("src")).toContain("sekayi-jobs-card.png");
+  });
+
+  it.each([
+    ["Market", "market"],
+    ["Workers", "workers"],
+    ["Jobs", "jobs"],
+  ])("emphasizes %s and dims the other cards before navigation", (name, tone) => {
+    vi.useFakeTimers();
+    render(<SekayiWelcomeHome />);
+
+    fireEvent.click(screen.getByTestId(`service-card-${tone}`));
+
+    const selected = screen.getByTestId(`service-card-${tone}`);
+    expect(selected.classList.contains("is-selected")).toBe(true);
+    expect(selected.getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("status").textContent).toBe(`Opening ${name}`);
+
+    for (const otherTone of ["market", "workers", "jobs"].filter((value) => value !== tone)) {
+      expect(screen.getByTestId(`service-card-${otherTone}`).classList.contains("is-dimmed")).toBe(true);
+    }
   });
 
   it("opens and closes exactly three accessible service destinations", () => {

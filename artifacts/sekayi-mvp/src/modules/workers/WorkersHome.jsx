@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft,
   Armchair,
   Brush,
   Hammer,
@@ -22,7 +21,6 @@ import {
   Droplets,
   RotateCcw,
 } from "lucide-react";
-import { getMarketHref } from "../../appRouting.js";
 import ServiceSwitcher from "../../components/ServiceSwitcher.jsx";
 import { SERVICE_CATEGORIES } from "./serviceCategories.js";
 import { PROVIDERS } from "./providerData.js";
@@ -58,7 +56,6 @@ const PROVIDER_PAGE_SIZE = 50;
 
 export default function WorkersHome({ theme, onThemeChange, initialTab = "discover" }) {
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
-  const marketHref = getMarketHref(basePath);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [activeCustomerSection, setActiveCustomerSection] = useState("account");
   const [customerDestination, setCustomerDestination] = useState("home");
@@ -405,18 +402,14 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
   return (
     <div className="workers-app" data-active-tab={activeTab}>
       <header className="workers-header">
-        <a
-          className="workers-brand"
-          href={marketHref}
-          aria-label="SekayiMarket home"
-        >
+        <div className="workers-brand">
           <img
             className="workers-bear"
             src={`${import.meta.env.BASE_URL}sekayi-logo.png`}
             alt="Sekayi"
           />
           <span className="workers-tagline">Simple • Local • Trusted</span>
-        </a>
+        </div>
         <div className="workers-header-tools-left">
           <button
             type="button"
@@ -437,14 +430,6 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
               <Moon size={20} aria-hidden="true" />
             )}
           </button>
-          <a
-            className="workers-icon-button"
-            href={marketHref}
-            aria-label="Return to SekayiMarket"
-            title="Return to SekayiMarket"
-          >
-            <ArrowLeft size={20} aria-hidden="true" />
-          </a>
         </div>
         <div className="workers-header-actions">
           {activeTab === "discover" && !profile && (
