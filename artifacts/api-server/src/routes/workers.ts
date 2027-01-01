@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type RequestHandler, type Response } from "express";
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getAuth } from "@clerk/express";
 import {
   db,
@@ -670,11 +670,73 @@ router.get("/workers/providers", async (req, res) => {
   try {
     await ensureWorkersReferenceData();
     const query = ListProvidersQuery.parse(req.query);
+    const categoryFilter = query.categoryId?.toLowerCase() || "";
+    let matchingCategoryIds: number[] | null = null;
+    if (categoryFilter) {
+      const categories = await db
+        .select({
+          id: workersCategories.id,
+          slug: workersCategories.slug,
+          name: workersCategories.name,
+        })
+        .from(workersCategories);
+      matchingCategoryIds = categories
+        .filter(
+          (category) =>
+            category.slug.toLowerCase() === categoryFilter ||
+            category.name.toLowerCase() === categoryFilter,
+        )
+        .map((category) => category.id);
+      if (!matchingCategoryIds.length) {
+        res.set("X-Total-Count", "0");
+        res.json([]);
+        return;
+      }
+    }
+
+    const publishedOnly = eq(workersProviders.status, "published");
+    const providerWhere = matchingCategoryIds
+      ? and(
+          publishedOnly,
+          inArray(
+            workersProviders.id,
+            db
+              .selectDistinct({ providerId: workersProviderSkills.providerId })
+              .from(workersProviderSkills)
+              .where(inArray(workersProviderSkills.categoryId, matchingCategoryIds)),
+          ),
+        )
+      : publishedOnly;
+
+    // With no filters, the database can safely count and page the published
+    // directory before related public data is hydrated. Category IDs are also
+    // safely narrowed in SQL; text and location filters stay in application
+    // code because their exact matching depends on hydrated values and
+    // JavaScript substring semantics.
+    if (!query.search && !query.location) {
+      const [countRows, providerRows] = await Promise.all([
+        db
+          .select({ total: count() })
+          .from(workersProviders)
+          .where(providerWhere),
+        db
+          .select()
+          .from(workersProviders)
+          .where(providerWhere)
+          .orderBy(desc(workersProviders.updatedAt), desc(workersProviders.id))
+          .limit(query.limit)
+          .offset(query.offset),
+      ]);
+      const hydratedPage = await hydratePublicProviders(providerRows);
+      res.set("X-Total-Count", String(Number(countRows[0]?.total ?? 0)));
+      res.json(hydratedPage);
+      return;
+    }
 
     const publishedProviders = await db
       .select()
       .from(workersProviders)
-      .where(eq(workersProviders.status, "published"))
+      .where(providerWhere)
       .orderBy(desc(workersProviders.updatedAt), desc(workersProviders.id));
 
     const hydrated = await hydratePublicProviders(publishedProviders);
@@ -714,7 +776,6 @@ router.get("/workers/providers", async (req, res) => {
     }
 
     const searchTerm = query.search || "";
-    const categoryFilter = query.categoryId?.toLowerCase() || "";
 
     const filtered = hydrated.filter((provider) => {
       if (categoryFilter) {

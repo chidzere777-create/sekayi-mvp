@@ -47,6 +47,7 @@ import { expressRequest } from "./support/express-request";
 vi.mock("drizzle-orm", () => ({
   and: (...values: unknown[]) => values,
   asc: (...values: unknown[]) => values,
+  count: () => ({ kind: "count" }),
   desc: (...values: unknown[]) => values,
   eq: (...values: unknown[]) => values,
   gt: (...values: unknown[]) => values,
@@ -153,6 +154,103 @@ function queryResult(rows: unknown[]) {
   return query;
 }
 
+function containsValue(value: unknown, target: unknown): boolean {
+  if (value === target) return true;
+  return Array.isArray(value) && value.some((item) => containsValue(item, target));
+}
+
+function mockProviderDirectorySelects(results: unknown[][]) {
+  const selections: Array<{
+    selection: unknown;
+    where?: unknown;
+    limit?: number;
+    offset?: number;
+  }> = [];
+  const distinctSelections: Array<{ selection: unknown; where?: unknown }> = [];
+  let resultIndex = 0;
+  (db as any).select = vi.fn((selection: unknown) => {
+    const call = {
+      selection,
+      where: undefined as unknown,
+      limit: undefined as number | undefined,
+      offset: undefined as number | undefined,
+    };
+    selections.push(call);
+    let rows = [...(results[resultIndex++] ?? [])];
+    const query: any = {
+      from() { return query; },
+      innerJoin() { return query; },
+      leftJoin() { return query; },
+      where(condition: unknown) {
+        call.where = condition;
+        if (
+          rows.some((row: any) => typeof row?.status === "string") &&
+          containsValue(condition, "published")
+        ) {
+          rows = rows.filter((row: any) => row.status === "published");
+        }
+        return query;
+      },
+      orderBy() { return query; },
+      limit(value: number) {
+        call.limit = value;
+        return query;
+      },
+      offset(value: number) {
+        call.offset = value;
+        return query;
+      },
+      then(resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) {
+        const start = call.offset ?? 0;
+        const end = call.limit === undefined ? undefined : start + call.limit;
+        return Promise.resolve(rows.slice(start, end)).then(resolve, reject);
+      },
+    };
+    return query;
+  });
+  (db as any).selectDistinct = vi.fn((selection: unknown) => {
+    const call = { selection, where: undefined as unknown };
+    distinctSelections.push(call);
+    const query: any = {
+      from() { return query; },
+      where(condition: unknown) {
+        call.where = condition;
+        return query;
+      },
+    };
+    return query;
+  });
+  return { selections, distinctSelections };
+}
+
+function publicProviderRow(
+  id: number,
+  publicId: string,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    id,
+    publicId,
+    ownerAccountId: id + 100,
+    providerType: "individual",
+    publicName: `Provider ${id}`,
+    businessName: "",
+    introduction: "Pipe repair and installation",
+    businessInformation: "",
+    availability: "",
+    deliveryModes: [],
+    qualifications: [],
+    generalLocationId: null,
+    privatePhone: "+263771234567",
+    privateEmail: "private@example.test",
+    publicPhone: null,
+    publicWhatsApp: null,
+    publicContactOptIn: false,
+    status: "published",
+    ...overrides,
+  };
+}
+
 function mockWorkersAccountQueries() {
   let selectCall = 0;
   const rows = [
@@ -202,6 +300,7 @@ afterEach(() => {
   delete process.env.SEKAYI_WORKERS_TRANSACTIONS_ENABLED;
   setWorkersRateLimitUnavailableForTests(false);
   (db as any).select = undefined;
+  (db as any).selectDistinct = undefined;
   (db as any).update = undefined;
   (db as any).insert = undefined;
   (db as any).transaction = undefined;
@@ -240,6 +339,137 @@ describe("SekayiWorkers domain rules and privacy", () => {
     }
     expect(matchesPublicProviderSearch(provider, "carpentry")).toBe(false);
     expect(matchesPublicProviderSearch(provider, "  ")).toBe(true);
+  });
+
+  it("combines discovery filters before counting and paging, and returns only public fields", async () => {
+    const app = buildApp();
+    const providers = [
+      publicProviderRow(10, "provider-a", { generalLocationId: 1 }),
+      publicProviderRow(11, "provider-b", { generalLocationId: 2 }),
+      publicProviderRow(12, "provider-c"),
+      publicProviderRow(13, "provider-wrong-category", { generalLocationId: 1 }),
+      publicProviderRow(14, "provider-unpublished", {
+        generalLocationId: 1,
+        status: "pending_review",
+      }),
+    ];
+    const skills = [
+      ...[10, 11, 12, 14].map((providerId) => ({
+        providerId,
+        skillName: "Pipe installation",
+        experienceYears: null,
+        categorySlug: "plumbing",
+        categoryName: "Plumbing",
+        subcategoryName: null,
+      })),
+      {
+        providerId: 13,
+        skillName: "Pipe installation",
+        experienceYears: null,
+        categorySlug: "electrical",
+        categoryName: "Electrical",
+        subcategoryName: null,
+      },
+    ];
+    const locations = [
+      { id: 1, parentId: null, slug: "harare", name: "Harare", active: true },
+      { id: 2, parentId: 1, slug: "mbare", name: "Mbare", active: true },
+    ];
+    const { selections, distinctSelections } = mockProviderDirectorySelects([
+      [
+        { id: 1, slug: "plumbing", name: "Plumbing" },
+        { id: 2, slug: "electrical", name: "Electrical" },
+      ],
+      providers,
+      skills,
+      [{ providerId: 12, locationId: 2, slug: "mbare", name: "Mbare", coverageType: "primary" }],
+      locations,
+      locations,
+    ]);
+
+    const response = await expressRequest(
+      app,
+      "GET",
+      "/workers/providers?search=pipe&categoryId=plumbing&location=Harare&limit=1&offset=1",
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers["x-total-count"]).toBe("3");
+    expect(Array.isArray(response.body)).toBe(true);
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].id).toBe("provider-b");
+    expect(response.body.map((provider: any) => provider.id)).not.toContain("provider-unpublished");
+    expect(response.body[0]).not.toHaveProperty("privatePhone");
+    expect(response.body[0]).not.toHaveProperty("privateEmail");
+    expect(response.body[0]).not.toHaveProperty("ownerAccountId");
+    expect(response.body[0]).not.toHaveProperty("publicContactOptIn");
+    expect(selections[1].limit).toBeUndefined();
+    expect(distinctSelections).toHaveLength(1);
+    expect(distinctSelections[0].where).toEqual([undefined, [1]]);
+    expect(
+      containsValue(selections[1].where, (db as any).selectDistinct.mock.results[0].value),
+    ).toBe(true);
+  });
+
+  it("uses database count and pagination for the unfiltered published directory", async () => {
+    const app = buildApp();
+    const published = Array.from({ length: 4 }, (_, index) =>
+      publicProviderRow(index + 1, `provider-${index + 1}`, {
+        updatedAt: new Date(2026, 0, index + 1),
+      }),
+    );
+    const { selections } = mockProviderDirectorySelects([
+      [{ total: 4 }],
+      [...published, publicProviderRow(5, "provider-pending", { status: "pending_review" })],
+      [],
+      [],
+      [],
+    ]);
+
+    const response = await expressRequest(
+      app,
+      "GET",
+      "/workers/providers?limit=2&offset=2",
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers["x-total-count"]).toBe("4");
+    expect(response.body.map((provider: any) => provider.id)).toEqual([
+      "provider-3",
+      "provider-4",
+    ]);
+    expect(selections[1].limit).toBe(2);
+    expect(selections[1].offset).toBe(2);
+    expect(selections[2].where).toEqual([undefined, [3, 4]]);
+  });
+
+  it("returns an accurate empty page for combined discovery filters", async () => {
+    const app = buildApp();
+    const { selections } = mockProviderDirectorySelects([
+      [{ id: 2, slug: "electrical", name: "Electrical" }],
+      [publicProviderRow(20, "provider-no-match")],
+      [{
+        providerId: 20,
+        skillName: "Electrical wiring",
+        experienceYears: null,
+        categorySlug: "electrical",
+        categoryName: "Electrical",
+        subcategoryName: null,
+      }],
+      [],
+      [],
+    ]);
+
+    const response = await expressRequest(
+      app,
+      "GET",
+      "/workers/providers?search=carpentry&categoryId=electrical&limit=1&offset=0",
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers["x-total-count"]).toBe("0");
+    expect(response.body).toEqual([]);
+    expect(selections[1].limit).toBeUndefined();
   });
 
   it("validates dispute reasons and requires a meaningful customer description", () => {
