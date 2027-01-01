@@ -1,4 +1,5 @@
 # Path-filtered PR gate for Workers and Jobs release changes.
+# Trigger refresh after the workflow was installed on the default branch.
 name: Sekayi Workers and Jobs release checks
 
 on:
