@@ -1,19 +1,24 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { getMarketHref, getWorkersHref, resolveSekayiSurface } from '../src/appRouting.js'
+import { getHomeHref, getJobsHref, getMarketHref, getWorkersHref, resolveSekayiSurface } from '../src/appRouting.js'
 
 describe('Sekayi application route selection', () => {
-  it('keeps the Market as the default route', () => {
-    expect(resolveSekayiSurface('/')).toBe('market')
-    expect(resolveSekayiSurface(new URL('/?product=42', 'https://sekayi.test').pathname)).toBe('market')
-    expect(resolveSekayiSurface(new URL('/?shop=18', 'https://sekayi.test').pathname)).toBe('market')
+  it('uses the welcome page as the root and keeps Market on its own route', () => {
+    expect(resolveSekayiSurface('/')).toBe('home')
+    expect(resolveSekayiSurface('/market')).toBe('market')
+    expect(resolveSekayiSurface('/market/?product=42')).toBe('market')
+    expect(resolveSekayiSurface('/market/?shop=18')).toBe('market')
   })
 
-  it('selects Workers only for its root route with or without a trailing slash', () => {
+  it('selects Workers and Jobs directly, including route subpaths', () => {
     expect(resolveSekayiSurface('/workers')).toBe('workers')
     expect(resolveSekayiSurface('/workers/')).toBe('workers')
-    expect(resolveSekayiSurface('/workers/requests')).toBe('market')
+    expect(resolveSekayiSurface('/workers/requests')).toBe('workers')
+    expect(resolveSekayiSurface('/jobs')).toBe('jobs')
+    expect(resolveSekayiSurface('/jobs/')).toBe('jobs')
+    expect(resolveSekayiSurface('/jobs/applications')).toBe('jobs')
+    expect(resolveSekayiSurface('/unknown')).toBe('not-found')
   })
 
   it('preserves administrator and authentication route precedence', () => {
@@ -24,49 +29,39 @@ describe('Sekayi application route selection', () => {
   })
 
   it('supports routes under the configured artifact base path', () => {
+    expect(resolveSekayiSurface('/sekayi/', '/sekayi/')).toBe('home')
     expect(resolveSekayiSurface('/sekayi/workers', '/sekayi/')).toBe('workers')
-    expect(resolveSekayiSurface('/sekayi/workers/', '/sekayi/')).toBe('workers')
+    expect(resolveSekayiSurface('/sekayi/jobs', '/sekayi/')).toBe('jobs')
+    expect(resolveSekayiSurface('/sekayi/market', '/sekayi/')).toBe('market')
     expect(resolveSekayiSurface('/sekayi/admin/', '/sekayi/')).toBe('admin-auth')
     expect(getWorkersHref('/sekayi/')).toBe('/sekayi/workers')
-    expect(getMarketHref('/sekayi/')).toBe('/sekayi/')
+    expect(getJobsHref('/sekayi/')).toBe('/sekayi/jobs')
+    expect(getMarketHref('/sekayi/')).toBe('/sekayi/market')
+    expect(getHomeHref('/sekayi/')).toBe('/sekayi/')
   })
 
-  it('wires the Market floating SekayiWorkers shortcut to the existing Workers route while preserving dropdown access', () => {
+  it('mounts Market and direct Jobs surfaces from the selected URL', () => {
+    const mainSource = fs.readFileSync(path.resolve(__dirname, '../src/main.jsx'), 'utf8')
+    expect(mainSource).toContain("activeSurface === 'market'")
+    expect(mainSource).toContain("activeSurface === 'jobs' ? 'jobs' : 'discover'")
+  })
+
+  it('provides one service switcher in both existing service shells', () => {
     const appSource = fs.readFileSync(path.resolve(__dirname, '../src/App.jsx'), 'utf8')
-    const cssSource = fs.readFileSync(path.resolve(__dirname, '../src/App.css'), 'utf8')
+    const workersSource = fs.readFileSync(path.resolve(__dirname, '../src/modules/workers/WorkersHome.jsx'), 'utf8')
+    const switcherSource = fs.readFileSync(path.resolve(__dirname, '../src/components/ServiceSwitcher.jsx'), 'utf8')
 
-    expect(appSource).toContain('data-testid="link-sekayi-workers-shortcut"')
-    expect(appSource).toContain('href={getWorkersHref(import.meta.env.BASE_URL)}')
-    expect(appSource).toContain('<span>SekayiWorkers</span>')
-    expect(appSource).toContain("SekayiWorkers — Work • Skills • Opportunities")
-
-    expect(cssSource).toContain('.workers-quick-fab')
-    expect(cssSource).toContain('background: #E87524;')
-    expect(cssSource).toContain('border-radius: 999px;')
-    expect(cssSource).toContain('bottom: calc(74px + env(safe-area-inset-bottom));')
-    expect(cssSource).toContain('z-index: 35;')
-    expect(cssSource).toMatch(/@media \(min-width: 900px\)[\s\S]*?\.workers-quick-fab/)
-    expect(cssSource).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.workers-quick-fab \{ animation: none !important; \}/)
+    expect(appSource).toContain('<ServiceSwitcher active="market" />')
+    expect(workersSource).toContain('<ServiceSwitcher active={activeTab === "jobs" ? "jobs" : "workers"} />')
+    expect(switcherSource).toContain('getMarketHref(basePath)')
+    expect(switcherSource).toContain('getWorkersHref(basePath)')
+    expect(switcherSource).toContain('getJobsHref(basePath)')
+    expect(switcherSource).toContain('aria-current={active === id ? "page" : undefined}')
   })
 
-  it('wires the Workers floating Market shortcut to the existing Market route without disturbing the reverse shortcut', () => {
-    const workersSource = fs.readFileSync(path.resolve(__dirname, '../src/modules/workers/WorkersHome.jsx'), 'utf8')
-    const workersCss = fs.readFileSync(path.resolve(__dirname, '../src/modules/workers/workers.css'), 'utf8')
-
-    expect(workersSource).toContain('href={marketHref}')
-    expect(workersSource).toContain('aria-label="Go to Sekayi Market"')
-    expect(workersSource).toContain('data-testid="link-sekayi-market-shortcut"')
-    expect(workersSource).toContain('updateMarketFabVisibility')
-    expect(workersSource).toContain('data-occluded={marketFabOccluded ? "true" : undefined}')
-    expect(workersSource).not.toContain('className="workers-market-return"')
-    expect(workersCss).toContain('.workers-market-fab')
-    expect(workersCss).toContain('.workers-market-fab[data-occluded="true"]')
-    expect(workersCss).toContain('visibility: hidden;')
-    expect(workersCss).toContain('background: #1f5d3a;')
-    expect(workersCss).toContain('bottom: calc(76px + env(safe-area-inset-bottom));')
-    expect(workersCss).toContain('z-index: 34;')
-    expect(workersCss).toMatch(/@media \(min-width: 701px\)[\s\S]*?\.workers-market-fab/)
-    expect(workersCss).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.workers-market-fab \{[\s\S]*?animation: none;/)
-    expect(workersSource).toContain('data-testid="link-sekayi-market-shortcut"')
+  it('keeps the existing account and admin links in the Market menu', () => {
+    const appSource = fs.readFileSync(path.resolve(__dirname, '../src/App.jsx'), 'utf8')
+    expect(appSource).toContain("SekayiWorkers — Work • Skills • Opportunities")
+    expect(appSource).toContain("href={`${import.meta.env.BASE_URL}admin/bulk-listings`}")
   })
 })

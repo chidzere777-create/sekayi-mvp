@@ -11,7 +11,7 @@ function readInitialTheme() {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-export default function WorkersApp() {
+export default function WorkersApp({ initialTab = "discover" }) {
   const [theme, setTheme] = useState(readInitialTheme)
 
   useEffect(() => {
@@ -23,5 +23,5 @@ export default function WorkersApp() {
     }
   }, [theme])
 
-  return <WorkersHome theme={theme} onThemeChange={setTheme} />
+  return <WorkersHome theme={theme} onThemeChange={setTheme} initialTab={initialTab} />
 }

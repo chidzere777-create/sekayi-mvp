@@ -54,6 +54,13 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers initial shell", () => {
+  it("opens the existing Jobs module immediately for the direct Jobs route", () => {
+    render(<WorkersApp initialTab="jobs" />);
+
+    expect(screen.getByTestId("section-sekayi-jobs")).toBeTruthy();
+    expect(screen.getByTestId("tab-workers-jobs").getAttribute("aria-selected")).toBe("true");
+  });
+
   it("does not show the Admin footer link unless the server confirms administrator access", async () => {
     render(<WorkersApp />);
 
@@ -94,26 +101,15 @@ describe("SekayiWorkers initial shell", () => {
     expect(accessCheck).toHaveBeenCalledTimes(2);
   });
 
-  it("hides the floating Market link when it overlaps the Admin footer link", async () => {
-    vi.spyOn(workersApi, "checkAdminAccess").mockResolvedValue({
-      authorized: true,
-    });
+  it("opens the shared service navigation and marks Jobs as the current service", async () => {
     render(<WorkersApp />);
-
-    const fab = screen.getByTestId("link-sekayi-market-shortcut");
-    const adminLink = await screen.findByTestId("link-workers-admin");
-    fab.getBoundingClientRect = () => ({
-      left: 220, right: 310, top: 600, bottom: 640, width: 90, height: 40,
-    });
-    adminLink.getBoundingClientRect = () => ({
-      left: 230, right: 270, top: 610, bottom: 630, width: 40, height: 20,
-    });
-
-    window.dispatchEvent(new Event("scroll"));
-
-    await waitFor(() => {
-      expect(fab.getAttribute("data-occluded")).toBe("true");
-    });
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("tab-workers-jobs"));
+    await user.click(screen.getByText("Services"));
+    expect(screen.getByTestId("service-switcher-market").getAttribute("href")).toBe("/market");
+    expect(screen.getByTestId("service-switcher-workers").getAttribute("href")).toBe("/workers");
+    expect(screen.getByTestId("service-switcher-jobs").getAttribute("href")).toBe("/jobs");
+    expect(screen.getByTestId("service-switcher-jobs").getAttribute("aria-current")).toBe("page");
   });
 
   it("shows the approved About footer and verified Market support contacts", () => {
@@ -191,11 +187,10 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByRole("combobox", { name: "Service area" }).value).toBe(
       "Harare",
     );
-    const marketShortcut = screen.getByRole("link", {
-      name: "Go to Sekayi Market",
-    });
-    expect(marketShortcut.getAttribute("href")).toBe("/");
-    expect(marketShortcut.textContent).toBe("Market");
+    await user.click(screen.getByText("Services"));
+    const marketShortcut = screen.getByTestId("service-switcher-market");
+    expect(marketShortcut.getAttribute("href")).toBe("/market");
+    expect(screen.getByTestId("service-switcher-jobs").getAttribute("href")).toBe("/jobs");
     expect(document.querySelector(".workers-market-return")).toBeNull();
     expect(await screen.findByText("No providers in Harare")).toBeTruthy();
     expect(
@@ -814,18 +809,17 @@ describe("SekayiWorkers initial shell", () => {
     ).toBeTruthy();
   });
 
-  it("provides Market shortcuts and preserves the shared theme preference", async () => {
+  it("provides the shared service switcher and preserves the shared theme preference", async () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
 
     const headerMarketLink = screen.getByRole("link", {
       name: "Return to SekayiMarket",
     });
-    expect(headerMarketLink.getAttribute("href")).toBe("/");
-    const marketShortcut = screen.getByRole("link", {
-      name: "Go to Sekayi Market",
-    });
-    expect(marketShortcut.getAttribute("href")).toBe("/");
+    expect(headerMarketLink.getAttribute("href")).toBe("/market");
+    await user.click(screen.getByText("Services"));
+    expect(screen.getByTestId("service-switcher-market").getAttribute("href")).toBe("/market");
+    expect(screen.getByTestId("service-switcher-workers").getAttribute("aria-current")).toBe("page");
 
     const themeToggle = screen.getByRole("button", {
       name: "Switch to dark mode",

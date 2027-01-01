@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './App.css'
 import { getWorkersHref } from './appRouting.js'
+import ServiceSwitcher from './components/ServiceSwitcher.jsx'
 import { cartItemsFromResponse, marketplaceApi, productImageSrc } from './api.js'
 import {
   clearCheckoutAttempt,
@@ -18,7 +19,7 @@ import ShopCard from './components/market/ShopCard.jsx'
 import StorefrontPage from './components/market/StorefrontPage.jsx'
 import WelcomeSplash, { shouldShowWelcomeSplash } from './components/market/WelcomeSplash.jsx'
 import {
-  Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, HardHat, Home, LayoutGrid, Menu, MapPin, MessageCircle,
+  Baby, Bike, BookOpen, Boxes, ChevronLeft, ChevronRight, Download, Home, LayoutGrid, Menu, MapPin, MessageCircle,
   Moon, Package, Pencil, Plus, Search, Shirt, ShoppingBasket, ShoppingCart, Smartphone, Sofa, Sparkles, Store,
   Share2, Sun, Trash2, Trees, User, UtensilsCrossed, X, ZoomIn, ZoomOut, ArrowLeft, Briefcase,
 } from 'lucide-react'
@@ -1646,15 +1647,7 @@ function App() {
       </footer>
       {showWelcomeSplash && <WelcomeSplash onComplete={() => setShowWelcomeSplash(false)} />}
 
-      <a
-        className="workers-quick-fab"
-        href={getWorkersHref(import.meta.env.BASE_URL)}
-        aria-label="Go to SekayiWorkers"
-        data-testid="link-sekayi-workers-shortcut"
-      >
-        <HardHat size={16} strokeWidth={2.2} aria-hidden="true" />
-        <span>SekayiWorkers</span>
-      </a>
+      <ServiceSwitcher active="market" />
 
       <nav className={`bottom-nav${shopRouteId === null ? ' home-bottom-nav' : ''}`} aria-label="Primary">
         <button type="button" className="nav-item active" onClick={goHome}><Home size={20} /><span>Home</span></button>
