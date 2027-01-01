@@ -1,3 +1,4 @@
+# Path-filtered PR gate for Workers and Jobs release changes.
 name: Sekayi Workers and Jobs release checks
 
 on:
