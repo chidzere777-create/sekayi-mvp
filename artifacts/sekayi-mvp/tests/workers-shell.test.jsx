@@ -595,7 +595,7 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByText("Availability fixture")).toBeTruthy();
     expect(screen.getByText("Chitungwiza, Norton")).toBeTruthy();
     expect(
-      screen.getByText("Qualifications and training · provider-supplied"),
+      screen.getByRole("heading", { name: "Provider-supplied qualifications" }),
     ).toBeTruthy();
     expect(
       screen.getByText("Supplied by this provider; not verified by Sekayi."),
@@ -674,6 +674,101 @@ describe("SekayiWorkers initial shell", () => {
     expect(
       screen.getByText("No verification status supplied. No level is shown as earned."),
     ).toBeTruthy();
+  });
+
+  it("renders review summaries and published reviews only when they contain valid data", () => {
+    const provider = {
+      ...PROFILE_PREVIEW,
+      identity: { name: "Reviewed provider", image: null },
+      reviewSummary: { count: 2, averageRating: 4.5 },
+      reviews: [
+        { id: 1, rating: 5, comment: "Clear communication and careful work." },
+        { id: 2, rating: 3, comment: "" },
+      ],
+    };
+    render(
+      <ProviderProfile
+        provider={provider}
+        onRequestService={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByRole("region", { name: "Ratings and reviews" }),
+    ).toBeTruthy();
+    expect(screen.getByText("4.5 / 5")).toBeTruthy();
+    expect(
+      document.querySelector(".workers-review-summary").textContent,
+    ).toContain("2 reviews");
+    expect(screen.getByText("Clear communication and careful work.")).toBeTruthy();
+    expect(screen.getByText("5 / 5")).toBeTruthy();
+
+    cleanup();
+    render(
+      <ProviderProfile
+        provider={{
+          ...PROFILE_PREVIEW,
+          reviewSummary: { count: 0, averageRating: 7 },
+          reviews: [
+            { id: 3, rating: 0, comment: "Invalid rating should not render." },
+          ],
+        }}
+      />,
+    );
+    expect(
+      screen.queryByRole("region", { name: "Ratings and reviews" }),
+    ).toBeNull();
+    expect(screen.queryByText("Invalid rating should not render.")).toBeNull();
+    expect(screen.queryByText("0 reviews")).toBeNull();
+  });
+
+  it("keeps the mobile reading sequence clear and contact keyboard-accessible", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProviderProfile
+        provider={{
+          ...PROFILE_PREVIEW,
+          identity: { name: "Accessible provider", image: null },
+          skills: [
+            {
+              categoryId: "plumbing",
+              categoryName: "Plumbing",
+              serviceName: "Pipe repairs",
+              experienceYears: 4,
+            },
+          ],
+          publicContact: {
+            phone: "+263771234567",
+            whatsapp: null,
+            verified: false,
+          },
+          availability: "Weekdays",
+          qualifications: ["Trade certificate"],
+          deliveryModes: ["Travels to customers"],
+          serviceAreas: ["Norton"],
+        }}
+      />,
+    );
+
+    const core = screen.getByTestId("provider-profile-core");
+    const contact = screen.getByRole("region", { name: "Contact provider" });
+    const details = screen.getByTestId("provider-profile-details");
+    expect(core.compareDocumentPosition(contact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(contact.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Skills & services" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "When they work" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Provider-supplied qualifications" })).toBeTruthy();
+    const serviceDelivery = screen.getByText("Service delivery", {
+      selector: "dt",
+    });
+    expect(serviceDelivery.closest("dl")).toBeTruthy();
+
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByTestId("button-back-to-provider-directory"),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByTestId("link-provider-phone"));
   });
 
   it("uses a supplied photo and does not claim an absent verification level", () => {

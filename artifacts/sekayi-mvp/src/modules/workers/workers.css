@@ -1116,11 +1116,19 @@
   margin-top: 16px;
 }
 
-.workers-profile-main-column,
+.workers-profile-core,
 .workers-profile-side-column {
   display: grid;
   min-width: 0;
   gap: 14px;
+}
+
+.workers-profile-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-top: 16px;
 }
 
 .workers-profile-section,
@@ -1213,26 +1221,57 @@
 }
 
 .workers-qualification-list {
-  margin-top: 13px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  color: var(--ink);
-  font-size: 12px;
+  margin: 8px 0 0;
+  padding-left: 18px;
 }
 
-.workers-qualification-list p,
 .workers-qualification-list li {
   margin-top: 5px;
   color: var(--muted);
   font-size: 12px;
 }
 
-.workers-qualification-list .workers-provider-supplied-note {
+.workers-provider-supplied-note {
+  color: var(--muted);
+  font-size: 12px;
   line-height: 1.5;
 }
 
-.workers-qualification-list ul {
-  padding-left: 17px;
+.workers-review-summary {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.workers-review-summary strong {
+  color: var(--ink);
+}
+
+.workers-published-reviews {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workers-published-reviews li {
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.workers-published-reviews li strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.workers-published-reviews li p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .workers-profile-section-heading {
@@ -1345,11 +1384,12 @@
   font: inherit;
   font-size: 11px;
   font-weight: 700;
-  cursor: not-allowed;
+  cursor: pointer;
 }
 
 .workers-profile-actions button:disabled {
   opacity: 0.82;
+  cursor: not-allowed;
 }
 
 .workers-profile-actions button span {
@@ -1406,6 +1446,10 @@
   }
 
   .workers-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workers-profile-details {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1540,7 +1584,7 @@
   gap: 18px;
 }
 
-.workers-profile-main-column,
+.workers-profile-core,
 .workers-profile-side-column {
   gap: 16px;
 }
@@ -1565,9 +1609,9 @@
   font-size: 14px;
 }
 
-.workers-profile-actions a:focus-visible,
-.workers-category-toggle:focus-visible,
-.workers-profile-actions button:focus-visible {
+.workers-profile-view a:focus-visible,
+.workers-profile-view button:focus-visible,
+.workers-category-toggle:focus-visible {
   outline: 2px solid var(--workers-primary);
   outline-offset: 3px;
 }
