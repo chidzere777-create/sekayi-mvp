@@ -54,6 +54,19 @@ const CATEGORY_ICONS = {
 const MAX_SELECTED_PROVIDERS = 5;
 const PROVIDER_PAGE_SIZE = 50;
 
+function providerIdFromPathname(pathname, basePath) {
+  const providerPathPrefix = `${basePath}/workers/providers/`;
+  if (!pathname.startsWith(providerPathPrefix)) return null;
+
+  const encodedId = pathname.slice(providerPathPrefix.length);
+  if (!encodedId || encodedId.includes("/")) return null;
+  try {
+    return decodeURIComponent(encodedId);
+  } catch {
+    return encodedId;
+  }
+}
+
 export default function WorkersHome({ theme, onThemeChange, initialTab = "discover" }) {
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -260,19 +273,26 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
   }, [liveProviders, providerSort]);
 
   function closeProviderProfile() {
+    if (providerIdFromPathname(window.location.pathname, basePath)) {
+      if (window.history.state?.sekayiProviderProfileFromDirectory) {
+        window.history.back();
+        return;
+      }
+      window.history.replaceState({}, "", `${basePath}/workers`);
+    }
     profileRequestId.current += 1;
     setProfile(null);
     setProfileLoading(false);
     setProfileError("");
   }
 
-  async function openProviderProfile(selected) {
+  async function loadPublicProviderProfile(providerId) {
     const requestId = ++profileRequestId.current;
     setProfile(null);
     setProfileError("");
     setProfileLoading(true);
     try {
-      const currentProfile = await workersApi.getProvider(selected.id);
+      const currentProfile = await workersApi.getProvider(providerId);
       if (requestId === profileRequestId.current) {
         setProfile({ provider: currentProfile });
       }
@@ -286,6 +306,36 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
       if (requestId === profileRequestId.current) setProfileLoading(false);
     }
   }
+
+  async function openProviderProfile(selected) {
+    const providerPath = `${basePath}/workers/providers/${encodeURIComponent(selected.id)}`;
+    if (window.location.pathname !== providerPath) {
+      window.history.pushState(
+        { ...(window.history.state || {}), sekayiProviderProfileFromDirectory: true },
+        "",
+        providerPath,
+      );
+    }
+    await loadPublicProviderProfile(selected.id);
+  }
+
+  useEffect(() => {
+    function syncProviderProfileWithUrl() {
+      const providerId = providerIdFromPathname(window.location.pathname, basePath);
+      if (providerId) {
+        void loadPublicProviderProfile(providerId);
+        return;
+      }
+      profileRequestId.current += 1;
+      setProfile(null);
+      setProfileLoading(false);
+      setProfileError("");
+    }
+
+    syncProviderProfileWithUrl();
+    window.addEventListener("popstate", syncProviderProfileWithUrl);
+    return () => window.removeEventListener("popstate", syncProviderProfileWithUrl);
+  }, []);
 
   function navigateToTab(tab, customerSection = "account") {
     setSearchOpen(false);

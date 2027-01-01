@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render as renderWithTestingLibrary, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderWithTestingLibrary, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import WorkersApp from "../src/modules/workers/WorkersApp.jsx";
@@ -24,6 +24,7 @@ function render(ui, options) {
 }
 
 beforeEach(() => {
+  window.history.replaceState({}, "", "/workers");
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
   vi.spyOn(workersApi, "listProviders").mockResolvedValue({
@@ -46,6 +47,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState({}, "", "/workers");
   vi.restoreAllMocks();
   vi.useRealTimers();
   document.documentElement.removeAttribute("data-theme");
@@ -816,12 +818,121 @@ describe("SekayiWorkers initial shell", () => {
     expect(
       await screen.findByRole("heading", { name: "Published plumber" }),
     ).toBeTruthy();
+    expect(window.location.pathname).toBe("/workers/providers/public-provider");
     expect(screen.getByText("Pipe installation")).toBeTruthy();
     expect(screen.getByText("Mbare")).toBeTruthy();
     expect(screen.queryByText("+263771111111")).toBeNull();
     expect(
       screen.getByText("No direct contact details are available for this provider."),
     ).toBeTruthy();
+  });
+
+  it("loads a public provider profile from a direct URL", async () => {
+    const providerId = "11111111-1111-4111-8111-111111111111";
+    window.history.replaceState({}, "", `/workers/providers/${providerId}`);
+    const getProvider = vi.spyOn(workersApi, "getProvider").mockResolvedValue({
+      id: providerId,
+      identity: { name: "Deep-linked provider", image: null },
+      skills: [],
+      serviceAreas: [],
+      publicContact: null,
+    });
+
+    render(<WorkersApp />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Deep-linked provider" }),
+    ).toBeTruthy();
+    expect(getProvider).toHaveBeenCalledWith(providerId);
+  });
+
+  it("reloads a directly linked profile when the Workers app remounts", async () => {
+    const providerId = "22222222-2222-4222-8222-222222222222";
+    window.history.replaceState({}, "", `/workers/providers/${providerId}`);
+    const getProvider = vi.spyOn(workersApi, "getProvider").mockResolvedValue({
+      id: providerId,
+      identity: { name: "Refresh-safe provider", image: null },
+      skills: [],
+      serviceAreas: [],
+      publicContact: null,
+    });
+
+    const firstRender = render(<WorkersApp />);
+    expect(
+      await screen.findByRole("heading", { name: "Refresh-safe provider" }),
+    ).toBeTruthy();
+    firstRender.unmount();
+
+    render(<WorkersApp />);
+    expect(
+      await screen.findByRole("heading", { name: "Refresh-safe provider" }),
+    ).toBeTruthy();
+    expect(getProvider).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps browser back and forward synchronized with profile and discovery", async () => {
+    const user = userEvent.setup();
+    const providerId = "33333333-3333-4333-8333-333333333333";
+    vi.mocked(workersApi.listProviders).mockResolvedValue({
+      total: 1,
+      items: [{
+        id: providerId,
+        identity: { name: "History provider", image: null },
+        skills: [],
+        serviceAreas: [],
+      }],
+    });
+    const getProvider = vi.spyOn(workersApi, "getProvider").mockResolvedValue({
+      id: providerId,
+      identity: { name: "History provider", image: null },
+      skills: [],
+      serviceAreas: [],
+      publicContact: null,
+    });
+
+    render(<WorkersApp />);
+    await user.click(await screen.findByRole("button", { name: "View profile" }));
+    expect(window.location.pathname).toBe(`/workers/providers/${providerId}`);
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "History provider" }),
+    ).toBeTruthy();
+
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.pathname).toBe("/workers"));
+    expect(await screen.findByRole("heading", { name: "Service providers" })).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "History provider" }),
+    ).toBeNull();
+
+    act(() => window.history.forward());
+    await waitFor(() =>
+      expect(window.location.pathname).toBe(`/workers/providers/${providerId}`),
+    );
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "History provider" }),
+    ).toBeTruthy();
+    expect(getProvider).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a not-found error for invalid or missing provider URLs and returns to discovery", async () => {
+    const user = userEvent.setup();
+    const getProvider = vi
+      .spyOn(workersApi, "getProvider")
+      .mockRejectedValue(new Error("Provider profile not found."));
+
+    for (const providerId of [
+      "not-a-public-uuid",
+      "44444444-4444-4444-8444-444444444444",
+    ]) {
+      window.history.replaceState({}, "", `/workers/providers/${providerId}`);
+      const mounted = render(<WorkersApp />);
+      const errorAlert = await screen.findByRole("alert");
+      expect(errorAlert.textContent).toContain("Provider profile not found.");
+      expect(getProvider).toHaveBeenLastCalledWith(providerId);
+      await user.click(screen.getByRole("button", { name: "Back to directory" }));
+      expect(window.location.pathname).toBe("/workers");
+      mounted.unmount();
+    }
   });
 
   it("provides the shared service switcher and preserves the shared theme preference", async () => {
