@@ -184,12 +184,24 @@ router.get("/sellers", async (req, res) => {
   }
 });
 
+type PublicProductSeller = Pick<
+  typeof sellers.$inferSelect,
+  "id" | "name" | "whatsapp" | "location"
+>;
+
+const publicProductSellerSelection = {
+  id: sellers.id,
+  name: sellers.name,
+  whatsapp: sellers.whatsapp,
+  location: sellers.location,
+};
+
 const serializeProduct = ({
   product,
   seller,
 }: {
   product: Omit<typeof products.$inferSelect, "bulkImportKey">;
-  seller: typeof sellers.$inferSelect;
+  seller: PublicProductSeller;
 }) => ({
   id: product.id,
   name: product.name,
@@ -213,7 +225,7 @@ const serializeProduct = ({
 
 const getProductDetails = async (productId: number) => {
   const [row] = await db
-    .select({ product: products, seller: sellers })
+    .select({ product: products, seller: publicProductSellerSelection })
     .from(products)
     .innerJoin(sellers, eq(products.sellerId, sellers.id))
     .where(eq(products.id, productId))
@@ -247,7 +259,7 @@ const getOpenCart = async (buyerId: number, create = false) => {
 
 const serializeCart = async (cart: typeof carts.$inferSelect) => {
   const rows = await db
-    .select({ item: cartItems, product: products, seller: sellers })
+    .select({ item: cartItems, product: products, seller: publicProductSellerSelection })
     .from(cartItems)
     .innerJoin(products, eq(cartItems.productId, products.id))
     .innerJoin(sellers, eq(products.sellerId, sellers.id))
@@ -280,7 +292,7 @@ const serializeOrder = async (
   database: Pick<typeof db, "select"> = db,
 ) => {
   const rows = await database
-    .select({ item: orderItems, product: products, seller: sellers })
+    .select({ item: orderItems, product: products, seller: publicProductSellerSelection })
     .from(orderItems)
     .innerJoin(products, eq(orderItems.productId, products.id))
     .innerJoin(sellers, eq(orderItems.sellerId, sellers.id))
@@ -674,7 +686,7 @@ router.get("/products", async (req, res) => {
               hasImage: sql<boolean>`left(${products.image}, 11) like 'data:image/%'`,
               createdAt: products.createdAt, updatedAt: products.updatedAt,
             },
-            seller: sellers,
+            seller: publicProductSellerSelection,
           })
           .from(products)
           .innerJoin(sellers, eq(products.sellerId, sellers.id))
@@ -936,7 +948,7 @@ router.post("/buyers/:buyerId/orders", requireBuyerRouteOwner, async (req, res) 
       if (!cart) notFound("Open cart not found");
 
       const rows = await tx
-        .select({ item: cartItems, product: products, seller: sellers })
+        .select({ item: cartItems, product: products })
         .from(cartItems)
         .innerJoin(products, eq(cartItems.productId, products.id))
         .innerJoin(sellers, eq(products.sellerId, sellers.id))

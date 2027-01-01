@@ -146,6 +146,16 @@ describe('real marketplace route catalogue contracts with isolated Drizzle fixtu
   it('keeps listing JSON and its database projection lightweight, but detail retains the entire gallery', async () => {
     const listing = await request('GET', '/products?limit=20')
     expect(JSON.stringify(listing.body)).not.toContain('data:image')
+    expect(listing.body[0].seller).toEqual({
+      id: seller.id,
+      name: seller.name,
+      whatsapp: seller.whatsapp,
+      location: seller.location,
+    })
+    const listHydration = state.selections.find((selection: any) => selection?.product && selection?.seller)
+    expect(Object.keys(listHydration.seller)).toEqual(['id', 'name', 'whatsapp', 'location'])
+    expect(listHydration.seller).not.toHaveProperty('ownerCredentialHash')
+    expect(listHydration.seller).not.toHaveProperty('recoveryCodeHash')
     for (const p of listing.body) {
       expect(p.images).toEqual([])
       expect(p.image).toBe('')
@@ -158,6 +168,17 @@ describe('real marketplace route catalogue contracts with isolated Drizzle fixtu
     expect(detail.status).toBe(200)
     expect(detail.body.images).toEqual(photos)
     expect(detail.body.image).toBe(photos[0])
+    expect(detail.body.seller).toEqual({
+      id: seller.id,
+      name: seller.name,
+      whatsapp: seller.whatsapp,
+      location: seller.location,
+    })
+    const productHydrations = state.selections.filter((selection: any) => selection?.product && selection?.seller)
+    const detailHydration = productHydrations[productHydrations.length - 1]
+    expect(Object.keys(detailHydration.seller)).toEqual(['id', 'name', 'whatsapp', 'location'])
+    expect(detailHydration.seller).not.toHaveProperty('ownerCredentialHash')
+    expect(detailHydration.seller).not.toHaveProperty('recoveryCodeHash')
   })
 
   it('does not paginate the seller inventory down to the homepage sample', async () => {
@@ -271,6 +292,10 @@ describe('order persistence through the real create route with isolated fixtures
     })
 
     expect(result.status).toBe(201)
+    expect(state.selections).toContainEqual({
+      item: schema.cartItems,
+      product: schema.products,
+    })
     expect(result.body).toMatchObject({
       id: 1,
       buyerId: 1,
