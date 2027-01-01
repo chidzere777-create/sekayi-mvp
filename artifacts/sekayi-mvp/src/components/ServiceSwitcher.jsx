@@ -21,6 +21,7 @@ export default function ServiceSwitcher({ active, className = "" }) {
         type="button"
         className="services-floating-trigger"
         aria-label={open ? "Close services" : "Open services"}
+        title={open ? "Close services" : "Open services"}
         aria-expanded={open}
         aria-controls={menuId}
         aria-pressed={open}
@@ -28,7 +29,6 @@ export default function ServiceSwitcher({ active, className = "" }) {
         onClick={() => setOpen((value) => !value)}
       >
         {open ? <X size={20} aria-hidden="true" /> : <Plus size={20} aria-hidden="true" />}
-        <span>Services</span>
       </button>
       {open && (
         <nav id={menuId} className="sekayi-service-switcher-menu" aria-label="Choose a Sekayi service">

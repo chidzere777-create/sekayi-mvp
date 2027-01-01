@@ -181,7 +181,9 @@ describe('catalogue rendered by the real App and API client', () => {
     const toggle = screen.getByTestId('services-toggle-market-floating')
     expect(bottomNav.contains(toggle)).toBe(false)
     expect(toggle.parentElement.classList.contains('sekayi-service-switcher--floating')).toBe(true)
-    expect(toggle.textContent).toContain('Services')
+    expect(toggle.textContent.trim()).toBe('')
+    expect(toggle.getAttribute('aria-label')).toBe('Open services')
+    expect(toggle.getAttribute('title')).toBe('Open services')
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
 
     fireEvent.click(toggle)

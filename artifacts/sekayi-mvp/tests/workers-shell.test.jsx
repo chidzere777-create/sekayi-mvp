@@ -896,7 +896,7 @@ describe("SekayiWorkers initial shell", () => {
     expect(providerType.options[1].textContent).toBe("Business");
   });
 
-  it("keeps Services floating above customer bottom navigation", async () => {
+  it("keeps the icon-only service control floating above customer bottom navigation", async () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
 
@@ -904,7 +904,11 @@ describe("SekayiWorkers initial shell", () => {
     const services = screen.getByTestId("services-toggle-workers-floating");
     expect(services.closest(".workers-bottom-nav")).toBeNull();
     expect(services.parentElement.classList.contains("sekayi-service-switcher--floating")).toBe(true);
+    expect(services.textContent.trim()).toBe("");
+    expect(services.getAttribute("aria-label")).toBe("Open services");
+    expect(services.getAttribute("title")).toBe("Open services");
     fireEvent.click(services);
+    expect(screen.getByRole("button", { name: "Close services" }).getAttribute("title")).toBe("Close services");
     expect(screen.getByTestId("service-switcher-market").getAttribute("href")).toBe("/market");
     expect(screen.getByTestId("service-switcher-workers").getAttribute("href")).toBe("/workers");
     expect(screen.getByTestId("service-switcher-jobs").getAttribute("href")).toBe("/jobs");

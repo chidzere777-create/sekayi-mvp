@@ -29,12 +29,15 @@ describe("Sekayi super-app entry", () => {
     render(<ServiceSwitcher active="jobs" />);
 
     const open = screen.getByRole("button", { name: "Open services" });
-    expect(open.textContent).toContain("Services");
+    expect(open.textContent.trim()).toBe("");
+    expect(open.getAttribute("title")).toBe("Open services");
     expect(open.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("navigation", { name: "Choose a Sekayi service" })).toBeNull();
 
     fireEvent.click(open);
     const close = screen.getByRole("button", { name: "Close services" });
+    expect(close.textContent.trim()).toBe("");
+    expect(close.getAttribute("title")).toBe("Close services");
     expect(close.getAttribute("aria-expanded")).toBe("true");
     const menu = screen.getByRole("navigation", { name: "Choose a Sekayi service" });
     expect(menu.querySelectorAll("a")).toHaveLength(3);
