@@ -277,7 +277,10 @@ async function getOwnedProviderOrThrow(accountId: number) {
   return provider;
 }
 
-async function hydratePublicProviders(providerRows: Array<typeof workersProviders.$inferSelect>) {
+async function hydratePublicProviders(
+  providerRows: Array<typeof workersProviders.$inferSelect>,
+  options: { includeSkillSubcategoryIds?: boolean } = {},
+) {
   if (!providerRows.length) return [];
   const providerIds = providerRows.map((row) => row.id);
 
@@ -287,6 +290,7 @@ async function hydratePublicProviders(providerRows: Array<typeof workersProvider
         providerId: workersProviderSkills.providerId,
         skillName: workersProviderSkills.skillName,
         experienceYears: workersProviderSkills.experienceYears,
+        subcategoryId: workersProviderSkills.subcategoryId,
         categorySlug: workersCategories.slug,
         categoryName: workersCategories.name,
         subcategoryName: workersSubcategories.name,
@@ -357,16 +361,17 @@ async function hydratePublicProviders(providerRows: Array<typeof workersProvider
 
   return providerRows.map((provider) => {
     const ratings = reviewsByProvider.get(provider.id) ?? [];
+    const providerSkills = skillsByProvider.get(provider.id) ?? [];
     const averageRating = ratings.length
       ? Number((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length).toFixed(2))
       : null;
 
-    return formatPublicProvider({
+    const publicProvider = formatPublicProvider({
       provider,
       generalLocationName: provider.generalLocationId
         ? locationById.get(provider.generalLocationId) ?? null
         : null,
-      skills: (skillsByProvider.get(provider.id) ?? []).map((skill) => ({
+      skills: providerSkills.map((skill) => ({
         categoryId: skill.categorySlug,
         categoryName: skill.categoryName,
         subcategory: skill.subcategoryName ?? null,
@@ -385,6 +390,14 @@ async function hydratePublicProviders(providerRows: Array<typeof workersProvider
         averageRating,
       },
     });
+    if (!options.includeSkillSubcategoryIds) return publicProvider;
+    return {
+      ...publicProvider,
+      skills: publicProvider.skills.map((skill, index) => ({
+        ...skill,
+        subcategoryId: providerSkills[index]?.subcategoryId ?? null,
+      })),
+    };
   });
 }
 
@@ -908,7 +921,9 @@ router.get("/workers/me/provider", requireSekayiAccount, async (req, res) => {
       return;
     }
 
-    const [publicView] = await hydratePublicProviders([provider]);
+    const [publicView] = await hydratePublicProviders([provider], {
+      includeSkillSubcategoryIds: true,
+    });
     const [generalLoc] = provider.generalLocationId
       ? await db
           .select({ slug: workersLocations.slug })
@@ -1031,7 +1046,9 @@ router.post(
         return { provider: insertedProvider, replayed: false };
       });
 
-      const [publicView] = await hydratePublicProviders([creation.provider]);
+      const [publicView] = await hydratePublicProviders([creation.provider], {
+        includeSkillSubcategoryIds: true,
+      });
       res.status(creation.replayed ? 200 : 201).json({
         ...publicView,
         status: creation.provider.status,
@@ -1189,7 +1206,9 @@ router.patch(
         return rows;
       });
 
-      const [publicView] = await hydratePublicProviders([updated]);
+      const [publicView] = await hydratePublicProviders([updated], {
+        includeSkillSubcategoryIds: true,
+      });
       res.json({
         ...publicView,
         status: updated.status,
@@ -1234,6 +1253,25 @@ router.put(
           categoryId: item.categoryId,
           categorySlug: item.categorySlug,
         });
+        if (item.subcategoryId !== undefined && item.subcategoryId !== null) {
+          const [subcategory] = await db
+            .select({ id: workersSubcategories.id })
+            .from(workersSubcategories)
+            .where(
+              and(
+                eq(workersSubcategories.id, item.subcategoryId),
+                eq(workersSubcategories.categoryId, categoryId),
+                eq(workersSubcategories.active, true),
+              ),
+            )
+            .limit(1);
+          if (!subcategory) {
+            throw new WorkersHttpError(
+              400,
+              "Select an active subcategory within the selected category.",
+            );
+          }
+        }
         const dedupeKey = `${categoryId}:${item.skillName.toLowerCase()}`;
         if (seenSkills.has(dedupeKey)) continue;
         seenSkills.add(dedupeKey);
@@ -1255,7 +1293,9 @@ router.put(
         }
       });
 
-      const [publicView] = await hydratePublicProviders([provider]);
+      const [publicView] = await hydratePublicProviders([provider], {
+        includeSkillSubcategoryIds: true,
+      });
       res.json({ skills: publicView.skills });
     } catch (error) {
       handleWorkersError(req, res, error);

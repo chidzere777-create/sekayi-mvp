@@ -2576,7 +2576,11 @@
 
 .workers-skill-editor-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(100px, 140px) auto;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(140px, 200px)
+    minmax(100px, 140px)
+    auto;
   gap: 10px;
   align-items: center;
   width: 100%;
@@ -2596,7 +2600,8 @@
   font-weight: 700;
 }
 
-.workers-skill-editor-row input {
+.workers-skill-editor-row input,
+.workers-skill-editor-row select {
   width: 100%;
   min-width: 0;
   padding: 6px 8px;

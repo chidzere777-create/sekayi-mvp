@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Send, ShieldCheck, Trash2 } from "lucide-react";
-import { SERVICE_CATEGORIES } from "./serviceCategories.js";
 import { workersApi } from "./workersApi.js";
 
 const PROVIDER_STATUS_COPY = {
@@ -50,6 +49,9 @@ function normalizeSkill(skill) {
   return {
     categorySlug: String(skill.categorySlug ?? skill.categoryId ?? "").trim(),
     skillName: String(skill.skillName ?? skill.serviceName ?? "").trim(),
+    ...(skill.subcategoryId === null || skill.subcategoryId === undefined
+      ? {}
+      : { subcategoryId: Number(skill.subcategoryId) }),
     experienceYears: skill.experienceYears ?? null,
   };
 }
@@ -69,6 +71,7 @@ function skillSetFingerprint(skills) {
       JSON.stringify([
         skill.categorySlug.toLowerCase(),
         skill.skillName.toLowerCase(),
+        skill.subcategoryId,
         skill.experienceYears,
       ]),
     )
@@ -151,10 +154,14 @@ export default function ProviderDashboard({
   const [qualifications, setQualifications] = useState([]);
   const [qualificationDraft, setQualificationDraft] = useState("");
   const [deliveryModes, setDeliveryModes] = useState([]);
+  const [providerCategories, setProviderCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
 
   // Skills & service areas
   const [skills, setSkills] = useState([]);
-  const [newSkillCategory, setNewSkillCategory] = useState(SERVICE_CATEGORIES[0].id);
+  const [newSkillCategory, setNewSkillCategory] = useState("");
+  const [newSkillSubcategoryId, setNewSkillSubcategoryId] = useState("");
   const [newSkillName, setNewSkillName] = useState("");
   const [newSkillYears, setNewSkillYears] = useState("");
   const [selectedAreaSlugs, setSelectedAreaSlugs] = useState(["harare"]);
@@ -165,6 +172,14 @@ export default function ProviderDashboard({
   const selectableLocations = locations.filter(
     (loc) => loc.locationType === "city" || loc.locationType === "suburb",
   );
+  const newSkillCategoryDetails = providerCategories.find(
+    (category) => category.id === newSkillCategory,
+  );
+  const newSkillSubcategories = Array.isArray(
+    newSkillCategoryDetails?.subcategories,
+  )
+    ? newSkillCategoryDetails.subcategories
+    : [];
 
   async function loadProviderWorkspace(hasAccount = Boolean(account)) {
     if (!hasAccount) {
@@ -207,11 +222,22 @@ export default function ProviderDashboard({
         (profile.skills || []).map((skill) => ({
           categorySlug: skill.categoryId,
           skillName: skill.serviceName,
+          subcategoryId: skill.subcategoryId ?? null,
+          subcategory: skill.subcategory ?? null,
           experienceYears: skill.experienceYears ?? null,
         })),
       );
+      const serviceAreaDetails = Array.isArray(profile.serviceAreaDetails)
+        ? profile.serviceAreaDetails
+        : [];
+      const primaryAreas = serviceAreaDetails.filter(
+        (area) => area.coverageType === "primary",
+      );
+      const otherAreas = serviceAreaDetails.filter(
+        (area) => area.coverageType !== "primary",
+      );
       setSelectedAreaSlugs(
-        (profile.serviceAreaDetails || []).map((area) => area.slug),
+        [...primaryAreas, ...otherAreas].map((area) => area.slug),
       );
 
       const [reqRows, bookingRows, disputeData] = transactionsEnabled
@@ -266,6 +292,36 @@ export default function ProviderDashboard({
   useEffect(() => {
     loadProviderWorkspace();
   }, [account?.publicId, transactionsEnabled]);
+
+  useEffect(() => {
+    let active = true;
+    workersApi
+      .listCategories()
+      .then((rows) => {
+        if (!active) return;
+        if (!Array.isArray(rows)) {
+          throw new Error("Active service categories are unavailable.");
+        }
+        setProviderCategories(rows);
+        setCategoriesError("");
+        setNewSkillCategory((current) =>
+          current && rows.some((category) => category.id === current)
+            ? current
+            : rows[0]?.id || "",
+        );
+        setCategoriesLoading(false);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setCategoriesError(
+          error.message || "Active service categories are unavailable.",
+        );
+        setCategoriesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     setVisibleRecoveryCode(latestRecoveryCode || "");
@@ -379,7 +435,7 @@ export default function ProviderDashboard({
   async function handleSaveSkills() {
     if (!beginSave("skills")) return;
     try {
-      const result = await workersApi.replaceMySkills(skills);
+      const result = await workersApi.replaceMySkills(skills.map(normalizeSkill));
       if (
         !Array.isArray(result?.skills) ||
         JSON.stringify(skillSetFingerprint(skills)) !==
@@ -389,7 +445,12 @@ export default function ProviderDashboard({
           "The server did not confirm the selected skills. Your selections are still here; refresh and try again.",
         );
       }
-      setSkills(result.skills.map(normalizeSkill));
+      setSkills(
+        result.skills.map((skill) => ({
+          ...normalizeSkill(skill),
+          subcategory: skill.subcategory ?? null,
+        })),
+      );
       onSkillsSaved?.();
       showSaveConfirmation("skills", "Skills saved successfully.");
     } catch (err) {
@@ -409,11 +470,15 @@ export default function ProviderDashboard({
       {
         categorySlug: newSkillCategory,
         skillName: newSkillName.trim(),
+        subcategoryId: newSkillSubcategoryId
+          ? Number(newSkillSubcategoryId)
+          : null,
         experienceYears: newSkillYears ? Number(newSkillYears) : null,
       },
     ]);
     setNewSkillName("");
     setNewSkillYears("");
+    setNewSkillSubcategoryId("");
   }
 
   function handleAddQualification() {
@@ -807,15 +872,56 @@ export default function ProviderDashboard({
                   {saveConfirmation.text}
                 </p>
               )}
+              {categoriesLoading && (
+                <p className="workers-directory-description" role="status">
+                  Loading active service categories and subcategories…
+                </p>
+              )}
+              {categoriesError && (
+                <p className="workers-error-banner" role="alert">
+                  Active service taxonomy is unavailable. Existing skills are
+                  preserved, but category and subcategory edits are disabled.
+                </p>
+              )}
+              {!categoriesLoading &&
+                !categoriesError &&
+                providerCategories.length === 0 && (
+                  <p className="workers-directory-description" role="status">
+                    No active service categories are available.
+                  </p>
+                )}
               <div className="workers-form-row">
                 <select
                   aria-label="Skill category"
                   value={newSkillCategory}
-                  onChange={(e) => setNewSkillCategory(e.target.value)}
+                  disabled={categoriesLoading || Boolean(categoriesError) || !providerCategories.length}
+                  onChange={(e) => {
+                    setNewSkillCategory(e.target.value);
+                    setNewSkillSubcategoryId("");
+                  }}
                 >
-                  {SERVICE_CATEGORIES.map((category) => (
+                  {providerCategories.map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="New skill subcategory"
+                  value={newSkillSubcategoryId}
+                  disabled={
+                    categoriesLoading ||
+                    Boolean(categoriesError) ||
+                    !newSkillCategory
+                  }
+                  onChange={(event) =>
+                    setNewSkillSubcategoryId(event.target.value)
+                  }
+                >
+                  <option value="">No subcategory</option>
+                  {newSkillSubcategories.map((subcategory) => (
+                    <option key={subcategory.id} value={String(subcategory.id)}>
+                      {subcategory.name}
                     </option>
                   ))}
                 </select>
@@ -834,51 +940,131 @@ export default function ProviderDashboard({
                   placeholder="Years"
                   aria-label="Years of experience for new skill"
                 />
-                <button type="button" className="workers-reset-button" onClick={handleAddSkill}>
+                <button
+                  type="button"
+                  className="workers-reset-button"
+                  onClick={handleAddSkill}
+                  disabled={
+                    !newSkillCategory ||
+                    categoriesLoading ||
+                    Boolean(categoriesError)
+                  }
+                >
                   <Plus size={14} aria-hidden="true" /> Add skill
                 </button>
               </div>
               <ul className="workers-chip-edit-list workers-skill-editor-list">
-                {skills.map((skill, idx) => (
-                  <li
-                    key={`${skill.categorySlug}-${skill.skillName}-${idx}`}
-                    className="workers-skill-chip workers-skill-editor-row"
-                  >
-                    <span>{skill.skillName} ({skill.categorySlug})</span>
-                    <label>
-                      Years
-                      <input
-                        type="number"
-                        min={0}
-                        max={80}
-                        step={1}
-                        value={skill.experienceYears ?? ""}
-                        aria-label={`Years of experience in ${skill.skillName}`}
-                        onChange={(event) =>
-                          setSkills((current) =>
-                            current.map((item, itemIndex) =>
-                              itemIndex === idx
-                                ? {
-                                    ...item,
-                                    experienceYears: event.target.value
-                                      ? Number(event.target.value)
-                                      : null,
-                                  }
-                                : item,
-                            ),
+                {skills.map((skill, idx) => {
+                  const category = providerCategories.find(
+                    (item) => item.id === skill.categorySlug,
+                  );
+                  const subcategories = Array.isArray(category?.subcategories)
+                    ? category.subcategories
+                    : [];
+                  const currentSubcategoryIsActive = subcategories.some(
+                    (item) => Number(item.id) === Number(skill.subcategoryId),
+                  );
+                  return (
+                    <li
+                      key={`${skill.categorySlug}-${skill.skillName}-${idx}`}
+                      className="workers-skill-chip workers-skill-editor-row"
+                    >
+                      <span>
+                        {skill.skillName} (
+                        {category?.name || skill.categorySlug})
+                      </span>
+                      <label>
+                        Subcategory
+                        <select
+                          aria-label={`Subcategory for ${skill.skillName}`}
+                          value={
+                            skill.subcategoryId === null ||
+                            skill.subcategoryId === undefined
+                              ? ""
+                              : String(skill.subcategoryId)
+                          }
+                          disabled={
+                            categoriesLoading ||
+                            Boolean(categoriesError) ||
+                            !category
+                          }
+                          onChange={(event) =>
+                            setSkills((current) =>
+                              current.map((item, itemIndex) => {
+                                if (itemIndex !== idx) return item;
+                                const selected = subcategories.find(
+                                  (subcategory) =>
+                                    String(subcategory.id) === event.target.value,
+                                );
+                                return {
+                                  ...item,
+                                  subcategoryId: selected
+                                    ? Number(selected.id)
+                                    : null,
+                                  subcategory: selected?.name ?? null,
+                                };
+                              }),
+                            )
+                          }
+                        >
+                          <option value="">No subcategory</option>
+                          {skill.subcategoryId !== null &&
+                            skill.subcategoryId !== undefined &&
+                            !currentSubcategoryIsActive && (
+                              <option value={String(skill.subcategoryId)}>
+                                Existing unavailable:{" "}
+                                {skill.subcategory || "subcategory"}
+                              </option>
+                            )}
+                          {subcategories.map((subcategory) => (
+                            <option
+                              key={subcategory.id}
+                              value={String(subcategory.id)}
+                            >
+                              {subcategory.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Years
+                        <input
+                          type="number"
+                          min={0}
+                          max={80}
+                          step={1}
+                          value={skill.experienceYears ?? ""}
+                          aria-label={`Years of experience in ${skill.skillName}`}
+                          onChange={(event) =>
+                            setSkills((current) =>
+                              current.map((item, itemIndex) =>
+                                itemIndex === idx
+                                  ? {
+                                      ...item,
+                                      experienceYears: event.target.value
+                                        ? Number(event.target.value)
+                                        : null,
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${skill.skillName}`}
+                        onClick={() =>
+                          setSkills((prev) =>
+                            prev.filter((_, itemIndex) => itemIndex !== idx),
                           )
                         }
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${skill.skillName}`}
-                      onClick={() => setSkills((prev) => prev.filter((_, i) => i !== idx))}
-                    >
-                      <Trash2 size={12} aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
+                      >
+                        <Trash2 size={12} aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
               <div>
                 <button

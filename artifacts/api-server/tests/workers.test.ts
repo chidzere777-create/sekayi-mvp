@@ -6,6 +6,7 @@ import {
   workersBookings,
   workersNotifications,
   workersProviders,
+  workersProviderSkills,
   workersQuotes,
   workersRequestRecipients,
 } from "@workspace/db";
@@ -144,7 +145,11 @@ function queryResult(rows: unknown[]) {
   const query: any = {
     from() { return query; },
     innerJoin() { return query; },
-    where() { return query; },
+    leftJoin() { return query; },
+    where(condition: unknown) {
+      query.whereCondition = condition;
+      return query;
+    },
     orderBy() { return query; },
     limit: async () => rows,
     then(resolve: any, reject: any) {
@@ -249,6 +254,74 @@ function publicProviderRow(
     publicContactOptIn: false,
     status: "published",
     ...overrides,
+  };
+}
+
+function mockProviderSkillUpdateDatabase(
+  subcategoryRows: unknown[],
+) {
+  const provider = publicProviderRow(7, "provider-owned", {
+    ownerAccountId: 1,
+  });
+  const selectRows = [
+    [{ sessionId: 2, id: 1, publicId: "account-1" }],
+    [{ role: "provider" }],
+    [provider],
+    [{ id: 3 }],
+    subcategoryRows,
+    [{
+      providerId: 7,
+      skillName: "Pipe repairs",
+      experienceYears: 6,
+      subcategoryId: 42,
+      categorySlug: "plumbing",
+      categoryName: "Plumbing",
+      subcategoryName: "Water tanks",
+    }],
+    [],
+    [],
+  ];
+  let selectIndex = 0;
+  let subcategoryQuery: any = null;
+  (db as any).select = vi.fn(() => {
+    const currentIndex = selectIndex++;
+    const query = queryResult(selectRows[currentIndex] ?? []);
+    if (currentIndex === 4) subcategoryQuery = query;
+    return query;
+  });
+
+  const deletedTables: unknown[] = [];
+  const insertedRows: Array<{ table: unknown; values: unknown }> = [];
+  const tx = {
+    delete(table: unknown) {
+      return {
+        where: async () => {
+          deletedTables.push(table);
+          return [];
+        },
+      };
+    },
+    insert(table: unknown) {
+      return {
+        values: async (values: unknown) => {
+          insertedRows.push({ table, values });
+          return [];
+        },
+      };
+    },
+  };
+  const transaction = vi.fn(
+    async (run: (transaction: typeof tx) => unknown) => run(tx),
+  );
+  (db as any).transaction = transaction;
+  (db as any).update = vi.fn(() => ({
+    set: () => ({ where: async () => [] }),
+  }));
+  return {
+    deletedTables,
+    insertedRows,
+    transaction,
+    getSubcategoryWhere: () => subcategoryQuery?.whereCondition,
   };
 }
 
@@ -893,6 +966,88 @@ describe("SekayiWorkers domain rules and privacy", () => {
         evidence: [{ storageReference: "private/object/key", evidenceType: "national-id" }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("Provider skill subcategory integrity", () => {
+  const ownerHeaders = {
+    host: "sekayi.test",
+    origin: "http://sekayi.test",
+    cookie: "sekayi_account_session=opaque",
+  };
+
+  it("stores an active subcategory that belongs to the selected category", async () => {
+    const database = mockProviderSkillUpdateDatabase([
+      { id: 42, categoryId: 3, active: true },
+    ]);
+    const response = await expressRequest(
+      buildApp(),
+      "PUT",
+      "/workers/me/provider/skills",
+      {
+        skills: [{
+          categorySlug: "plumbing",
+          skillName: "Pipe repairs",
+          experienceYears: 6,
+          subcategoryId: 42,
+        }],
+      },
+      ownerHeaders,
+    );
+
+    expect(response.status).toBe(200);
+    expect(database.transaction).toHaveBeenCalledOnce();
+    expect(database.deletedTables).toContain(workersProviderSkills);
+    expect(database.insertedRows).toContainEqual({
+      table: workersProviderSkills,
+      values: [{
+        providerId: 7,
+        categoryId: 3,
+        subcategoryId: 42,
+        skillName: "Pipe repairs",
+        experienceYears: 6,
+      }],
+    });
+    expect(response.body.skills[0]).toMatchObject({
+      categoryId: "plumbing",
+      subcategory: "Water tanks",
+      subcategoryId: 42,
+      serviceName: "Pipe repairs",
+      experienceYears: 6,
+    });
+    expect(containsValue(database.getSubcategoryWhere(), 42)).toBe(true);
+    expect(containsValue(database.getSubcategoryWhere(), 3)).toBe(true);
+    expect(containsValue(database.getSubcategoryWhere(), true)).toBe(true);
+  });
+
+  it.each([
+    ["missing", []],
+    ["inactive", []],
+    ["in another category", []],
+  ])("rejects a subcategory that is %s before replacing skills", async (_case, rows) => {
+    const database = mockProviderSkillUpdateDatabase(rows);
+    const response = await expressRequest(
+      buildApp(),
+      "PUT",
+      "/workers/me/provider/skills",
+      {
+        skills: [{
+          categorySlug: "plumbing",
+          skillName: "Pipe repairs",
+          subcategoryId: 42,
+        }],
+      },
+      ownerHeaders,
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toMatch(/active subcategory within the selected category/i);
+    expect(database.transaction).not.toHaveBeenCalled();
+    expect(database.deletedTables).toEqual([]);
+    expect(database.insertedRows).toEqual([]);
+    expect(containsValue(database.getSubcategoryWhere(), 42)).toBe(true);
+    expect(containsValue(database.getSubcategoryWhere(), 3)).toBe(true);
+    expect(containsValue(database.getSubcategoryWhere(), true)).toBe(true);
   });
 });
 

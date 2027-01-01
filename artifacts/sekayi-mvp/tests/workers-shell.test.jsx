@@ -1485,7 +1485,13 @@ describe("SekayiWorkers initial shell", () => {
           categoryName:
             SERVICE_CATEGORIES.find((category) => category.id === skill.categorySlug)?.name ??
             skill.categorySlug,
-          subcategory: null,
+          subcategoryId: skill.subcategoryId ?? null,
+          subcategory:
+            TEST_PROVIDER_CATEGORIES
+              .find((category) => category.id === skill.categorySlug)
+              ?.subcategories.find(
+                (subcategory) => subcategory.id === skill.subcategoryId,
+              )?.name ?? null,
           serviceName: skill.skillName,
           experienceYears: skill.experienceYears,
         })),
@@ -1540,6 +1546,10 @@ describe("SekayiWorkers initial shell", () => {
     await user.click(screen.getByRole("button", { name: "Add skill" }));
 
     await user.selectOptions(categorySelect, SERVICE_CATEGORIES[2].id);
+    await user.selectOptions(
+      screen.getByLabelText("New skill subcategory"),
+      "42",
+    );
     await user.type(
       screen.getByPlaceholderText("Specific skill (e.g. Solar installation)"),
       "Pipe repairs",
@@ -1557,6 +1567,7 @@ describe("SekayiWorkers initial shell", () => {
         {
           categorySlug: SERVICE_CATEGORIES[2].id,
           skillName: "Pipe repairs",
+          subcategoryId: 42,
           experienceYears: null,
         },
       ]);
@@ -1581,6 +1592,164 @@ describe("SekayiWorkers initial shell", () => {
     });
     expect(screen.queryByTestId("provider-save-feedback-skills")).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Chitungwiza" }).checked).toBe(true);
+  });
+
+  it("edits an existing skill subcategory without losing its experience", async () => {
+    const user = userEvent.setup();
+    const categoryId = SERVICE_CATEGORIES[2].id;
+    const profile = {
+      id: "skill-subcategory-provider",
+      providerTypeCode: "individual",
+      identity: { name: "Water Systems Provider" },
+      status: "draft",
+      skills: [{
+        categoryId,
+        serviceName: "Pipe repairs",
+        subcategoryId: 42,
+        subcategory: "Water tanks",
+        experienceYears: 6,
+      }],
+      serviceAreaDetails: [],
+      qualifications: [],
+      deliveryModes: [],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const replaceMySkills = vi
+      .spyOn(workersApi, "replaceMySkills")
+      .mockImplementation(async (skills) => ({
+        skills: skills.map((skill) => ({
+          categoryId: skill.categorySlug,
+          categoryName: "Plumbing & Water Systems",
+          subcategoryId: skill.subcategoryId ?? null,
+          subcategory:
+            TEST_PROVIDER_CATEGORIES
+              .find((category) => category.id === skill.categorySlug)
+              ?.subcategories.find(
+                (subcategory) => subcategory.id === skill.subcategoryId,
+              )?.name ?? null,
+          serviceName: skill.skillName,
+          experienceYears: skill.experienceYears,
+        })),
+      }));
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-skill-subcategory" }}
+        locations={[]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    const subcategory = await screen.findByLabelText(
+      "Subcategory for Pipe repairs",
+    );
+    expect(subcategory.value).toBe("42");
+    await user.selectOptions(subcategory, "43");
+    await user.click(screen.getByRole("button", { name: "Save skills" }));
+
+    await screen.findByTestId("provider-save-feedback-skills");
+    expect(replaceMySkills).toHaveBeenCalledWith([
+      {
+        categorySlug: categoryId,
+        skillName: "Pipe repairs",
+        subcategoryId: 43,
+        experienceYears: 6,
+      },
+    ]);
+  });
+
+  it("keeps the existing primary service area first when the server returns alphabetical order", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "primary-area-provider",
+      providerTypeCode: "individual",
+      identity: { name: "Coverage Provider" },
+      status: "draft",
+      skills: [],
+      qualifications: [],
+      deliveryModes: [],
+      serviceAreaDetails: [
+        { slug: "avondale", name: "Avondale", coverageType: "serves" },
+        { slug: "mbare", name: "Mbare", coverageType: "primary" },
+      ],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const replaceMyServiceAreas = vi
+      .spyOn(workersApi, "replaceMyServiceAreas")
+      .mockResolvedValue({
+        serviceAreas: ["Avondale", "Mbare"],
+        serviceAreaDetails: [
+          { slug: "avondale", name: "Avondale", coverageType: "serves" },
+          { slug: "mbare", name: "Mbare", coverageType: "primary" },
+        ],
+      });
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-primary-area" }}
+        locations={[
+          { id: 2, slug: "avondale", name: "Avondale", locationType: "suburb" },
+          { id: 3, slug: "mbare", name: "Mbare", locationType: "suburb" },
+        ]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    await screen.findByRole("checkbox", { name: "Mbare" });
+    await user.click(screen.getByRole("button", { name: "Save coverage areas" }));
+
+    expect(replaceMyServiceAreas).toHaveBeenCalledWith([
+      { locationSlug: "mbare", coverageType: "primary" },
+      { locationSlug: "avondale", coverageType: "serves" },
+    ]);
+  });
+
+  it("promotes the first remaining selected area when the previous primary is removed", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "removed-primary-provider",
+      providerTypeCode: "individual",
+      identity: { name: "Coverage Provider" },
+      status: "draft",
+      skills: [],
+      qualifications: [],
+      deliveryModes: [],
+      serviceAreaDetails: [
+        { slug: "avondale", name: "Avondale", coverageType: "serves" },
+        { slug: "mbare", name: "Mbare", coverageType: "primary" },
+      ],
+    };
+    vi.spyOn(workersApi, "getMyProvider").mockResolvedValue(profile);
+    const replaceMyServiceAreas = vi
+      .spyOn(workersApi, "replaceMyServiceAreas")
+      .mockResolvedValue({
+        serviceAreas: ["Avondale"],
+        serviceAreaDetails: [
+          { slug: "avondale", name: "Avondale", coverageType: "primary" },
+        ],
+      });
+
+    render(
+      <ProviderDashboard
+        account={{ publicId: "acct-removed-primary" }}
+        locations={[
+          { id: 2, slug: "avondale", name: "Avondale", locationType: "suburb" },
+          { id: 3, slug: "mbare", name: "Mbare", locationType: "suburb" },
+        ]}
+        onAccountReady={vi.fn()}
+        onGoToCustomerTab={vi.fn()}
+      />,
+    );
+
+    await screen.findByRole("checkbox", { name: "Mbare" });
+    await user.click(screen.getByRole("checkbox", { name: "Mbare" }));
+    await user.click(screen.getByRole("button", { name: "Save coverage areas" }));
+
+    expect(replaceMyServiceAreas).toHaveBeenCalledWith([
+      { locationSlug: "avondale", coverageType: "primary" },
+    ]);
   });
 
   it("keeps coverage selections when the server response omits a selected area", async () => {
