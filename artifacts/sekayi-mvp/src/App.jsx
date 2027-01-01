@@ -1647,7 +1647,7 @@ function App() {
       </footer>
       {showWelcomeSplash && <WelcomeSplash onComplete={() => setShowWelcomeSplash(false)} />}
 
-      <ServiceSwitcher active="market" className="sekayi-service-switcher--market-desktop" />
+      <ServiceSwitcher active="market" />
 
       <nav className={`bottom-nav${shopRouteId === null ? ' home-bottom-nav' : ''}`} aria-label="Primary">
         <button type="button" className="nav-item active" onClick={goHome}><Home size={20} /><span>Home</span></button>
@@ -1658,7 +1658,6 @@ function App() {
         </button>
         <button type="button" className="nav-item" onClick={() => setShowAccount(true)}><User size={20} /><span>Account</span></button>
         <button type="button" className="nav-item" onClick={openDashboard}><Package size={20} /><span>Dashboard</span></button>
-        <ServiceSwitcher active="market" variant="nav" className="sekayi-service-switcher--market-nav" />
       </nav>
 
       {selectedProduct && (

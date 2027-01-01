@@ -11,21 +11,20 @@ const destinations = [
   { id: "jobs", label: "Jobs", href: getJobsHref(basePath), icon: BriefcaseBusiness },
 ];
 
-export default function ServiceSwitcher({ active, variant = "floating", className = "" }) {
+export default function ServiceSwitcher({ active, className = "" }) {
   const [open, setOpen] = useState(false);
-  const navVariant = variant === "nav";
-  const menuId = `sekayi-services-menu-${active}-${navVariant ? "nav" : "floating"}`;
+  const menuId = `sekayi-services-menu-${active}-floating`;
 
   return (
-    <div className={`sekayi-service-switcher ${navVariant ? "sekayi-service-switcher--nav" : "sekayi-service-switcher--floating"} ${className}`.trim()}>
+    <div className={`sekayi-service-switcher sekayi-service-switcher--floating ${className}`.trim()}>
       <button
         type="button"
-        className={navVariant ? "nav-item services-nav-trigger" : "services-floating-trigger"}
+        className="services-floating-trigger"
         aria-label={open ? "Close services" : "Open services"}
         aria-expanded={open}
         aria-controls={menuId}
         aria-pressed={open}
-        data-testid={`services-toggle-${active}-${navVariant ? "nav" : "floating"}`}
+        data-testid={`services-toggle-${active}-floating`}
         onClick={() => setOpen((value) => !value)}
       >
         {open ? <X size={20} aria-hidden="true" /> : <Plus size={20} aria-hidden="true" />}

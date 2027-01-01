@@ -896,18 +896,19 @@ describe("SekayiWorkers initial shell", () => {
     expect(providerType.options[1].textContent).toBe("Business");
   });
 
-  it("provides customer bottom navigation for existing destinations only", async () => {
+  it("keeps Services floating above customer bottom navigation", async () => {
     const user = userEvent.setup();
     render(<WorkersApp />);
 
     expect(screen.getByRole("navigation", { name: "SekayiWorkers customer navigation" })).toBeTruthy();
-    const services = screen.getByTestId("services-toggle-workers-nav");
-    expect(services.closest(".workers-bottom-nav")).toBeTruthy();
+    const services = screen.getByTestId("services-toggle-workers-floating");
+    expect(services.closest(".workers-bottom-nav")).toBeNull();
+    expect(services.parentElement.classList.contains("sekayi-service-switcher--floating")).toBe(true);
     fireEvent.click(services);
     expect(screen.getByTestId("service-switcher-market").getAttribute("href")).toBe("/market");
     expect(screen.getByTestId("service-switcher-workers").getAttribute("href")).toBe("/workers");
     expect(screen.getByTestId("service-switcher-jobs").getAttribute("href")).toBe("/jobs");
-    fireEvent.click(screen.getByTestId("services-toggle-workers-nav"));
+    fireEvent.click(screen.getByTestId("services-toggle-workers-floating"));
     expect(screen.queryByRole("navigation", { name: "Choose a Sekayi service" })).toBeNull();
     expect(screen.getByTestId("bottom-nav-home").getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("button", { name: "Post a Job" })).toBeNull();

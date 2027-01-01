@@ -174,12 +174,13 @@ const openHeaderSearch = async (user) => {
 }
 
 describe('catalogue rendered by the real App and API client', () => {
-  it('places the Services chooser in Market bottom navigation and exposes only service routes', () => {
+  it('floats the Services chooser above Market bottom navigation and exposes only service routes', () => {
     render(<App />)
 
     const bottomNav = document.querySelector('.bottom-nav')
-    const toggle = screen.getByTestId('services-toggle-market-nav')
-    expect(bottomNav.contains(toggle)).toBe(true)
+    const toggle = screen.getByTestId('services-toggle-market-floating')
+    expect(bottomNav.contains(toggle)).toBe(false)
+    expect(toggle.parentElement.classList.contains('sekayi-service-switcher--floating')).toBe(true)
     expect(toggle.textContent).toContain('Services')
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
 
@@ -191,7 +192,7 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(screen.getByTestId('service-switcher-jobs').getAttribute('href')).toBe('/jobs')
     expect(requests.some(({ path }) => path.startsWith('/jobs'))).toBe(false)
 
-    fireEvent.click(screen.getByTestId('services-toggle-market-nav'))
+    fireEvent.click(screen.getByTestId('services-toggle-market-floating'))
     expect(screen.queryByRole('navigation', { name: 'Choose a Sekayi service' })).toBeNull()
   })
 
@@ -464,7 +465,9 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(within(desktopNav).queryByRole('button', { name: 'Dashboard' })).toBeNull()
     expect(within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('button')
       .map((button) => button.textContent.replace(/\s+/g, ' ').trim()))
-      .toEqual(['Home', 'Sell', 'Rider', 'Cart', 'Account', 'Dashboard', 'Services'])
+      .toEqual(['Home', 'Sell', 'Rider', 'Cart', 'Account', 'Dashboard'])
+    const services = screen.getByTestId('services-toggle-market-floating')
+    expect(services.closest('.bottom-nav')).toBeNull()
 
     await user.click(within(desktopNav).getByRole('button', { name: 'Home' }))
     await user.click(within(desktopNav).getByRole('button', { name: 'Sell' }))

@@ -1092,7 +1092,6 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
       )}
       <ServiceSwitcher
         active={activeTab === "jobs" ? "jobs" : "workers"}
-        className="sekayi-service-switcher--workers-desktop"
       />
     </div>
   );

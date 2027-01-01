@@ -52,15 +52,19 @@ describe('Sekayi application route selection', () => {
     const appSource = fs.readFileSync(path.resolve(__dirname, '../src/App.jsx'), 'utf8')
     const workersSource = fs.readFileSync(path.resolve(__dirname, '../src/modules/workers/WorkersHome.jsx'), 'utf8')
     const switcherSource = fs.readFileSync(path.resolve(__dirname, '../src/components/ServiceSwitcher.jsx'), 'utf8')
+    const workersNavSource = fs.readFileSync(path.resolve(__dirname, '../src/modules/workers/WorkersBottomNav.jsx'), 'utf8')
 
     expect(appSource).toContain('<ServiceSwitcher active="market"')
-    expect(appSource).toContain('<ServiceSwitcher active="market" variant="nav"')
+    expect(appSource.match(/<ServiceSwitcher/g)).toHaveLength(1)
     expect(workersSource).toContain('active={activeTab === "jobs" ? "jobs" : "workers"}')
-    expect(workersSource).toContain('sekayi-service-switcher--workers-desktop')
+    expect(workersSource).toContain('<ServiceSwitcher')
+    expect(workersSource).not.toContain('sekayi-service-switcher--workers-desktop')
+    expect(workersNavSource).not.toContain('ServiceSwitcher')
     expect(switcherSource).toContain('getMarketHref(basePath)')
     expect(switcherSource).toContain('getWorkersHref(basePath)')
     expect(switcherSource).toContain('getJobsHref(basePath)')
     expect(switcherSource).toContain('aria-current={active === id ? "page" : undefined}')
+    expect(switcherSource).toContain('sekayi-service-switcher--floating')
   })
 
   it('keeps the existing account and admin links in the Market menu', () => {

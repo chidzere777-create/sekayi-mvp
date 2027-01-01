@@ -1,5 +1,4 @@
 import { BriefcaseBusiness, House, UserRound, UsersRound } from "lucide-react";
-import ServiceSwitcher from "../../components/ServiceSwitcher.jsx";
 
 const destinations = [
   { id: "home", label: "Home", icon: House },
@@ -28,11 +27,6 @@ export default function WorkersBottomNav({ activeDestination, onNavigate }) {
           </button>
         );
       })}
-      <ServiceSwitcher
-        active={activeDestination === "jobs" ? "jobs" : "workers"}
-        variant="nav"
-        className="sekayi-service-switcher--workers-nav"
-      />
     </nav>
   );
 }
