@@ -53,8 +53,10 @@ describe('Sekayi application route selection', () => {
     const workersSource = fs.readFileSync(path.resolve(__dirname, '../src/modules/workers/WorkersHome.jsx'), 'utf8')
     const switcherSource = fs.readFileSync(path.resolve(__dirname, '../src/components/ServiceSwitcher.jsx'), 'utf8')
 
-    expect(appSource).toContain('<ServiceSwitcher active="market" />')
-    expect(workersSource).toContain('<ServiceSwitcher active={activeTab === "jobs" ? "jobs" : "workers"} />')
+    expect(appSource).toContain('<ServiceSwitcher active="market"')
+    expect(appSource).toContain('<ServiceSwitcher active="market" variant="nav"')
+    expect(workersSource).toContain('active={activeTab === "jobs" ? "jobs" : "workers"}')
+    expect(workersSource).toContain('sekayi-service-switcher--workers-desktop')
     expect(switcherSource).toContain('getMarketHref(basePath)')
     expect(switcherSource).toContain('getWorkersHref(basePath)')
     expect(switcherSource).toContain('getJobsHref(basePath)')

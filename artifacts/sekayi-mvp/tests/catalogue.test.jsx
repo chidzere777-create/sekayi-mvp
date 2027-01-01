@@ -174,6 +174,27 @@ const openHeaderSearch = async (user) => {
 }
 
 describe('catalogue rendered by the real App and API client', () => {
+  it('places the Services chooser in Market bottom navigation and exposes only service routes', () => {
+    render(<App />)
+
+    const bottomNav = document.querySelector('.bottom-nav')
+    const toggle = screen.getByTestId('services-toggle-market-nav')
+    expect(bottomNav.contains(toggle)).toBe(true)
+    expect(toggle.textContent).toContain('Services')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(toggle)
+    const chooser = screen.getByRole('navigation', { name: 'Choose a Sekayi service' })
+    expect(chooser.querySelectorAll('a')).toHaveLength(3)
+    expect(screen.getByTestId('service-switcher-market').getAttribute('href')).toBe('/market')
+    expect(screen.getByTestId('service-switcher-workers').getAttribute('href')).toBe('/workers')
+    expect(screen.getByTestId('service-switcher-jobs').getAttribute('href')).toBe('/jobs')
+    expect(requests.some(({ path }) => path.startsWith('/jobs'))).toBe(false)
+
+    fireEvent.click(screen.getByTestId('services-toggle-market-nav'))
+    expect(screen.queryByRole('navigation', { name: 'Choose a Sekayi service' })).toBeNull()
+  })
+
   it('offers SekayiWorkers from the existing marketplace side menu', async () => {
     const user = userEvent.setup()
     render(<App />)
@@ -443,7 +464,7 @@ describe('catalogue rendered by the real App and API client', () => {
     expect(within(desktopNav).queryByRole('button', { name: 'Dashboard' })).toBeNull()
     expect(within(screen.getByRole('navigation', { name: 'Primary' })).getAllByRole('button')
       .map((button) => button.textContent.replace(/\s+/g, ' ').trim()))
-      .toEqual(['Home', 'Sell', 'Rider', 'Cart', 'Account', 'Dashboard'])
+      .toEqual(['Home', 'Sell', 'Rider', 'Cart', 'Account', 'Dashboard', 'Services'])
 
     await user.click(within(desktopNav).getByRole('button', { name: 'Home' }))
     await user.click(within(desktopNav).getByRole('button', { name: 'Sell' }))

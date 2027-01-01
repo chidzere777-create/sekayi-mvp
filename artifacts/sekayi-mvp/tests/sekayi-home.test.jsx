@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import SekayiWelcomeHome from "../src/SekayiWelcomeHome.jsx";
 import ServiceSwitcher from "../src/components/ServiceSwitcher.jsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("Sekayi super-app entry", () => {
   it("shows the original brand mark and illustrated direct service destinations", () => {
@@ -20,12 +23,30 @@ describe("Sekayi super-app entry", () => {
     expect(screen.getByTestId("service-card-jobs").querySelector("img").getAttribute("src")).toContain("sekayi-jobs-card.png");
   });
 
-  it("exposes accessible destinations and marks the current service", () => {
+  it("opens and closes exactly three accessible service destinations", () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
     render(<ServiceSwitcher active="jobs" />);
 
-    expect(screen.getByRole("navigation", { name: "Sekayi destinations" })).toBeTruthy();
-    expect(screen.getByTestId("service-switcher-home").getAttribute("href")).toBe("/");
+    const open = screen.getByRole("button", { name: "Open services" });
+    expect(open.textContent).toContain("Services");
+    expect(open.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("navigation", { name: "Choose a Sekayi service" })).toBeNull();
+
+    fireEvent.click(open);
+    const close = screen.getByRole("button", { name: "Close services" });
+    expect(close.getAttribute("aria-expanded")).toBe("true");
+    const menu = screen.getByRole("navigation", { name: "Choose a Sekayi service" });
+    expect(menu.querySelectorAll("a")).toHaveLength(3);
     expect(screen.getByTestId("service-switcher-market").getAttribute("aria-current")).toBeNull();
+    expect(screen.getByTestId("service-switcher-market").getAttribute("href")).toBe("/market");
+    expect(screen.getByTestId("service-switcher-workers").getAttribute("href")).toBe("/workers");
+    expect(screen.getByTestId("service-switcher-jobs").getAttribute("href")).toBe("/jobs");
     expect(screen.getByTestId("service-switcher-jobs").getAttribute("aria-current")).toBe("page");
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.click(close);
+    expect(screen.getByRole("button", { name: "Open services" }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("navigation", { name: "Choose a Sekayi service" })).toBeNull();
   });
 });

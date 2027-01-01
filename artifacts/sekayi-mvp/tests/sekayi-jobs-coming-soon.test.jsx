@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import SekayiJobsComingSoon from "../src/SekayiJobsComingSoon.jsx";
 
 afterEach(() => {
@@ -17,6 +17,7 @@ describe("SekayiJobs Coming Soon surface", () => {
 
     expect(screen.getByRole("heading", { name: "SekayiJobs" })).toBeTruthy();
     expect(screen.getByText("Coming soon")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("services-toggle-jobs-floating"));
     expect(screen.getByTestId("service-switcher-jobs").getAttribute("aria-current")).toBe("page");
     expect(fetch).not.toHaveBeenCalled();
   });

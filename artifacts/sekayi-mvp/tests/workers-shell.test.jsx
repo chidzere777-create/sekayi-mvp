@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render as renderWithTestingLibrary, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderWithTestingLibrary, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import WorkersApp from "../src/modules/workers/WorkersApp.jsx";
@@ -120,7 +120,7 @@ describe("SekayiWorkers initial shell", () => {
     render(<WorkersApp />);
     const user = userEvent.setup();
     await user.click(screen.getByTestId("tab-workers-jobs"));
-    await user.click(screen.getByText("Services"));
+    await user.click(screen.getByTestId("services-toggle-jobs-floating"));
     expect(screen.getByTestId("service-switcher-market").getAttribute("href")).toBe("/market");
     expect(screen.getByTestId("service-switcher-workers").getAttribute("href")).toBe("/workers");
     expect(screen.getByTestId("service-switcher-jobs").getAttribute("href")).toBe("/jobs");
@@ -202,7 +202,7 @@ describe("SekayiWorkers initial shell", () => {
     expect(screen.getByRole("combobox", { name: "Service area" }).value).toBe(
       "Harare",
     );
-    await user.click(screen.getByText("Services"));
+    await user.click(screen.getByTestId("services-toggle-workers-floating"));
     const marketShortcut = screen.getByTestId("service-switcher-market");
     expect(marketShortcut.getAttribute("href")).toBe("/market");
     expect(screen.getByTestId("service-switcher-jobs").getAttribute("href")).toBe("/jobs");
@@ -832,7 +832,7 @@ describe("SekayiWorkers initial shell", () => {
       name: "Return to SekayiMarket",
     });
     expect(headerMarketLink.getAttribute("href")).toBe("/market");
-    await user.click(screen.getByText("Services"));
+    await user.click(screen.getByTestId("services-toggle-workers-floating"));
     expect(screen.getByTestId("service-switcher-market").getAttribute("href")).toBe("/market");
     expect(screen.getByTestId("service-switcher-workers").getAttribute("aria-current")).toBe("page");
 
@@ -901,6 +901,14 @@ describe("SekayiWorkers initial shell", () => {
     render(<WorkersApp />);
 
     expect(screen.getByRole("navigation", { name: "SekayiWorkers customer navigation" })).toBeTruthy();
+    const services = screen.getByTestId("services-toggle-workers-nav");
+    expect(services.closest(".workers-bottom-nav")).toBeTruthy();
+    fireEvent.click(services);
+    expect(screen.getByTestId("service-switcher-market").getAttribute("href")).toBe("/market");
+    expect(screen.getByTestId("service-switcher-workers").getAttribute("href")).toBe("/workers");
+    expect(screen.getByTestId("service-switcher-jobs").getAttribute("href")).toBe("/jobs");
+    fireEvent.click(screen.getByTestId("services-toggle-workers-nav"));
+    expect(screen.queryByRole("navigation", { name: "Choose a Sekayi service" })).toBeNull();
     expect(screen.getByTestId("bottom-nav-home").getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("button", { name: "Post a Job" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Messages" })).toBeNull();
