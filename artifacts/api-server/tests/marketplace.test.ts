@@ -102,6 +102,11 @@ describe('real marketplace route catalogue contracts with isolated Drizzle fixtu
       productCount: 2,
     }])
     expect(firstPage.body[0]).not.toHaveProperty('whatsapp')
+    const sellerPageProjection = state.selections.find((selection: any) =>
+      selection?.id === schema.sellers.id && selection?.name === schema.sellers.name)
+    expect(Object.keys(sellerPageProjection)).toEqual(['id', 'name', 'location', 'product'])
+    expect(sellerPageProjection).not.toHaveProperty('ownerCredentialHash')
+    expect(sellerPageProjection).not.toHaveProperty('recoveryCodeHash')
 
     const secondPage = await request('GET', '/sellers?limit=1&offset=1')
     expect(secondPage.body).toEqual([{

@@ -153,7 +153,12 @@ router.get("/sellers", async (req, res) => {
     const start = offset ?? 0;
     const [total] = await db.select({ count: count() }).from(sellers);
     const rows = await db
-      .select()
+      .select({
+        id: sellers.id,
+        name: sellers.name,
+        location: sellers.location,
+        product: sellers.product,
+      })
       .from(sellers)
       .orderBy(desc(sellers.createdAt), desc(sellers.id))
       .limit(pageSize)
