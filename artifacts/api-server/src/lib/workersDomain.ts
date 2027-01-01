@@ -167,6 +167,7 @@ export const AdminReviewModerationBody = z.object({
 export const ListProvidersQuery = z.object({
   search: z.string().trim().max(120).optional(),
   categoryId: z.string().trim().max(80).optional(),
+  subcategoryId: z.coerce.number().int().min(1).max(2_147_483_647).optional(),
   location: z.string().trim().max(80).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   offset: z.coerce.number().int().min(0).default(0),

@@ -213,6 +213,7 @@ function mockProviderDirectorySelects(results: unknown[][]) {
     distinctSelections.push(call);
     const query: any = {
       from() { return query; },
+      innerJoin() { return query; },
       where(condition: unknown) {
         call.where = condition;
         return query;
@@ -409,6 +410,113 @@ describe("SekayiWorkers domain rules and privacy", () => {
     expect(
       containsValue(selections[1].where, (db as any).selectDistinct.mock.results[0].value),
     ).toBe(true);
+  });
+
+  it("filters by an active subcategory within its selected category before paging", async () => {
+    const app = buildApp();
+    const providers = [
+      publicProviderRow(10, "provider-a", { generalLocationId: 1 }),
+      publicProviderRow(11, "provider-b", { generalLocationId: 1 }),
+      publicProviderRow(12, "provider-other-category", { generalLocationId: 1 }),
+      publicProviderRow(13, "provider-unpublished", {
+        generalLocationId: 1,
+        status: "pending_review",
+      }),
+    ];
+    const skills = [
+      ...[10, 11, 13].map((providerId) => ({
+        providerId,
+        skillName: "Pipe installation",
+        experienceYears: null,
+        categorySlug: "plumbing",
+        categoryName: "Plumbing",
+        subcategoryName: "Water tanks",
+      })),
+      {
+        providerId: 12,
+        skillName: "Solar installation",
+        experienceYears: null,
+        categorySlug: "electrical",
+        categoryName: "Electrical",
+        subcategoryName: "Solar panels",
+      },
+    ];
+    const locations = [
+      { id: 1, parentId: null, slug: "harare", name: "Harare", active: true },
+      { id: 2, parentId: 1, slug: "mbare", name: "Mbare", active: true },
+    ];
+    const { selections, distinctSelections } = mockProviderDirectorySelects([
+      [{ id: 3, slug: "plumbing", name: "Plumbing" }],
+      providers,
+      skills,
+      [],
+      locations,
+      locations,
+    ]);
+
+    const response = await expressRequest(
+      app,
+      "GET",
+      "/workers/providers?search=pipe&categoryId=plumbing&subcategoryId=42&location=Harare&limit=1&offset=1",
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers["x-total-count"]).toBe("2");
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].id).toBe("provider-b");
+    expect(response.body[0]).not.toHaveProperty("privatePhone");
+    expect(response.body[0]).not.toHaveProperty("privateEmail");
+    expect(response.body.map((provider: any) => provider.id)).not.toContain(
+      "provider-unpublished",
+    );
+    expect(selections[1].limit).toBeUndefined();
+    expect(distinctSelections).toHaveLength(2);
+    expect(containsValue(distinctSelections[1].where, 42)).toBe(true);
+    expect(containsValue(distinctSelections[1].where, 3)).toBe(true);
+    expect(containsValue(distinctSelections[1].where, true)).toBe(true);
+    expect(containsValue(selections[1].where, "published")).toBe(true);
+    expect(
+      containsValue(
+        selections[1].where,
+        (db as any).selectDistinct.mock.results[1].value,
+      ),
+    ).toBe(true);
+  });
+
+  it("returns an empty subcategory page with an accurate total", async () => {
+    const app = buildApp();
+    const { selections, distinctSelections } = mockProviderDirectorySelects([
+      [{ id: 3, slug: "plumbing", name: "Plumbing" }],
+      [{ total: 0 }],
+      [],
+    ]);
+
+    const response = await expressRequest(
+      app,
+      "GET",
+      "/workers/providers?categoryId=plumbing&subcategoryId=999&limit=10&offset=0",
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers["x-total-count"]).toBe("0");
+    expect(response.body).toEqual([]);
+    expect(distinctSelections).toHaveLength(2);
+    expect(containsValue(distinctSelections[1].where, 999)).toBe(true);
+    expect(selections[2].limit).toBe(10);
+  });
+
+  it("rejects malformed provider subcategory IDs", async () => {
+    const app = buildApp();
+    (db as any).select = vi.fn();
+
+    const response = await expressRequest(
+      app,
+      "GET",
+      "/workers/providers?subcategoryId=not-a-number",
+    );
+
+    expect(response.status).toBe(400);
+    expect((db as any).select).not.toHaveBeenCalled();
   });
 
   it("uses database count and pagination for the unfiltered published directory", async () => {

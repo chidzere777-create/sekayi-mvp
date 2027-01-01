@@ -55,6 +55,9 @@ export const workersApi = {
     const query = new URLSearchParams();
     if (params.search) query.set("search", params.search);
     if (params.categoryId) query.set("categoryId", params.categoryId);
+    if (params.subcategoryId !== undefined && params.subcategoryId !== "") {
+      query.set("subcategoryId", String(params.subcategoryId));
+    }
     if (params.location) query.set("location", params.location);
     if (params.limit !== undefined) query.set("limit", String(params.limit));
     if (params.offset !== undefined) query.set("offset", String(params.offset));

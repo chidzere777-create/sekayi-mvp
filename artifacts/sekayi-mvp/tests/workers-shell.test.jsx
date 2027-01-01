@@ -23,6 +23,18 @@ function render(ui, options) {
   );
 }
 
+const TEST_PROVIDER_CATEGORIES = SERVICE_CATEGORIES.map((category, index) => ({
+  ...category,
+  numericId: index + 1,
+  subcategories:
+    category.id === SERVICE_CATEGORIES[2].id
+      ? [
+          { id: 42, slug: "water-tanks", name: "Water tanks" },
+          { id: 43, slug: "water-heaters", name: "Water heaters" },
+        ]
+      : [],
+}));
+
 beforeEach(() => {
   window.history.replaceState({}, "", "/workers");
   localStorage.clear();
@@ -31,6 +43,9 @@ beforeEach(() => {
     items: [],
     total: 0,
   });
+  vi.spyOn(workersApi, "listCategories").mockResolvedValue(
+    TEST_PROVIDER_CATEGORIES,
+  );
   vi.spyOn(workersApi, "checkAdminAccess").mockRejectedValue(
     Object.assign(new Error("Administrator sign-in is required."), { status: 401 }),
   );
@@ -55,6 +70,28 @@ afterEach(() => {
 });
 
 describe("SekayiWorkers initial shell", () => {
+  it("serializes subcategory IDs into the public provider-list request", async () => {
+    vi.mocked(workersApi.listProviders).mockRestore();
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: { get: () => "0" },
+      json: async () => [],
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    await workersApi.listProviders({
+      search: "water tank",
+      categoryId: "plumbing-water-systems",
+      subcategoryId: 42,
+      location: "Mbare",
+      limit: 50,
+      offset: 0,
+    });
+
+    expect(String(fetch.mock.calls[0][0])).toContain("subcategoryId=42");
+  });
+
   it("shows Coming Soon for an embedded Jobs route instead of mounting the Jobs module", () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
@@ -470,6 +507,124 @@ describe("SekayiWorkers initial shell", () => {
     ).toBeTruthy();
     expect(
       screen.getByRole("heading", { name: "No providers in this category" }),
+    ).toBeTruthy();
+  });
+
+  it("loads live subcategories and composes filters while resetting pagination", async () => {
+    const user = userEvent.setup();
+    const listProviders = vi.mocked(workersApi.listProviders);
+    vi.mocked(workersApi.listCategories).mockResolvedValueOnce([
+      {
+        id: "plumbing-water-systems",
+        name: "Live plumbing taxonomy",
+        subcategories: [
+          { id: 42, slug: "water-tanks", name: "Water tanks" },
+          { id: 43, slug: "water-heaters", name: "Water heaters" },
+        ],
+      },
+    ]);
+    listProviders.mockImplementation(async (params) => ({
+      items:
+        params.offset === 0
+          ? Array.from({ length: 50 }, (_, index) => ({
+              id: `provider-${index + 1}`,
+              identity: { name: `Provider ${index + 1}`, image: null },
+              skills: [],
+              serviceAreas: [],
+            }))
+          : [
+              {
+                id: "provider-51",
+                identity: { name: "Provider 51", image: null },
+                skills: [],
+                serviceAreas: [],
+              },
+            ],
+      total: 51,
+    }));
+    render(<WorkersApp />);
+
+    await user.click(
+      await screen.findByRole("button", { name: /Live plumbing taxonomy/ }),
+    );
+    const subcategory = await screen.findByRole("combobox", {
+      name: "Subcategory",
+    });
+    expect(
+      screen.getByRole("option", { name: "All subcategories" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("option", { name: "Water tanks" }),
+    ).toBeTruthy();
+    await user.click(screen.getByTestId("button-provider-next-page"));
+    await screen.findByText("Showing 51–51 of 51 providers");
+
+    await user.selectOptions(subcategory, "42");
+    await waitFor(() => {
+      expect(listProviders.mock.calls.at(-1)[0]).toMatchObject({
+        categoryId: "plumbing-water-systems",
+        subcategoryId: "42",
+        offset: 0,
+      });
+    });
+
+    await user.click(screen.getByRole("button", { name: "Search workers" }));
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search workers or services" }),
+      "water tank",
+    );
+    await user.click(screen.getByRole("button", { name: "Search", exact: true }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Service area" }),
+      "Mbare",
+    );
+    await waitFor(() => {
+      expect(listProviders.mock.calls.at(-1)[0]).toMatchObject({
+        search: "water tank",
+        categoryId: "plumbing-water-systems",
+        subcategoryId: "42",
+        location: "Mbare",
+        limit: 50,
+        offset: 0,
+      });
+    });
+  });
+
+  it("keeps category, search, and location discovery available if taxonomy loading fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(workersApi.listCategories).mockRejectedValueOnce(
+      new Error("Taxonomy unavailable."),
+    );
+    render(<WorkersApp />);
+
+    expect(
+      await screen.findByText(/Live taxonomy is unavailable/),
+    ).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: /Plumbing & Water Systems/ }),
+    );
+    expect(screen.getByRole("button", { name: /Plumbing & Water Systems/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Search workers" }));
+    expect(
+      screen.getByRole("searchbox", { name: "Search workers or services" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Service area" })).toBeTruthy();
+  });
+
+  it("shows a subcategory-specific empty state when no providers match", async () => {
+    const user = userEvent.setup();
+    render(<WorkersApp />);
+    await user.click(
+      await screen.findByRole("button", { name: /Plumbing & Water Systems/ }),
+    );
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Subcategory" }),
+      "42",
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "No providers in this subcategory",
+      }),
     ).toBeTruthy();
   });
 

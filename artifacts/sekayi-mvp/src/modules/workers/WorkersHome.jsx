@@ -82,6 +82,7 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
   const searchInputRef = useRef(null);
   const [activeSearch, setActiveSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   const [location, setLocation] = useState("Harare");
   const [providerSort, setProviderSort] = useState("recent");
@@ -97,6 +98,9 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
   const [providerTotal, setProviderTotal] = useState(0);
   const [providersLoading, setProvidersLoading] = useState(true);
   const [providersError, setProvidersError] = useState("");
+  const [providerCategories, setProviderCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
   const [locations, setLocations] = useState([]);
   const [account, setAccount] = useState(null);
   const [latestRecoveryCode, setLatestRecoveryCode] = useState("");
@@ -109,6 +113,37 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
+
+  useEffect(() => {
+    let active = true;
+    workersApi
+      .listCategories()
+      .then((rows) => {
+        if (!active) return;
+        if (!Array.isArray(rows)) {
+          throw new Error("Service categories are unavailable.");
+        }
+        setProviderCategories(rows);
+        setCategoriesError("");
+        setCategoriesLoading(false);
+        setSelectedCategory((current) =>
+          current && !rows.some((category) => category.id === current)
+            ? null
+            : current,
+        );
+        setSelectedSubcategory("");
+      })
+      .catch((error) => {
+        if (!active) return;
+        setCategoriesError(
+          error.message || "Service categories are unavailable.",
+        );
+        setCategoriesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (activeTab !== "discover" || customerNavRequest === 0) return;
@@ -217,6 +252,7 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
         {
           search: activeSearch || undefined,
           categoryId: selectedCategory || undefined,
+          subcategoryId: selectedSubcategory || undefined,
           location: location || undefined,
           limit: PROVIDER_PAGE_SIZE,
           offset: providerOffset,
@@ -247,6 +283,7 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
   }, [
     activeSearch,
     selectedCategory,
+    selectedSubcategory,
     location,
     providerOffset,
     directoryRefreshKey,
@@ -374,8 +411,21 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
     navigateToTab("customer", "account");
   }
 
-  const selectedCategoryName = SERVICE_CATEGORIES.find(
+  const categoryOptions =
+    categoriesLoading || categoriesError
+      ? SERVICE_CATEGORIES
+      : providerCategories;
+  const selectedCategoryDetails = categoryOptions.find(
     (category) => category.id === selectedCategory,
+  );
+  const selectedCategoryName = selectedCategoryDetails?.name;
+  const selectedSubcategories = Array.isArray(
+    selectedCategoryDetails?.subcategories,
+  )
+    ? selectedCategoryDetails.subcategories
+    : [];
+  const selectedSubcategoryName = selectedSubcategories.find(
+    (subcategory) => String(subcategory.id) === selectedSubcategory,
   )?.name;
 
   function handleSearch(event) {
@@ -388,6 +438,7 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
     setSearchInput("");
     setActiveSearch("");
     setSelectedCategory(null);
+    setSelectedSubcategory("");
     setLocation("Harare");
     setProviderOffset(0);
   }
@@ -396,6 +447,7 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
     setSearchInput("");
     setActiveSearch("");
     setSelectedCategory(null);
+    setSelectedSubcategory("");
     setLocation("");
     setProviderOffset(0);
   }
@@ -729,7 +781,7 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
                 </div>
                 <div className="workers-category-heading-actions">
                   <span className="workers-category-count">
-                    {SERVICE_CATEGORIES.length} approved categories
+                    {categoryOptions.length} approved categories
                   </span>
                   <button
                     className="workers-category-toggle"
@@ -751,10 +803,10 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
                 aria-label="Approved service categories"
               >
                 {(categoriesExpanded
-                  ? SERVICE_CATEGORIES
-                  : SERVICE_CATEGORIES.slice(0, 6)
+                  ? categoryOptions
+                  : categoryOptions.slice(0, 6)
                 ).map((category) => {
-                  const Icon = CATEGORY_ICONS[category.id];
+                  const Icon = CATEGORY_ICONS[category.id] || Wrench;
                   const isSelected = selectedCategory === category.id;
 
                   return (
@@ -766,6 +818,7 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
                       aria-pressed={isSelected}
                       onClick={() => {
                         setSelectedCategory(isSelected ? null : category.id);
+                        setSelectedSubcategory("");
                         setProviderOffset(0);
                       }}
                     >
@@ -782,6 +835,50 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
                   );
                 })}
               </div>
+              {categoriesLoading && (
+                <p className="workers-taxonomy-status" role="status">
+                  Loading active categories and subcategories…
+                </p>
+              )}
+              {categoriesError && (
+                <p className="workers-taxonomy-status" role="status">
+                  Live taxonomy is unavailable. The standard category list is
+                  shown; search and service-area filters remain available.
+                </p>
+              )}
+              {!categoriesLoading &&
+                !categoriesError &&
+                categoryOptions.length === 0 && (
+                <p className="workers-taxonomy-status" role="status">
+                  No active service categories are available. Search and
+                  service-area filters remain available.
+                </p>
+              )}
+              {selectedCategory && !categoriesLoading && !categoriesError && (
+                <label className="workers-subcategory-field">
+                  <span className="workers-field-label">Subcategory</span>
+                  <select
+                    aria-label="Subcategory"
+                    data-testid="select-provider-subcategory"
+                    value={selectedSubcategory}
+                    disabled={selectedSubcategories.length === 0}
+                    onChange={(event) => {
+                      setSelectedSubcategory(event.target.value);
+                      setProviderOffset(0);
+                    }}
+                  >
+                    <option value="">All subcategories</option>
+                    {selectedSubcategories.map((subcategory) => (
+                      <option
+                        key={subcategory.id}
+                        value={String(subcategory.id)}
+                      >
+                        {subcategory.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <p className="workers-scroll-hint">
                 Choose a category to filter the provider directory.
               </p>
@@ -843,6 +940,11 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
               {activeSearch && (
                 <p className="workers-active-filter" aria-live="polite">
                   Search: “{activeSearch}”
+                </p>
+              )}
+              {selectedSubcategoryName && (
+                <p className="workers-active-filter" aria-live="polite">
+                  Subcategory: “{selectedSubcategoryName}”
                 </p>
               )}
               <p
@@ -943,7 +1045,9 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
                     <h3>
                       {activeSearch
                         ? "No providers match this search"
-                        : selectedCategory
+                        : selectedSubcategory
+                          ? "No providers in this subcategory"
+                          : selectedCategory
                           ? "No providers in this category"
                           : location
                             ? `No providers in ${location}`
@@ -952,7 +1056,9 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
                     <p>
                       {activeSearch
                         ? "Try a broader name, skill, category, or location."
-                        : selectedCategory
+                        : selectedSubcategory
+                          ? "Try another subcategory or clear filters."
+                          : selectedCategory
                           ? "Try another category or service area, or clear filters."
                           : location
                             ? "Try another supported location or choose Any supported location."
@@ -962,7 +1068,10 @@ export default function WorkersHome({ theme, onThemeChange, initialTab = "discov
                       Only published provider listings are shown; no sample
                       workers, ratings, prices, or distances are inferred.
                     </p>
-                    {(activeSearch || selectedCategory || location) && (
+                    {(activeSearch ||
+                      selectedCategory ||
+                      selectedSubcategory ||
+                      location) && (
                       <button
                         className="workers-reset-button"
                         data-testid="button-clear-provider-filters"

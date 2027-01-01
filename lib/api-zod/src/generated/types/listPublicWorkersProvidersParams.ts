@@ -16,6 +16,11 @@ search?: string;
  */
 categoryId?: string;
 /**
+ * @minimum 1
+ * @maximum 2147483647
+ */
+subcategoryId?: number;
+/**
  * @maxLength 80
  */
 location?: string;

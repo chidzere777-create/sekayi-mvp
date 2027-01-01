@@ -694,19 +694,44 @@ router.get("/workers/providers", async (req, res) => {
       }
     }
 
-    const publishedOnly = eq(workersProviders.status, "published");
-    const providerWhere = matchingCategoryIds
-      ? and(
-          publishedOnly,
-          inArray(
-            workersProviders.id,
-            db
-              .selectDistinct({ providerId: workersProviderSkills.providerId })
-              .from(workersProviderSkills)
-              .where(inArray(workersProviderSkills.categoryId, matchingCategoryIds)),
-          ),
-        )
-      : publishedOnly;
+    const providerConditions = [eq(workersProviders.status, "published")];
+    if (matchingCategoryIds) {
+      providerConditions.push(
+        inArray(
+          workersProviders.id,
+          db
+            .selectDistinct({ providerId: workersProviderSkills.providerId })
+            .from(workersProviderSkills)
+            .where(inArray(workersProviderSkills.categoryId, matchingCategoryIds)),
+        ),
+      );
+    }
+    if (query.subcategoryId !== undefined) {
+      const subcategoryConditions = [
+        eq(workersSubcategories.id, query.subcategoryId),
+        eq(workersSubcategories.active, true),
+        eq(workersProviderSkills.categoryId, workersSubcategories.categoryId),
+      ];
+      if (matchingCategoryIds) {
+        subcategoryConditions.push(
+          inArray(workersSubcategories.categoryId, matchingCategoryIds),
+        );
+      }
+      providerConditions.push(
+        inArray(
+          workersProviders.id,
+          db
+            .selectDistinct({ providerId: workersProviderSkills.providerId })
+            .from(workersProviderSkills)
+            .innerJoin(
+              workersSubcategories,
+              eq(workersProviderSkills.subcategoryId, workersSubcategories.id),
+            )
+            .where(and(...subcategoryConditions)),
+        ),
+      );
+    }
+    const providerWhere = and(...providerConditions);
 
     // With no filters, the database can safely count and page the published
     // directory before related public data is hydrated. Category IDs are also

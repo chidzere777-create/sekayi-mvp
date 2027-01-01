@@ -1234,6 +1234,8 @@ export const listPublicWorkersProvidersQuerySearchMax = 120;
 
 export const listPublicWorkersProvidersQueryCategoryIdMax = 80;
 
+export const listPublicWorkersProvidersQuerySubcategoryIdMax = 2147483647;
+
 export const listPublicWorkersProvidersQueryLocationMax = 80;
 
 export const listPublicWorkersProvidersQueryLimitDefault = 20;
@@ -1247,6 +1249,7 @@ export const listPublicWorkersProvidersQueryOffsetMin = 0;
 export const ListPublicWorkersProvidersQueryParams = zod.object({
   "search": zod.coerce.string().max(listPublicWorkersProvidersQuerySearchMax).optional(),
   "categoryId": zod.coerce.string().max(listPublicWorkersProvidersQueryCategoryIdMax).optional(),
+  "subcategoryId": zod.coerce.number().int().min(1).max(listPublicWorkersProvidersQuerySubcategoryIdMax).optional(),
   "location": zod.coerce.string().max(listPublicWorkersProvidersQueryLocationMax).optional(),
   "limit": zod.coerce.number().int().min(1).max(listPublicWorkersProvidersQueryLimitMax).default(listPublicWorkersProvidersQueryLimitDefault),
   "offset": zod.coerce.number().int().min(listPublicWorkersProvidersQueryOffsetMin).default(listPublicWorkersProvidersQueryOffsetDefault)

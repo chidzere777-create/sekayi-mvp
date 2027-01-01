@@ -855,6 +855,13 @@ paths:
             type: string
             maxLength: 80
         - in: query
+          name: subcategoryId
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+        - in: query
           name: location
           schema:
             type: string

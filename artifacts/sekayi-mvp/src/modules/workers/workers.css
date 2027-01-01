@@ -662,6 +662,42 @@
   box-shadow: var(--shadow);
 }
 
+.workers-subcategory-field {
+  display: grid;
+  width: min(100%, 420px);
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.workers-subcategory-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.workers-subcategory-field select:focus-visible {
+  outline: 2px solid var(--workers-primary);
+  outline-offset: 2px;
+}
+
+.workers-subcategory-field select:disabled {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.workers-taxonomy-status {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .workers-category-card.is-selected {
   border-color: var(--workers-primary);
   box-shadow: 0 0 0 2px
